@@ -116,6 +116,14 @@ describe('online room service', () => {
     expect(ownPlayer && 'hand' in ownPlayer).toBe(true);
     expect(opponent && 'hand' in opponent).toBe(false);
   });
+
+  it('exposes the viewer previous discard from the server-side player order', async () => {
+    const { game } = await createHumanGame();
+
+    expect(game.takeableDiscard.playerId).toBe('p4');
+    expect(game.takeableDiscard.topTile).toBeNull();
+    expect(game.takeableDiscard.canTake).toBe(false);
+  });
 });
 
 describe('online game commands', () => {
@@ -148,6 +156,13 @@ describe('online game commands', () => {
     await service.submitGameCommand(command(game, 'discardTile', 'cmd-1', tile.id), players[0]);
 
     const p2View = await service.getPlayerGameView(game.gameId, players[1]);
+
+    expect(p2View.takeableDiscard).toMatchObject({
+      playerId: 'p1',
+      canTake: true,
+    });
+    expect(p2View.takeableDiscard.topTile?.id).toBe(tile.id);
+
     const afterTake = await service.submitGameCommand(command(p2View, 'takePreviousDiscard', 'cmd-2'), players[1]);
 
     expect(privateHand(afterTake.game as PlayerGameViewResponse, 'p2').at(-1)?.id).toBe(tile.id);

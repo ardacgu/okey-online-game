@@ -1,4 +1,5 @@
 import type { GameActionSummary, GameState, Player, Tile } from '@/types/game';
+import { getTakeablePreviousDiscard } from '@/game-engine/player-order';
 import type { OnlineGameSession, OnlineRoom, PlayerGameView, PlayerGameViewResponse, PublicGameView, PublicPlayerView, RoomView, VisibleDiscardView } from '../domain/types';
 
 export function createRoomView(room: OnlineRoom, viewerMemberId: string | null): RoomView {
@@ -41,10 +42,17 @@ export function createPublicGameView(room: OnlineRoom, session: OnlineGameSessio
 
 export function createPlayerGameView(room: OnlineRoom, session: OnlineGameSession, viewerMemberId: string): PlayerGameViewResponse {
   const publicView = createPublicGameView(room, session);
+  const takeableDiscard = getTakeablePreviousDiscard(session.state, viewerMemberId);
 
   return {
     ...publicView,
     selfPlayerId: viewerMemberId,
+    takeableDiscard: {
+      playerId: takeableDiscard.previousPlayerId,
+      count: takeableDiscard.discardPile.length,
+      topTile: takeableDiscard.topTile,
+      canTake: takeableDiscard.canTake,
+    },
     players: session.state.players.map((player): PlayerGameView => {
       const publicPlayer = createPublicPlayerView(room, player);
 

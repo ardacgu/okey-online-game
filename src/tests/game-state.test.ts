@@ -7,6 +7,7 @@ import {
   drawTileFromPile,
   getNextPlayerId,
   getPreviousPlayerId,
+  getRelativeTablePositions,
   takePreviousDiscard,
   validateGameState,
 } from '@/game-engine';
@@ -71,6 +72,16 @@ describe('player order', () => {
     const state = createInitialGameState({ random: createSeededRandom() });
 
     expect(getPreviousPlayerId(state.players, state.players[0].id)).toBe(state.players[3].id);
+  });
+
+  it('maps the human previous player to the left table position', () => {
+    const state = createInitialGameState({ random: createSeededRandom() });
+    const positions = getRelativeTablePositions(state.players, 'human');
+
+    expect(getPreviousPlayerId(state.players, 'human')).toBe('opponent-left');
+    expect(positions.left.id).toBe('opponent-left');
+    expect(positions.right.id).toBe('opponent-right');
+    expect(positions.top.id).toBe('opponent-top');
   });
 });
 

@@ -10,7 +10,7 @@ import {
   discardTileAndDeclareVisibleWin,
   drawTileFromPile,
   findWinningArrangement,
-  getPreviousPlayerId,
+  getTakeablePreviousDiscard,
   sortTilesByColorThenNumber,
   sortTilesByNumberThenColor,
   takePreviousDiscard,
@@ -111,10 +111,11 @@ export function LocalGame() {
     humanPlayer.hand,
     localState.rackLayout,
   ]);
-  const previousPlayerId = getPreviousPlayerId(localState.game.players, localState.game.activePlayerId);
+  const humanPreviousDiscard = getTakeablePreviousDiscard(localState.game, humanPlayer.id);
+  const previousPlayerId = humanPreviousDiscard.previousPlayerId;
   const isHumanTurn = localState.game.activePlayerId === humanPlayer.id;
   const canDraw = isHumanTurn && localState.game.phase === 'waitingForDraw';
-  const canTakeDiscard = canDraw && (localState.game.discardPiles[previousPlayerId] ?? []).length > 0;
+  const canTakeDiscard = canDraw && humanPreviousDiscard.canTake;
   const canDiscard = isHumanTurn && localState.game.phase === 'waitingForDiscard' && Boolean(localState.selectedTileId);
   const actionHint = getActionHint(localState.game, Boolean(activePlayer?.isBot), humanPlayer.id);
 
@@ -182,7 +183,7 @@ export function LocalGame() {
   }
 
   function startPreviousDiscardDrag(event: React.PointerEvent<HTMLButtonElement>, tile: Tile) {
-    if (!canTakeDiscard || animationLockedRef.current) {
+    if (!canTakeDiscard || tile.id !== humanPreviousDiscard.topTile?.id || animationLockedRef.current) {
       return;
     }
 
@@ -410,8 +411,9 @@ export function LocalGame() {
     try {
       const previousState = localState.game;
       const result = executeBotTurn(previousState, botPlayerId);
-      const previousPlayerIdForBot = getPreviousPlayerId(previousState.players, botPlayerId);
-      const takenTile = result.decision.draw?.source === 'previousDiscard' ? previousState.discardPiles[previousPlayerIdForBot]?.at(-1) ?? null : null;
+      const previousDiscardForBot = getTakeablePreviousDiscard(previousState, botPlayerId);
+      const previousPlayerIdForBot = previousDiscardForBot.previousPlayerId;
+      const takenTile = result.decision.draw?.source === 'previousDiscard' ? previousDiscardForBot.topTile : null;
       const discardedTile = result.decision.discard?.tileId ? result.state.discardPiles[botPlayerId]?.at(-1) ?? null : null;
       const sequence = createBotMovementSequence({
         drawSource: result.decision.draw?.source ?? null,
@@ -751,9 +753,9 @@ function createLocalGameStateWithHand(hand: readonly Tile[], difficulty: BotDiff
 function createPlayers(difficulty: BotDifficulty): readonly Player[] {
   return [
     { id: 'human', name: 'Du', seatIndex: 0, playerType: 'human', isBot: false, hand: [] },
-    { id: 'opponent-left', name: 'Mira', seatIndex: 1, playerType: 'bot', isBot: true, botDifficulty: difficulty, hand: [] },
+    { id: 'opponent-right', name: 'Leyla', seatIndex: 1, playerType: 'bot', isBot: true, botDifficulty: difficulty, hand: [] },
     { id: 'opponent-top', name: 'Emir', seatIndex: 2, playerType: 'bot', isBot: true, botDifficulty: difficulty, hand: [] },
-    { id: 'opponent-right', name: 'Leyla', seatIndex: 3, playerType: 'bot', isBot: true, botDifficulty: difficulty, hand: [] },
+    { id: 'opponent-left', name: 'Mira', seatIndex: 3, playerType: 'bot', isBot: true, botDifficulty: difficulty, hand: [] },
   ];
 }
 

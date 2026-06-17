@@ -49,6 +49,7 @@ Lokale Seiten:
 - idempotente Spielbefehle mit `commandId` und `expectedVersion`
 - sanitisierte Online-Views: eigene Hand nur fuer den jeweiligen Menschen, Gegner nur als Zaehler
 - Online-Gewinnmeldungen senden sichtbare Tile-IDs und Gruppengrenzen; der Server validiert vollstaendig
+- vorherige Ablage wird lokal und online zentral aus der geordneten Spielerliste bestimmt: beim menschlichen Standardsitz ist links der vorherige Spieler, rechts der naechste Spieler
 - umfangreiche Vitest-Tests
 
 ## Online-Prototyp
@@ -57,7 +58,7 @@ Der Online-Modus ist bewusst ein lokales Meilenstein-Scaffold. Er nutzt keine Su
 
 - `src/online/domain` definiert Raum-, Sitz-, Command-, Event- und View-Typen.
 - `src/online/application/online-game-service.ts` ist die serverautoritative Schicht. Sie prueft Raumrechte, Versionsnummern, Idempotenz, sichtbare Gewinnanordnungen und ruft danach ausschliesslich die bestehende Engine auf.
-- `src/online/views/game-views.ts` trennt oeffentliche und private Sicht. Ziehstapelwerte, fremde Haende und verdeckte Bot-Handwerte werden nicht ausgegeben.
+- `src/online/views/game-views.ts` trennt oeffentliche und private Sicht. Ziehstapelwerte, fremde Haende und verdeckte Bot-Handwerte werden nicht ausgegeben. Die private Player-View enthaelt nur den serverseitig berechneten `takeableDiscard` fuer den eigenen Spieler.
 - `src/online/server/dev-identity.ts` stellt nur fuer lokale Entwicklung signierte Identitaeten aus. In Produktion ist dieser Weg deaktiviert.
 - API-Routen liegen unter `/api/online/*`; UI-Einstiege liegen unter `/online`, `/online/room/[roomCode]` und `/online/game/[gameId]`.
 
@@ -78,10 +79,12 @@ Die Bots verwenden keine externe KI, keinen externen Dienst und keine bezahlte T
 Die direkte Tischinteraktion ist in `src/lib/table-interaction.ts` und der lokalen Spieloberflaeche getrennt:
 
 - `table-interaction.ts` modelliert `DragSourceType`, `DraggedTile`, `TableDropTarget`, `PendingTableAction` und `TileMovement` frameworkfrei und testbar.
+- `player-order.ts` modelliert `getRelativeTablePositions()` und `getTakeablePreviousDiscard()` als gemeinsame Quelle fuer Tischsitze und den einzig erlaubten offenen Ablagestein.
 - `rack-layout.ts` haelt die visuelle Rack-Reihenfolge getrennt von der regeltechnischen Hand.
 - Die React-Oberflaeche misst echte DOM-Positionen mit `getBoundingClientRect()`, zeigt eine temporaere Vorschau ueber dem Tisch und uebernimmt den neuen Engine-Zustand erst nach der Bewegung.
 - Ziehen vom verdeckten Stapel zeigt bis zur Ankunft nur die Rueckseite. Bot-Zieh- und Bot-Ablageanimationen zeigen ebenfalls keine verdeckten Steinwerte.
 - Drop-Ziele sind Rack-Reihen, eigener Ablagebereich und `Ablegen und Okey melden`.
+- Ablagestein-Drag und Klick werden vor der Engine-Aktion gegen `getTakeablePreviousDiscard()` geprueft; fremde oder vergrabene Ablagesteine koennen dadurch keine versehentliche Aufnahme ausloesen.
 - Klicks, Buttons und Tastatursteuerung bleiben als Alternativen erhalten.
 - Bei `prefers-reduced-motion` werden Bewegungen stark verkuerzt.
 

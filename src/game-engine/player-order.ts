@@ -1,7 +1,21 @@
-import type { GameState, Player } from '@/types/game';
+import type { GameState, Player, Tile } from '@/types/game';
 import { InvalidGameSetupError } from './errors';
 
 const REQUIRED_PLAYER_COUNT = 4;
+
+export type RelativeTablePositions = Readonly<{
+  bottom: Player;
+  left: Player;
+  top: Player;
+  right: Player;
+}>;
+
+export type TakeablePreviousDiscard = Readonly<{
+  previousPlayerId: string;
+  discardPile: readonly Tile[];
+  topTile: Tile | null;
+  canTake: boolean;
+}>;
 
 export function getNextPlayerId(players: readonly Player[], playerId: string): string {
   const index = getPlayerIndex(players, playerId);
@@ -25,6 +39,28 @@ export function getPlayerById(players: readonly Player[], playerId: string): Pla
   }
 
   return player;
+}
+
+export function getRelativeTablePositions(players: readonly Player[], viewerPlayerId: string): RelativeTablePositions {
+  const bottom = getPlayerById(players, viewerPlayerId);
+  const right = getPlayerById(players, getNextPlayerId(players, viewerPlayerId));
+  const top = getPlayerById(players, getNextPlayerId(players, right.id));
+  const left = getPlayerById(players, getPreviousPlayerId(players, viewerPlayerId));
+
+  return { bottom, left, top, right };
+}
+
+export function getTakeablePreviousDiscard(state: GameState, playerId: string): TakeablePreviousDiscard {
+  const previousPlayerId = getPreviousPlayerId(state.players, playerId);
+  const discardPile = state.discardPiles[previousPlayerId] ?? [];
+  const topTile = discardPile.at(-1) ?? null;
+
+  return {
+    previousPlayerId,
+    discardPile,
+    topTile,
+    canTake: state.status === 'active' && state.phase === 'waitingForDraw' && state.activePlayerId === playerId && Boolean(topTile),
+  };
 }
 
 function getPlayerIndex(players: readonly Player[], playerId: string): number {

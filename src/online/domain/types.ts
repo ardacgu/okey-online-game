@@ -111,6 +111,13 @@ export type VisibleDiscardView = Readonly<{
   topTile: Tile | null;
 }>;
 
+export type TakeableDiscardView = Readonly<{
+  playerId: string;
+  count: number;
+  topTile: Tile | null;
+  canTake: boolean;
+}>;
+
 export type PublicGameView = Readonly<{
   gameId: string;
   roomCode: RoomCode;
@@ -174,6 +181,7 @@ export type OnlineCommandResult = Readonly<{
 export type PlayerGameViewResponse = PublicGameView &
   Readonly<{
     selfPlayerId: string;
+    takeableDiscard: TakeableDiscardView;
     players: readonly PlayerGameView[];
   }>;
 

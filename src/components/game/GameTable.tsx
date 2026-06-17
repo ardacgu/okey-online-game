@@ -5,6 +5,7 @@ import { PlayerSeat } from './PlayerSeat';
 import { TileView } from './TileView';
 import { getOkeyLabel } from '@/lib/tile-format';
 import { de } from '@/i18n/de';
+import { getRelativeTablePositions } from '@/game-engine';
 
 type GameTableProps = Readonly<{
   state: GameState;
@@ -43,8 +44,7 @@ export function GameTable({
   onStartDiscardDrag,
   activeDropTarget = { type: 'none' },
 }: GameTableProps) {
-  const opponents = state.players.filter((player) => player.id !== humanPlayer.id);
-  const [leftPlayer, topPlayer, rightPlayer] = opponents;
+  const { left: leftPlayer, top: topPlayer, right: rightPlayer } = getRelativeTablePositions(state.players, humanPlayer.id);
 
   return (
     <section className="grid w-full min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-4 overflow-hidden rounded-2xl bg-[#123f32] p-3 shadow-2xl shadow-emerald-950/20 sm:p-5">

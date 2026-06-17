@@ -11,6 +11,7 @@ import type {
   Tile,
 } from '@/types/game';
 import { InvalidGameActionError } from '@/game-engine/errors';
+import { getTakeablePreviousDiscard } from '@/game-engine/player-order';
 
 export type PublicPlayerView = Readonly<{
   id: string;
@@ -113,8 +114,7 @@ export function createBotGameView(state: GameState, botPlayerId: string): BotGam
     };
   });
 
-  const previousIndex = (state.players.findIndex((player) => player.id === botPlayerId) + state.players.length - 1) % state.players.length;
-  const previousPlayerId = state.players[previousIndex].id;
+  const previousPlayerId = getTakeablePreviousDiscard(state, botPlayerId).previousPlayerId;
   const previousDiscard = discardPiles.find((pile) => pile.playerId === previousPlayerId);
 
   if (!previousDiscard) {

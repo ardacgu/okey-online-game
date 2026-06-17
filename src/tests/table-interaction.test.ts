@@ -150,6 +150,36 @@ describe('table interaction logic', () => {
     expect(result.game.players.find((player) => player.id === human.id)?.hand.at(-1)?.id).toBe(tile.id);
   });
 
+  it('rejects a discard drag when the tile is not the previous player top discard', () => {
+    const state = createHumanTakeDiscardState();
+    const human = getHuman(state);
+    const otherPlayer = state.players.find((player) => player.id !== human.id && player.id !== getPreviousPlayerId(state.players, human.id));
+    const [otherTile, ...drawPile] = state.drawPile;
+
+    if (!otherPlayer || !otherTile) {
+      throw new Error('Missing test discard setup.');
+    }
+
+    const stateWithOtherDiscard = {
+      ...state,
+      drawPile,
+      discardPiles: {
+        ...state.discardPiles,
+        [otherPlayer.id]: [otherTile],
+      },
+    };
+    const result = resolveTableDrop({
+      state: stateWithOtherDiscard,
+      humanPlayerId: human.id,
+      rackLayout: createRackLayout(human.hand),
+      source: sourceDiscard(otherTile),
+      target: rackTarget,
+    });
+
+    expect(result.applied).toBe(false);
+    expect(result.game).toBe(stateWithOtherDiscard);
+  });
+
   it('rejects previous-discard drops outside the rack', () => {
     const state = createHumanTakeDiscardState();
     const human = getHuman(state);

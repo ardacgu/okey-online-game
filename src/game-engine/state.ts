@@ -1,6 +1,6 @@
 import type { GameActionSummary, GameResult, GameState, Player, Tile } from '@/types/game';
 import { calculateOkeyTile } from './okey';
-import { getNextPlayerId, getPlayerById, getPreviousPlayerId } from './player-order';
+import { getNextPlayerId, getPlayerById, getTakeablePreviousDiscard } from './player-order';
 import { type RandomSource, shuffleTiles } from './shuffle';
 import { createTileSet } from './tiles';
 import { dealTiles } from './deal';
@@ -19,9 +19,9 @@ export type CreateInitialGameStateOptions = Readonly<{
 
 const defaultPlayers: readonly Player[] = [
   { id: 'human', name: 'Du', seatIndex: 0, playerType: 'human', isBot: false, hand: [] },
-  { id: 'opponent-left', name: 'Mira', seatIndex: 1, playerType: 'bot', isBot: true, botDifficulty: 'easy', hand: [] },
+  { id: 'opponent-right', name: 'Leyla', seatIndex: 1, playerType: 'bot', isBot: true, botDifficulty: 'hard', hand: [] },
   { id: 'opponent-top', name: 'Emir', seatIndex: 2, playerType: 'bot', isBot: true, botDifficulty: 'medium', hand: [] },
-  { id: 'opponent-right', name: 'Leyla', seatIndex: 3, playerType: 'bot', isBot: true, botDifficulty: 'hard', hand: [] },
+  { id: 'opponent-left', name: 'Mira', seatIndex: 3, playerType: 'bot', isBot: true, botDifficulty: 'easy', hand: [] },
 ];
 
 export function createInitialGameState(options: CreateInitialGameStateOptions = {}): GameState {
@@ -100,9 +100,8 @@ export function drawTileFromPile(state: GameState, playerId: string): GameState 
 export function takePreviousDiscard(state: GameState, playerId: string): GameState {
   assertCanAct(state, playerId, 'waitingForDraw');
 
-  const previousPlayerId = getPreviousPlayerId(state.players, playerId);
-  const previousDiscardPile = state.discardPiles[previousPlayerId] ?? [];
-  const takenTile = previousDiscardPile.at(-1);
+  const previousDiscard = getTakeablePreviousDiscard(state, playerId);
+  const takenTile = previousDiscard.topTile;
 
   if (!takenTile) {
     throw new InvalidGameActionError('The previous player has no discard tile to take.');
@@ -114,7 +113,7 @@ export function takePreviousDiscard(state: GameState, playerId: string): GameSta
     players: replacePlayerHand(state, playerId, [...getPlayerById(state.players, playerId).hand, takenTile]),
     discardPiles: {
       ...state.discardPiles,
-      [previousPlayerId]: previousDiscardPile.slice(0, -1),
+      [previousDiscard.previousPlayerId]: previousDiscard.discardPile.slice(0, -1),
     },
     revision: state.revision + 1,
     lastAction: createActionSummary(

@@ -132,11 +132,12 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
               </button>
               <button
                 className="min-h-24 rounded-md border border-white/20 bg-white/10 px-3 py-3 text-sm font-black outline-none focus-visible:ring-4 focus-visible:ring-cyan-300 disabled:opacity-40"
-                disabled={busy || !isOwnTurn || game?.phase !== 'waitingForDraw'}
+                disabled={busy || !isOwnTurn || game?.phase !== 'waitingForDraw' || !(game?.takeableDiscard?.canTake ?? false)}
                 onClick={() => sendCommand('takePreviousDiscard')}
               >
                 Vorherige Ablage
                 <span className="block text-2xl">{findPreviousDiscardLabel(game)}</span>
+                <span className="mt-1 block text-xs text-white/65">{findPreviousDiscardOwner(game)}</span>
               </button>
               <div className="min-h-24 rounded-md border border-white/20 bg-white/10 px-3 py-3">
                 <p className="text-sm font-black">Letzte Aktion</p>
@@ -208,21 +209,13 @@ function hasHand(player: PlayerGameView): player is PrivatePlayerView {
 }
 
 function findPreviousDiscardLabel(game: PlayerGameViewResponse | null): string {
-  if (!game) {
-    return '-';
-  }
+  return game?.takeableDiscard?.topTile ? getTileShortLabel(game.takeableDiscard.topTile) : '-';
+}
 
-  const self = game.players.find((player) => player.id === game.selfPlayerId);
+function findPreviousDiscardOwner(game: PlayerGameViewResponse | null): string {
+  const previousPlayer = game?.players.find((player) => player.id === game.takeableDiscard?.playerId);
 
-  if (!self) {
-    return '-';
-  }
-
-  const previousSeat = (self.seatIndex + 3) % 4;
-  const previousPlayer = game.players.find((player) => player.seatIndex === previousSeat);
-  const pile = game.discardPiles.find((discard) => discard.playerId === previousPlayer?.id);
-
-  return pile?.topTile ? getTileShortLabel(pile.topTile) : '-';
+  return previousPlayer ? previousPlayer.name : 'links';
 }
 
 async function readApiResponse<T = unknown>(response: Response): Promise<T> {

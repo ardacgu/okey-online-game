@@ -38,6 +38,7 @@ export function PlayerSeat({
       ].join(' ')}
       aria-label={player.name}
       data-player-seat={player.id}
+      data-table-position={position}
       data-drop-target={discardDropTarget ? 'discard' : undefined}
     >
       <div className={isHorizontal ? 'flex min-w-0 items-center justify-between gap-3' : 'flex min-w-0 flex-col items-center gap-2 text-center'}>

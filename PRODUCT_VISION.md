@@ -43,6 +43,8 @@ The current bots are intentionally local and deterministic enough to test. They 
 
 Direct manipulation is now part of the product baseline. Mouse, touch, and keyboard users should be able to act on the table itself: drag from draw pile to rack, drag the visible discard to the rack, drag rack tiles to discard or win declaration, and still use compact click controls when dragging is inconvenient.
 
+Seat semantics are part of the interaction contract. For the default human viewpoint, the previous player is on the left, the opposite player is at the top, and the next player is on the right. Local and online clients should derive the takeable discard from the shared player order instead of inferring it from ad hoc visual arrays.
+
 Animations should protect hidden information. Face-down draw and bot hand movements must stay face down until the rule state makes a tile public.
 
 ## Monetization And Advertising

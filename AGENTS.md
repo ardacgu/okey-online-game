@@ -21,6 +21,7 @@
 - Keep direct table interactions usable with mouse and touch. Provide keyboard/click alternatives for core actions.
 - Do not reintroduce a large permanent right-side control panel in the local play screen.
 - Keep drag/drop rule decisions in framework-free helpers where possible; React may measure DOM positions and animate, but the engine remains authoritative.
+- Derive previous-discard availability from `getTakeablePreviousDiscard()` and table seats from `getRelativeTablePositions()`; do not infer the takeable discard from filtered opponent arrays or visual card order.
 - Face-down draw pile and bot hand animations must not reveal hidden tile values.
 - Use Pointer Events for primary table dragging; do not add a heavy drag-and-drop dependency without an explicit request.
 - Online routes must return sanitized views only. Do not expose full `GameState`, opponent hands, bot hands, or draw pile order to clients.

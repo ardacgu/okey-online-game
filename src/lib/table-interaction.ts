@@ -1,5 +1,6 @@
 import { InvalidVisibleWinningArrangementError } from '@/game-engine/visible-winning';
 import { discardTile, discardTileAndDeclareVisibleWin, drawTileFromPile, takePreviousDiscard } from '@/game-engine/state';
+import { getTakeablePreviousDiscard } from '@/game-engine/player-order';
 import type { GameState, Tile } from '@/types/game';
 import { insertTileIntoRack, moveTileInRack, removeTileFromRack, type RackLayout, type RackPosition } from './rack-layout';
 
@@ -109,6 +110,12 @@ export function resolveTableDrop(input: ResolveTableDropInput): TableActionResul
     if (input.source.sourceType === 'previousDiscard') {
       if (input.target.type !== 'rack') {
         return createRejectedResult(input, 'Lege den Ablagestein auf deinem Brett ab.');
+      }
+
+      const previousDiscard = getTakeablePreviousDiscard(input.state, input.humanPlayerId);
+
+      if (!previousDiscard.canTake || !previousDiscard.topTile || input.source.tileId !== previousDiscard.topTile.id) {
+        return createRejectedResult(input, 'Nur der oberste Stein des linken Ablagestapels darf aufgenommen werden.');
       }
 
       const game = takePreviousDiscard(input.state, input.humanPlayerId);
