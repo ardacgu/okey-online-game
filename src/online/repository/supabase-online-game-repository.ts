@@ -1,0 +1,359 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { OnlineGameError } from '../domain/errors';
+import type { OnlineGameEvent, OnlineGameSession, OnlineRoom, OnlineCommandResult, RoomMember, RoomSeat } from '../domain/types';
+import type { OnlineGameRepository, PersistCommandInput } from './online-game-repository';
+import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { createPersistedGameState, GAME_STATE_SCHEMA_VERSION, parsePersistedGameState } from '../persistence/persisted-game-state';
+import type { Database } from '@/types/supabase';
+import type { Json } from '@/types/supabase-json';
+
+type Client = SupabaseClient<Database>;
+type RoomRow = Database['public']['Tables']['online_rooms']['Row'];
+type MemberRow = Database['public']['Tables']['online_room_members']['Row'];
+type GameRow = Database['public']['Tables']['online_games']['Row'];
+type PrivateStateRow = Database['public']['Tables']['online_game_private_states']['Row'];
+type EventRow = Database['public']['Tables']['online_game_events']['Row'];
+
+export class SupabaseOnlineGameRepository implements OnlineGameRepository {
+  private readonly client: Client;
+
+  constructor(client: Client = createSupabaseAdminClient()) {
+    this.client = client;
+  }
+
+  async createRoom(room: OnlineRoom): Promise<void> {
+    const { error: roomError } = await this.client.from('online_rooms').insert(toRoomInsert(room));
+
+    if (roomError) {
+      throw toOnlineStorageError(roomError.message);
+    }
+
+    const members = room.members.map((member) => toMemberInsert(room.roomId, member, findSeatForMember(room, member.memberId)));
+
+    if (members.length > 0) {
+      const { error: memberError } = await this.client.from('online_room_members').insert(members);
+
+      if (memberError) {
+        throw toOnlineStorageError(memberError.message);
+      }
+    }
+  }
+
+  async findRoomByCode(roomCode: string): Promise<OnlineRoom | null> {
+    const { data, error } = await this.client.from('online_rooms').select('*').eq('room_code', roomCode).maybeSingle();
+
+    if (error) {
+      throw toOnlineStorageError(error.message);
+    }
+
+    return data ? this.loadRoom(data.room_id) : null;
+  }
+
+  async loadRoom(roomId: string): Promise<OnlineRoom | null> {
+    const [{ data: room, error: roomError }, { data: members, error: membersError }] = await Promise.all([
+      this.client.from('online_rooms').select('*').eq('room_id', roomId).maybeSingle(),
+      this.client.from('online_room_members').select('*').eq('room_id', roomId).order('seat_index', { ascending: true }),
+    ]);
+
+    if (roomError || membersError) {
+      throw toOnlineStorageError(roomError?.message ?? membersError?.message ?? 'Room load failed.');
+    }
+
+    return room ? fromRoomRows(room, members ?? []) : null;
+  }
+
+  async saveRoom(room: OnlineRoom): Promise<void> {
+    const { error: roomError } = await this.client.from('online_rooms').upsert(toRoomInsert(room), { onConflict: 'room_id' });
+
+    if (roomError) {
+      throw toOnlineStorageError(roomError.message);
+    }
+
+    const { error: deleteError } = await this.client.from('online_room_members').delete().eq('room_id', room.roomId);
+
+    if (deleteError) {
+      throw toOnlineStorageError(deleteError.message);
+    }
+
+    const members = room.members.map((member) => toMemberInsert(room.roomId, member, findSeatForMember(room, member.memberId)));
+
+    if (members.length > 0) {
+      const { error: memberError } = await this.client.from('online_room_members').insert(members);
+
+      if (memberError) {
+        throw toOnlineStorageError(memberError.message);
+      }
+    }
+  }
+
+  async loadGame(gameId: string): Promise<OnlineGameSession | null> {
+    const [{ data: game, error: gameError }, { data: privateState, error: privateError }] = await Promise.all([
+      this.client.from('online_games').select('*').eq('game_id', gameId).maybeSingle(),
+      this.client.from('online_game_private_states').select('*').eq('game_id', gameId).maybeSingle(),
+    ]);
+
+    if (gameError || privateError) {
+      throw toOnlineStorageError(gameError?.message ?? privateError?.message ?? 'Game load failed.');
+    }
+
+    return game && privateState ? fromGameRows(game, privateState) : null;
+  }
+
+  async saveGame(game: OnlineGameSession, expectedVersion: number | null): Promise<void> {
+    const current = await this.loadGame(game.gameId);
+
+    if (expectedVersion !== null && current && current.version !== expectedVersion) {
+      throw new OnlineGameError('VERSION_CONFLICT', 'Der Spielstand wurde bereits verändert.');
+    }
+
+    const { error: gameError } = await this.client.from('online_games').upsert(toGameInsert(game), { onConflict: 'game_id' });
+
+    if (gameError) {
+      throw toOnlineStorageError(gameError.message);
+    }
+
+    const { error: stateError } = await this.client
+      .from('online_game_private_states')
+      .upsert(toPrivateStateInsert(game), { onConflict: 'game_id' });
+
+    if (stateError) {
+      throw toOnlineStorageError(stateError.message);
+    }
+  }
+
+  async appendEvents(events: readonly OnlineGameEvent[]): Promise<void> {
+    if (events.length === 0) {
+      return;
+    }
+
+    const { error } = await this.client.from('online_game_events').insert(events.map(toEventInsert));
+
+    if (error) {
+      throw toOnlineStorageError(error.message);
+    }
+  }
+
+  async getEvents(roomId: string): Promise<readonly OnlineGameEvent[]> {
+    const { data, error } = await this.client
+      .from('online_game_events')
+      .select('*')
+      .eq('room_id', roomId)
+      .order('version', { ascending: true });
+
+    if (error) {
+      throw toOnlineStorageError(error.message);
+    }
+
+    return (data ?? []).map(fromEventRow);
+  }
+
+  async getCommandResult(commandId: string): Promise<OnlineCommandResult | null> {
+    const { data, error } = await this.client.from('online_game_commands').select('*').eq('command_id', commandId).maybeSingle();
+
+    if (error) {
+      throw toOnlineStorageError(error.message);
+    }
+
+    return data?.sanitized_result ? (data.sanitized_result as unknown as OnlineCommandResult) : null;
+  }
+
+  async saveCommandResult(commandId: string, result: OnlineCommandResult): Promise<void> {
+    const gameId = result.game?.gameId;
+
+    if (!gameId) {
+      return;
+    }
+
+    const { error } = await this.client.from('online_game_commands').insert({
+      game_id: gameId,
+      command_id: commandId,
+      actor_user_id: result.game.activePlayerId,
+      command_type: result.game.lastAction.type,
+      expected_version: result.game.version - 1,
+      resulting_version: result.game.version,
+      status: 'applied',
+      sanitized_result: toJson(result),
+      error_code: null,
+    });
+
+    if (error) {
+      throw toOnlineStorageError(error.message);
+    }
+  }
+
+  async persistCommand(input: PersistCommandInput): Promise<OnlineCommandResult> {
+    const { data, error } = await this.client.rpc('persist_online_game_command', {
+      p_game_id: input.nextGame.gameId,
+      p_command_id: input.commandId,
+      p_actor_user_id: input.actorPlayerId,
+      p_command_type: input.commandType,
+      p_expected_version: input.expectedVersion,
+      p_resulting_version: input.nextGame.version,
+      p_private_state: toJson(createPersistedGameState(input.nextGame.state, input.nextGame.version)),
+      p_private_schema_version: GAME_STATE_SCHEMA_VERSION,
+      p_room_patch: toJson(toRoomInsert(input.nextRoom)),
+      p_game_patch: toJson(toGameInsert(input.nextGame)),
+      p_sanitized_result: toJson(input.result),
+      p_events: toJson(input.events.map(toEventInsert)),
+    });
+
+    if (error) {
+      throw toOnlineStorageError(error.message);
+    }
+
+    return data ? (data as unknown as OnlineCommandResult) : input.result;
+  }
+
+  async clear(): Promise<void> {
+    await this.client.from('online_game_events').delete().neq('event_id', '');
+    await this.client.from('online_game_commands').delete().neq('command_id', '');
+    await this.client.from('online_game_private_states').delete().neq('game_id', '');
+    await this.client.from('online_games').delete().neq('game_id', '');
+    await this.client.from('online_room_members').delete().neq('room_id', '');
+    await this.client.from('online_rooms').delete().neq('room_id', '');
+  }
+}
+
+function fromRoomRows(room: RoomRow, members: readonly MemberRow[]): OnlineRoom {
+  const roomMembers = members.map(fromMemberRow);
+
+  return {
+    roomId: room.room_id,
+    roomCode: room.room_code,
+    status: room.status as OnlineRoom['status'],
+    hostMemberId: room.host_member_id,
+    members: roomMembers,
+    seats: [0, 1, 2, 3].map((seatIndex) => ({
+      seatIndex: seatIndex as RoomSeat['seatIndex'],
+      memberId: members.find((member) => member.seat_index === seatIndex)?.member_id ?? null,
+    })),
+    gameId: room.current_game_id,
+    createdAt: fromIso(room.created_at),
+    updatedAt: fromIso(room.updated_at),
+  };
+}
+
+function fromMemberRow(member: MemberRow): RoomMember {
+  return {
+    memberId: member.member_id,
+    type: member.member_type as RoomMember['type'],
+    displayName: member.display_name,
+    connected: member.connected,
+    joinedAt: fromIso(member.joined_at),
+    botDifficulty: member.bot_difficulty as RoomMember['botDifficulty'],
+  };
+}
+
+function fromGameRows(game: GameRow, privateState: PrivateStateRow): OnlineGameSession {
+  const persisted = parsePersistedGameState(privateState.state);
+
+  return {
+    gameId: game.game_id,
+    roomId: game.room_id,
+    status: game.status as OnlineGameSession['status'],
+    version: game.version,
+    state: persisted.state,
+  };
+}
+
+function fromEventRow(event: EventRow): OnlineGameEvent {
+  return {
+    eventId: event.event_id,
+    roomId: event.room_id,
+    gameId: event.game_id,
+    version: event.version,
+    type: event.event_type as OnlineGameEvent['type'],
+    payload: event.payload as OnlineGameEvent['payload'],
+    createdAt: fromIso(event.created_at),
+  };
+}
+
+function toRoomInsert(room: OnlineRoom): Database['public']['Tables']['online_rooms']['Insert'] {
+  return {
+    room_id: room.roomId,
+    room_code: room.roomCode,
+    status: room.status,
+    host_member_id: room.hostMemberId,
+    current_game_id: room.gameId,
+    created_at: toIso(room.createdAt),
+    updated_at: toIso(room.updatedAt),
+  };
+}
+
+function toMemberInsert(roomId: string, member: RoomMember, seat: RoomSeat | null): Database['public']['Tables']['online_room_members']['Insert'] {
+  return {
+    room_id: roomId,
+    member_id: member.memberId,
+    user_id: member.type === 'human' ? member.memberId : null,
+    bot_key: member.type === 'bot' ? member.memberId : null,
+    seat_index: seat?.seatIndex ?? null,
+    member_type: member.type,
+    display_name: member.displayName,
+    connected: member.connected,
+    bot_difficulty: member.botDifficulty ?? null,
+    joined_at: toIso(member.joinedAt),
+    last_seen_at: new Date().toISOString(),
+  };
+}
+
+function toGameInsert(game: OnlineGameSession): Database['public']['Tables']['online_games']['Insert'] {
+  return {
+    game_id: game.gameId,
+    room_id: game.roomId,
+    status: game.status,
+    version: game.version,
+    active_player_id: game.state.activePlayerId,
+    public_metadata: toJson({
+      phase: game.state.phase,
+      turnNumber: game.state.turnNumber,
+      status: game.state.status,
+    }),
+    ended_at: game.state.status === 'finished' ? new Date().toISOString() : null,
+    finish_reason: game.state.finishReason,
+    winner_id: game.state.result?.winnerId ?? null,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+function toPrivateStateInsert(game: OnlineGameSession): Database['public']['Tables']['online_game_private_states']['Insert'] {
+  return {
+    game_id: game.gameId,
+    schema_version: GAME_STATE_SCHEMA_VERSION,
+    state: toJson(createPersistedGameState(game.state, game.version)),
+    version: game.version,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+function toEventInsert(event: OnlineGameEvent): Database['public']['Tables']['online_game_events']['Insert'] {
+  return {
+    event_id: event.eventId,
+    room_id: event.roomId,
+    game_id: event.gameId,
+    version: event.version,
+    event_type: event.type,
+    payload: toJson(event.payload),
+    created_at: toIso(event.createdAt),
+  };
+}
+
+function findSeatForMember(room: OnlineRoom, memberId: string): RoomSeat | null {
+  return room.seats.find((seat) => seat.memberId === memberId) ?? null;
+}
+
+function toJson(value: unknown): Json {
+  return value as Json;
+}
+
+function toIso(value: number): string {
+  return new Date(value).toISOString();
+}
+
+function fromIso(value: string): number {
+  return new Date(value).getTime();
+}
+
+function toOnlineStorageError(message: string): OnlineGameError {
+  void message;
+  return new OnlineGameError('VALIDATION_ERROR', 'Der persistente Online-Speicher konnte die Aktion nicht ausführen.');
+}

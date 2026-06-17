@@ -3,7 +3,7 @@ import { getOnlineGameService } from '@/online/server/online-service';
 
 export async function POST(request: Request) {
   try {
-    const identity = getIdentityFromRequest(request);
+    const identity = await getIdentityFromRequest(request);
     const room = await getOnlineGameService().createRoom(identity);
 
     return okJson({ ok: true, room }, 201);

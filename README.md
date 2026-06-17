@@ -1,6 +1,6 @@
 # Okey Online
 
-Lokales Next.js-Projekt fuer ein klassisches tuerkisches Okey-Spiel. Der aktuelle Stand enthaelt ein lokales Spiel gegen strategische Bots und einen serverautoritativen Online-Prototyp mit InMemory-Raeumen. Benutzerkonten, persistente Datenbank, Werbung, Tracking, Zahlungen und Deployment sind nicht implementiert.
+Lokales Next.js-Projekt fuer ein klassisches tuerkisches Okey-Spiel. Der aktuelle Stand enthaelt ein lokales Spiel gegen strategische Bots und einen serverautoritativen Online-Prototyp mit wahlweise InMemory-Speicher oder Supabase-Persistenz. Werbung, Tracking, Zahlungen und Deployment sind nicht implementiert.
 
 ## Start
 
@@ -45,6 +45,8 @@ Lokale Seiten:
 - zentrale deutsche Textstruktur in `src/i18n/de.ts`
 - serverautoritatives Online-Scaffold in `src/online`
 - lokale Entwicklungsidentitaeten mit signiertem Token fuer `/api/online/*`
+- optionale Supabase-Authentifizierung mit anonymen Sessions, persistenter Speicherung und signalbasierter Realtime-Aktualisierung
+- Repository-Modi `memory`, `supabase` und `auto`
 - Raeume mit sechsstelligen Codes, vier Sitzen, Host-Aktionen und Bot-Auffuellung
 - idempotente Spielbefehle mit `commandId` und `expectedVersion`
 - sanitisierte Online-Views: eigene Hand nur fuer den jeweiligen Menschen, Gegner nur als Zaehler
@@ -54,15 +56,27 @@ Lokale Seiten:
 
 ## Online-Prototyp
 
-Der Online-Modus ist bewusst ein lokales Meilenstein-Scaffold. Er nutzt keine Supabase-Instanz, keine Datenbank, keine Accounts und keinen externen Dienst. Der aktuelle Speicher liegt in `src/online/repository/in-memory-online-game-repository.ts` und geht bei Server-Neustart verloren.
+Der Online-Modus bleibt serverautoritativ und providergekapselt. Standardmaessig nutzt er `memory`; mit Supabase-Umgebungsvariablen kann derselbe Service ueber `supabase` oder `auto` gegen eine persistente Datenbank, Supabase Auth und private Realtime-Signale laufen.
 
 - `src/online/domain` definiert Raum-, Sitz-, Command-, Event- und View-Typen.
 - `src/online/application/online-game-service.ts` ist die serverautoritative Schicht. Sie prueft Raumrechte, Versionsnummern, Idempotenz, sichtbare Gewinnanordnungen und ruft danach ausschliesslich die bestehende Engine auf.
 - `src/online/views/game-views.ts` trennt oeffentliche und private Sicht. Ziehstapelwerte, fremde Haende und verdeckte Bot-Handwerte werden nicht ausgegeben. Die private Player-View enthaelt nur den serverseitig berechneten `takeableDiscard` fuer den eigenen Spieler.
-- `src/online/server/dev-identity.ts` stellt nur fuer lokale Entwicklung signierte Identitaeten aus. In Produktion ist dieser Weg deaktiviert.
+- `src/online/server/dev-identity.ts` stellt nur fuer lokale Entwicklung im Memory-Modus signierte Identitaeten aus. In Supabase-Modi und in Produktion ist dieser Weg deaktiviert.
+- `src/lib/supabase` enthaelt getrennte Browser-, Server- und Admin-Clients. Der Admin-Client ist server-only und verwendet ausschliesslich `SUPABASE_SECRET_KEY`.
+- `supabase/migrations` enthaelt Tabellen, Constraints, RLS-Policies, private Realtime-Policies, das atomare RPC `persist_online_game_command` und eine Cleanup-Funktion fuer leere Warteraeume.
 - API-Routen liegen unter `/api/online/*`; UI-Einstiege liegen unter `/online`, `/online/room/[roomCode]` und `/online/game/[gameId]`.
 
-Bekannte Grenze: Der Prototyp hat Polling statt WebSockets, keine Persistenz, keine Wiederherstellung nach Prozessneustart und keine echte Benutzerverwaltung. Er ist die serverseitige Vertragsbasis fuer spaetere Provider wie eine Datenbank oder Realtime-Schicht.
+Die wichtigsten Variablen stehen in `.env.example`:
+
+```bash
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
+SUPABASE_SECRET_KEY=
+ONLINE_REPOSITORY_MODE=memory
+LOCAL_ONLINE_AUTH_SECRET=replace-with-a-long-random-local-secret
+```
+
+Bekannte Grenze: Ohne konfigurierte Supabase-Instanz laeuft der Online-Modus weiter im InMemory-Modus. Die Migrationen und Typen sind vorbereitet, wurden in dieser Umgebung aber nicht gegen eine echte Supabase-Datenbank angewendet, weil keine Supabase-Konfiguration vorhanden war.
 
 ## Bot-Architektur
 

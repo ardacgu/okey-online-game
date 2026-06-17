@@ -1,6 +1,6 @@
 import { OnlineGameError } from '../domain/errors';
 import type { OnlineGameEvent, OnlineGameSession, OnlineRoom, OnlineCommandResult } from '../domain/types';
-import type { OnlineGameRepository } from './online-game-repository';
+import type { OnlineGameRepository, PersistCommandInput } from './online-game-repository';
 
 export class InMemoryOnlineGameRepository implements OnlineGameRepository {
   private rooms = new Map<string, OnlineRoom>();
@@ -61,6 +61,21 @@ export class InMemoryOnlineGameRepository implements OnlineGameRepository {
 
   async saveCommandResult(commandId: string, result: OnlineCommandResult): Promise<void> {
     this.commandResults.set(commandId, clone(result));
+  }
+
+  async persistCommand(input: PersistCommandInput): Promise<OnlineCommandResult> {
+    const previous = this.commandResults.get(input.commandId);
+
+    if (previous) {
+      return { ...clone(previous), duplicate: true };
+    }
+
+    await this.saveGame(input.nextGame, input.previousVersion);
+    await this.saveRoom(input.nextRoom);
+    await this.appendEvents(input.events);
+    await this.saveCommandResult(input.commandId, input.result);
+
+    return input.result;
   }
 
   async clear(): Promise<void> {

@@ -29,9 +29,9 @@ The long-term goal is a professional, publicly available, commercially usable on
 
 ## Current Online Direction
 
-The online path now has a local server-authoritative scaffold. It should remain provider-neutral: the service layer defines rooms, seats, commands, versions, idempotency, sanitized views, and storage contracts before any production database or realtime vendor is introduced.
+The online path now has a server-authoritative scaffold with a provider-neutral service layer and an optional Supabase adapter. The service layer defines rooms, seats, commands, versions, idempotency, sanitized views, and storage contracts; Supabase supplies one durable implementation for Auth, persistence, and Realtime invalidation.
 
-The current InMemory repository is a development adapter, not the target production architecture. Future work should replace it through the repository interface with durable storage and transactional version checks.
+The InMemory repository remains the free local development adapter. The Supabase repository is the current production-direction adapter, but it still needs a real project migration, generated types, operational review, abuse controls, and deployment configuration before public launch.
 
 The active rule mode is one Ahoy-style standard match: one round, no seven pairs, no Goesterge, no score deductions, draw on empty draw pile, and visible rack grouping for human win declarations.
 
@@ -59,8 +59,10 @@ Privacy, consent, and regional legal requirements must be designed before any ad
 - Keep win checking, Okey assignment, and future scoring separate.
 - Validate online game actions on the server.
 - Keep provider dependencies encapsulated so services can be replaced.
+- Keep Supabase-specific clients, migrations, and Realtime subscriptions away from the framework-free engine.
 - Avoid placing commercial or tracking code inside core gameplay components.
 - Keep early development and testing as close to free as possible while preserving a scalable structure.
 - Keep bot knowledge limited to legal public information plus the bot's own hand.
 - Keep online client views sanitized so hidden hands and draw pile order never leave the server.
 - Keep human win declarations tied to visible rack groups; do not auto-correct visibly invalid hands through alternative permutations.
+- Treat Realtime as an invalidation channel. The API response remains authoritative.

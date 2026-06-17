@@ -4,7 +4,7 @@ import { assertRecord, parseRoomCode } from '@/online/server/validation';
 
 export async function POST(request: Request) {
   try {
-    const identity = getIdentityFromRequest(request);
+    const identity = await getIdentityFromRequest(request);
     const body = assertRecord(await readJson(request));
     const room = await getOnlineGameService().joinRoom(parseRoomCode(body.roomCode), identity);
 

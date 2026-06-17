@@ -4,7 +4,7 @@ import { assertRecord, parseSeatIndex } from '@/online/server/validation';
 
 export async function POST(request: Request, context: { params: Promise<{ roomCode: string }> }) {
   try {
-    const identity = getIdentityFromRequest(request);
+    const identity = await getIdentityFromRequest(request);
     const { roomCode } = await context.params;
     const body = assertRecord(await readJson(request));
     const room = await getOnlineGameService().changeSeat(roomCode, identity, parseSeatIndex(body.seatIndex));

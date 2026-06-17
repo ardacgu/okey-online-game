@@ -10,7 +10,7 @@
 - Do not store credentials in Git.
 - Do not change any file outside this new project folder.
 - Keep visible text centralized where practical, starting with `src/i18n/de.ts`.
-- Do not add advertising, tracking, payments, accounts, or databases until explicitly requested. Online multiplayer work is currently limited to the local server-authoritative scaffold.
+- Do not add advertising, tracking, payments, accounts, or databases until explicitly requested. Supabase Auth, persistence, and Realtime are explicitly allowed for the current online milestone, but must stay behind the repository/client adapters.
 - Future commercial integrations must not cover critical gameplay controls or tiles.
 - Keep meld validation and win checking framework-free so they can run server-side later.
 - Do not add a point system until the scoring rules are explicitly requested.
@@ -26,4 +26,7 @@
 - Use Pointer Events for primary table dragging; do not add a heavy drag-and-drop dependency without an explicit request.
 - Online routes must return sanitized views only. Do not expose full `GameState`, opponent hands, bot hands, or draw pile order to clients.
 - Keep the InMemory online repository replaceable through the repository interface.
+- Keep Supabase secret keys server-only. Browser code may only use `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+- Supabase Realtime payloads must remain signal-only; clients must refetch sanitized API views for state.
+- In `ONLINE_REPOSITORY_MODE=memory`, preserve the local development identity flow. In Supabase modes, disable development identity.
 - Before completion, run linting, typecheck, tests, and build.

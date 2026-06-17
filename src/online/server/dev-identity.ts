@@ -1,4 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
+import { shouldUseSupabaseRepository } from '@/lib/supabase/config';
 import { OnlineGameError } from '../domain/errors';
 import type { OnlinePlayerIdentity } from '../domain/types';
 
@@ -62,6 +63,10 @@ function getSecret(): string {
 }
 
 function assertDevelopmentAuthEnabled(): void {
+  if (shouldUseSupabaseRepository()) {
+    throw new OnlineGameError('DEVELOPMENT_AUTH_DISABLED', 'Entwicklungsidentitäten sind im Supabase-Modus deaktiviert.');
+  }
+
   if (process.env.NODE_ENV === 'production') {
     throw new OnlineGameError('DEVELOPMENT_AUTH_DISABLED', 'Entwicklungsidentitäten sind in Produktion deaktiviert.');
   }

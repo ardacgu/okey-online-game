@@ -5,17 +5,18 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import type { BotDifficulty } from '@/types/game';
 import type { RoomView } from '../domain/types';
-import { authHeaders, readStoredDevelopmentIdentity, type StoredDevelopmentIdentity } from './dev-identity-client';
+import { onlineAuthHeaders, readOnlineIdentity, type OnlineClientIdentity } from './online-auth-client';
+import { useOnlineRealtime } from './useOnlineRealtime';
 
 export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
   const router = useRouter();
-  const [identity, setIdentity] = useState<StoredDevelopmentIdentity | null>(null);
+  const [identity, setIdentity] = useState<OnlineClientIdentity | null>(null);
   const [room, setRoom] = useState<RoomView | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
 
   const loadRoom = useCallback(async () => {
-    const stored = readStoredDevelopmentIdentity();
+    const stored = await readOnlineIdentity();
     setIdentity(stored);
 
     if (!stored) {
@@ -24,7 +25,7 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
     }
 
     const response = await fetch('/api/online/rooms/' + roomCode, {
-      headers: authHeaders(stored),
+      headers: onlineAuthHeaders(stored),
       cache: 'no-store',
     });
     const data = await readApiResponse<{ room: RoomView }>(response);
@@ -34,6 +35,11 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
       router.push('/online/game/' + data.room.gameId);
     }
   }, [roomCode, router]);
+  const realtime = useOnlineRealtime({
+    roomId: room?.roomId ?? null,
+    currentVersion: room?.updatedAt ?? null,
+    onRefetch: loadRoom,
+  });
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
@@ -41,13 +47,13 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
     }, 0);
     const intervalId = window.setInterval(() => {
       void loadRoom().catch(() => undefined);
-    }, 2000);
+    }, realtime.pollingIntervalMs);
 
     return () => {
       window.clearTimeout(timeoutId);
       window.clearInterval(intervalId);
     };
-  }, [loadRoom]);
+  }, [loadRoom, realtime.pollingIntervalMs]);
 
   async function run(action: () => Promise<void>) {
     if (!identity) {
@@ -75,7 +81,7 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
 
     const response = await fetch(path, {
       method: 'POST',
-      headers: authHeaders(identity),
+      headers: onlineAuthHeaders(identity),
       body: body ? JSON.stringify(body) : undefined,
     });
     await readApiResponse(response);
@@ -95,6 +101,9 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
             Zur Lobby
           </Link>
         </div>
+        <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-500" aria-live="polite">
+          Verbindung: {realtime.status}
+        </p>
         <div className="mt-6 grid gap-4 md:grid-cols-4">
           {room?.seats.map((seat) => (
             <div key={seat.seatIndex} className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
@@ -153,7 +162,7 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
 
     const response = await fetch('/api/online/rooms/' + roomCode + '/bots', {
       method: 'DELETE',
-      headers: authHeaders(identity),
+      headers: onlineAuthHeaders(identity),
       body: JSON.stringify({ seatIndex }),
     });
     await readApiResponse(response);

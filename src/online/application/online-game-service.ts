@@ -329,10 +329,6 @@ export class OnlineGameService {
     };
     const nextRoom = this.updateRoom(room, { status: nextState.status === 'finished' ? 'finished' : room.status });
 
-    await this.repository.saveGame(nextSession, session.version);
-    await this.repository.saveRoom(nextRoom);
-    await this.repository.appendEvents(events);
-
     const result: OnlineCommandResult = {
       ok: true,
       room: createRoomView(nextRoom, identity.playerId),
@@ -341,9 +337,17 @@ export class OnlineGameService {
       duplicate: false,
     };
 
-    await this.repository.saveCommandResult(command.commandId, result);
-
-    return result;
+    return this.repository.persistCommand({
+      commandId: command.commandId,
+      actorPlayerId: identity.playerId,
+      commandType: command.type,
+      expectedVersion: command.expectedVersion,
+      previousVersion: session.version,
+      nextRoom,
+      nextGame: nextSession,
+      events,
+      result,
+    });
   }
 
   async clear(): Promise<void> {

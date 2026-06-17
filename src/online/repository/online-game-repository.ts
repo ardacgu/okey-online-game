@@ -5,6 +5,18 @@ export type CommandRecord = Readonly<{
   result: OnlineCommandResult;
 }>;
 
+export type PersistCommandInput = Readonly<{
+  commandId: CommandId;
+  actorPlayerId: string;
+  commandType: string;
+  expectedVersion: number;
+  previousVersion: number;
+  nextRoom: OnlineRoom;
+  nextGame: OnlineGameSession;
+  events: readonly OnlineGameEvent[];
+  result: OnlineCommandResult;
+}>;
+
 export type OnlineGameRepository = Readonly<{
   createRoom: (room: OnlineRoom) => Promise<void>;
   findRoomByCode: (roomCode: string) => Promise<OnlineRoom | null>;
@@ -16,5 +28,6 @@ export type OnlineGameRepository = Readonly<{
   getEvents: (roomId: string) => Promise<readonly OnlineGameEvent[]>;
   getCommandResult: (commandId: CommandId) => Promise<OnlineCommandResult | null>;
   saveCommandResult: (commandId: CommandId, result: OnlineCommandResult) => Promise<void>;
+  persistCommand: (input: PersistCommandInput) => Promise<OnlineCommandResult>;
   clear: () => Promise<void>;
 }>;

@@ -4,7 +4,7 @@ import { parseOnlineCommand } from '@/online/server/validation';
 
 export async function POST(request: Request, context: { params: Promise<{ gameId: string }> }) {
   try {
-    const identity = getIdentityFromRequest(request);
+    const identity = await getIdentityFromRequest(request);
     const { gameId } = await context.params;
     const command = parseOnlineCommand(await readJson(request), gameId, identity);
     const result = await getOnlineGameService().submitGameCommand(command, identity);

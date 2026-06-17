@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { authHeaders, ensureDevelopmentIdentity } from './dev-identity-client';
+import { ensureOnlineIdentity, onlineAuthHeaders } from './online-auth-client';
 
 export function OnlineLobby() {
   const router = useRouter();
@@ -13,10 +13,10 @@ export function OnlineLobby() {
 
   async function createRoom() {
     await run(async () => {
-      const identity = await ensureDevelopmentIdentity(displayName);
+      const identity = await ensureOnlineIdentity(displayName);
       const response = await fetch('/api/online/rooms', {
         method: 'POST',
-        headers: authHeaders(identity),
+        headers: onlineAuthHeaders(identity),
       });
       const data = await readApiResponse<{ room: { roomCode: string } }>(response);
       router.push('/online/room/' + data.room.roomCode);
@@ -25,10 +25,10 @@ export function OnlineLobby() {
 
   async function joinRoom() {
     await run(async () => {
-      const identity = await ensureDevelopmentIdentity(displayName);
+      const identity = await ensureOnlineIdentity(displayName);
       const response = await fetch('/api/online/rooms/join', {
         method: 'POST',
-        headers: authHeaders(identity),
+        headers: onlineAuthHeaders(identity),
         body: JSON.stringify({ roomCode }),
       });
       const data = await readApiResponse<{ room: { roomCode: string } }>(response);

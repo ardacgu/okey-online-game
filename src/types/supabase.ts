@@ -1,0 +1,238 @@
+import type { Json } from './supabase-json';
+
+// Temporary hand-written database contract for the Supabase repository.
+// Replace with generated types after running:
+// supabase gen types typescript --local > src/types/supabase.ts
+export type Database = {
+  public: {
+    Tables: {
+      profiles: {
+        Row: {
+          user_id: string;
+          display_name: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          display_name: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          display_name?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      online_rooms: {
+        Row: {
+          room_id: string;
+          room_code: string;
+          status: string;
+          host_member_id: string | null;
+          default_bot_difficulty: string | null;
+          current_game_id: string | null;
+          expires_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          room_id: string;
+          room_code: string;
+          status: string;
+          host_member_id?: string | null;
+          default_bot_difficulty?: string | null;
+          current_game_id?: string | null;
+          expires_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          status?: string;
+          host_member_id?: string | null;
+          default_bot_difficulty?: string | null;
+          current_game_id?: string | null;
+          expires_at?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      online_room_members: {
+        Row: {
+          room_id: string;
+          member_id: string;
+          user_id: string | null;
+          bot_key: string | null;
+          seat_index: number | null;
+          member_type: string;
+          display_name: string;
+          connected: boolean;
+          bot_difficulty: string | null;
+          joined_at: string;
+          last_seen_at: string;
+        };
+        Insert: {
+          room_id: string;
+          member_id: string;
+          user_id?: string | null;
+          bot_key?: string | null;
+          seat_index?: number | null;
+          member_type: string;
+          display_name: string;
+          connected?: boolean;
+          bot_difficulty?: string | null;
+          joined_at?: string;
+          last_seen_at?: string;
+        };
+        Update: {
+          seat_index?: number | null;
+          display_name?: string;
+          connected?: boolean;
+          bot_difficulty?: string | null;
+          last_seen_at?: string;
+        };
+        Relationships: [];
+      };
+      online_games: {
+        Row: {
+          game_id: string;
+          room_id: string;
+          status: string;
+          version: number;
+          active_player_id: string | null;
+          public_metadata: Json;
+          started_at: string;
+          ended_at: string | null;
+          finish_reason: string | null;
+          winner_id: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          game_id: string;
+          room_id: string;
+          status: string;
+          version: number;
+          active_player_id?: string | null;
+          public_metadata?: Json;
+          started_at?: string;
+          ended_at?: string | null;
+          finish_reason?: string | null;
+          winner_id?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          status?: string;
+          version?: number;
+          active_player_id?: string | null;
+          public_metadata?: Json;
+          ended_at?: string | null;
+          finish_reason?: string | null;
+          winner_id?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      online_game_private_states: {
+        Row: {
+          game_id: string;
+          schema_version: number;
+          state: Json;
+          version: number;
+          updated_at: string;
+        };
+        Insert: {
+          game_id: string;
+          schema_version: number;
+          state: Json;
+          version: number;
+          updated_at?: string;
+        };
+        Update: {
+          schema_version?: number;
+          state?: Json;
+          version?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      online_game_commands: {
+        Row: {
+          game_id: string;
+          command_id: string;
+          actor_user_id: string;
+          command_type: string;
+          expected_version: number;
+          resulting_version: number | null;
+          status: string;
+          sanitized_result: Json | null;
+          error_code: string | null;
+          created_at: string;
+        };
+        Insert: {
+          game_id: string;
+          command_id: string;
+          actor_user_id: string;
+          command_type: string;
+          expected_version: number;
+          resulting_version?: number | null;
+          status: string;
+          sanitized_result?: Json | null;
+          error_code?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          resulting_version?: number | null;
+          status?: string;
+          sanitized_result?: Json | null;
+          error_code?: string | null;
+        };
+        Relationships: [];
+      };
+      online_game_events: {
+        Row: {
+          event_id: string;
+          room_id: string;
+          game_id: string | null;
+          version: number;
+          event_type: string;
+          payload: Json;
+          created_at: string;
+        };
+        Insert: {
+          event_id: string;
+          room_id: string;
+          game_id?: string | null;
+          version: number;
+          event_type: string;
+          payload?: Json;
+          created_at?: string;
+        };
+        Update: never;
+        Relationships: [];
+      };
+    };
+    Views: Record<string, never>;
+    Functions: {
+      persist_online_game_command: {
+        Args: {
+          p_game_id: string;
+          p_command_id: string;
+          p_actor_user_id: string;
+          p_command_type: string;
+          p_expected_version: number;
+          p_resulting_version: number;
+          p_private_state: Json;
+          p_private_schema_version: number;
+          p_room_patch: Json;
+          p_game_patch: Json;
+          p_sanitized_result: Json;
+          p_events: Json;
+        };
+        Returns: Json;
+      };
+    };
+    Enums: Record<string, never>;
+    CompositeTypes: Record<string, never>;
+  };
+};

@@ -6,12 +6,13 @@ import { getTileShortLabel } from '@/lib/tile-format';
 import { createRackLayout, removeTileFromRack, type RackLayout } from '@/lib/rack-layout';
 import { TileRack } from '@/components/game/TileRack';
 import type { PlayerGameView, PlayerGameViewResponse, PrivatePlayerView } from '../domain/types';
-import { authHeaders, readStoredDevelopmentIdentity, type StoredDevelopmentIdentity } from './dev-identity-client';
+import { onlineAuthHeaders, readOnlineIdentity, type OnlineClientIdentity } from './online-auth-client';
+import { useOnlineRealtime } from './useOnlineRealtime';
 
 type CommandType = 'drawFromPile' | 'takePreviousDiscard' | 'discardTile' | 'discardAndDeclareWin';
 
 export function OnlineGameClient({ gameId }: { gameId: string }) {
-  const [identity, setIdentity] = useState<StoredDevelopmentIdentity | null>(null);
+  const [identity, setIdentity] = useState<OnlineClientIdentity | null>(null);
   const [game, setGame] = useState<PlayerGameViewResponse | null>(null);
   const [selectedTileId, setSelectedTileId] = useState<string | null>(null);
   const [rackLayout, setRackLayout] = useState<RackLayout>({ rows: [[], []], groupBoundaries: [[], []] });
@@ -20,7 +21,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   const [busy, setBusy] = useState(false);
 
   const loadGame = useCallback(async () => {
-    const stored = readStoredDevelopmentIdentity();
+    const stored = await readOnlineIdentity();
     setIdentity(stored);
 
     if (!stored) {
@@ -29,7 +30,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
     }
 
     const response = await fetch('/api/online/games/' + gameId, {
-      headers: authHeaders(stored),
+      headers: onlineAuthHeaders(stored),
       cache: 'no-store',
     });
     const data = await readApiResponse<{ game: PlayerGameViewResponse }>(response);
@@ -40,6 +41,11 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
       setRackLayout((current) => createRackLayout(selfPlayer.hand, current));
     }
   }, [gameId]);
+  const realtime = useOnlineRealtime({
+    gameId,
+    currentVersion: game?.version ?? null,
+    onRefetch: loadGame,
+  });
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
@@ -47,13 +53,13 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
     }, 0);
     const intervalId = window.setInterval(() => {
       void loadGame().catch(() => undefined);
-    }, 2000);
+    }, realtime.pollingIntervalMs);
 
     return () => {
       window.clearTimeout(timeoutId);
       window.clearInterval(intervalId);
     };
-  }, [loadGame]);
+  }, [loadGame, realtime.pollingIntervalMs]);
 
   const self = useMemo((): PrivatePlayerView | null => {
     const player = game?.players.find((candidate) => candidate.id === game.selfPlayerId);
@@ -74,7 +80,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
     try {
       const response = await fetch('/api/online/games/' + gameId + '/commands', {
         method: 'POST',
-        headers: authHeaders(identity),
+        headers: onlineAuthHeaders(identity),
         body: JSON.stringify({
           commandId: crypto.randomUUID(),
           type,
@@ -109,6 +115,9 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
             Online-Lobby
           </Link>
         </div>
+        <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-600" aria-live="polite">
+          Verbindung: {realtime.status}
+        </p>
         <div className="mt-4 grid gap-3 md:grid-cols-4">
           {game?.players.map((player) => (
             <div key={player.id} className={player.id === game.activePlayerId ? 'rounded-lg border-2 border-cyan-500 bg-white p-3' : 'rounded-lg border border-slate-200 bg-white p-3'}>

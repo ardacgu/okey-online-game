@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+import { shouldUseSupabaseRepository } from '@/lib/supabase/config';
+import { createCookieSupabaseServerClient } from '@/lib/supabase/server';
 import { isOnlineGameError, OnlineGameError } from '../domain/errors';
 import type { OnlinePlayerIdentity } from '../domain/types';
 import { verifyDevelopmentToken } from './dev-identity';
@@ -11,7 +13,22 @@ export async function readJson(request: Request): Promise<unknown> {
   }
 }
 
-export function getIdentityFromRequest(request: Request): OnlinePlayerIdentity {
+export async function getIdentityFromRequest(request: Request): Promise<OnlinePlayerIdentity> {
+  if (shouldUseSupabaseRepository()) {
+    const supabase = await createCookieSupabaseServerClient();
+    const { data, error } = await supabase.auth.getUser();
+    const user = data.user;
+
+    if (error || !user) {
+      throw new OnlineGameError('UNAUTHORIZED', 'Bitte melde dich anonym an, bevor du online spielst.');
+    }
+
+    return {
+      playerId: user.id,
+      displayName: typeof user.user_metadata.display_name === 'string' ? user.user_metadata.display_name : 'Gast',
+    };
+  }
+
   const authorization = request.headers.get('authorization');
   const bearerToken = authorization?.startsWith('Bearer ') ? authorization.slice('Bearer '.length) : null;
   const token = bearerToken ?? request.headers.get('x-dev-token');
