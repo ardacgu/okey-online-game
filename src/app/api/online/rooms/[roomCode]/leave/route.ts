@@ -1,0 +1,14 @@
+import { errorJson, getIdentityFromRequest, okJson } from '@/online/server/http';
+import { getOnlineGameService } from '@/online/server/online-service';
+
+export async function POST(request: Request, context: { params: Promise<{ roomCode: string }> }) {
+  try {
+    const identity = getIdentityFromRequest(request);
+    const { roomCode } = await context.params;
+    const room = await getOnlineGameService().leaveRoom(roomCode, identity);
+
+    return okJson({ ok: true, room });
+  } catch (error) {
+    return errorJson(error);
+  }
+}

@@ -27,6 +27,12 @@ The long-term goal is a professional, publicly available, commercially usable on
 - Scalable server-side validation for online play
 - Reuse the framework-free win validation on the server for multiplayer integrity
 
+## Current Online Direction
+
+The online path now has a local server-authoritative scaffold. It should remain provider-neutral: the service layer defines rooms, seats, commands, versions, idempotency, sanitized views, and storage contracts before any production database or realtime vendor is introduced.
+
+The current InMemory repository is a development adapter, not the target production architecture. Future work should replace it through the repository interface with durable storage and transactional version checks.
+
 ## Current Local Gameplay Direction
 
 The local mode should feel like a real table first: draw from the table, take the visible previous discard, select or reorder tiles on the rack, discard from the table area, and let bots play without a large debug control column. Bot analysis may remain available for development, but it should stay secondary and collapsible.
@@ -47,8 +53,9 @@ Privacy, consent, and regional legal requirements must be designed before any ad
 
 - Keep game rules framework-independent.
 - Keep win checking, Okey assignment, and future scoring separate.
-- Validate online game actions on the server in future milestones.
+- Validate online game actions on the server.
 - Keep provider dependencies encapsulated so services can be replaced.
 - Avoid placing commercial or tracking code inside core gameplay components.
 - Keep early development and testing as close to free as possible while preserving a scalable structure.
 - Keep bot knowledge limited to legal public information plus the bot's own hand.
+- Keep online client views sanitized so hidden hands and draw pile order never leave the server.

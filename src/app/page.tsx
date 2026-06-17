@@ -21,6 +21,12 @@ export default function Home() {
               {de.common.localGameLink}
             </Link>
             <Link
+              className="inline-flex min-h-12 items-center justify-center rounded-md border border-emerald-700 bg-emerald-50 px-5 py-3 text-sm font-bold text-emerald-950 outline-none transition hover:bg-emerald-100 focus-visible:ring-4 focus-visible:ring-cyan-300"
+              href="/online"
+            >
+              {de.common.onlineGameLink}
+            </Link>
+            <Link
               className="inline-flex min-h-12 items-center justify-center rounded-md border border-slate-300 bg-white px-5 py-3 text-sm font-bold text-slate-950 outline-none transition hover:bg-slate-50 focus-visible:ring-4 focus-visible:ring-cyan-300"
               href="/debug-game"
             >

@@ -1,0 +1,14 @@
+import { errorJson, getIdentityFromRequest, okJson } from '@/online/server/http';
+import { getOnlineGameService } from '@/online/server/online-service';
+
+export async function GET(request: Request, context: { params: Promise<{ gameId: string }> }) {
+  try {
+    const identity = getIdentityFromRequest(request);
+    const { gameId } = await context.params;
+    const game = await getOnlineGameService().getPlayerGameView(gameId, identity);
+
+    return okJson({ ok: true, game });
+  } catch (error) {
+    return errorJson(error);
+  }
+}

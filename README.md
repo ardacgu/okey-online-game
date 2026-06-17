@@ -1,6 +1,6 @@
 # Okey Online
 
-Lokales Next.js-Projekt fuer ein klassisches tuerkisches Okey-Spiel. Der aktuelle Stand ist ein Entwicklungsmeilenstein: ein Mensch spielt lokal gegen drei strategische Bots. Online-Modus, Benutzerkonten, Datenbank, Werbung und Zahlungen sind noch nicht implementiert.
+Lokales Next.js-Projekt fuer ein klassisches tuerkisches Okey-Spiel. Der aktuelle Stand enthaelt ein lokales Spiel gegen strategische Bots und einen serverautoritativen Online-Prototyp mit InMemory-Raeumen. Benutzerkonten, persistente Datenbank, Werbung, Tracking, Zahlungen und Deployment sind nicht implementiert.
 
 ## Start
 
@@ -12,6 +12,7 @@ Lokale Seiten:
 
 - `/` - Startseite mit Einstieg ins lokale Testspiel
 - `/play/local` - lokaler Okey-Zugablauf
+- `/online` - lokaler Online-Prototyp mit Entwicklungsidentitaet und Raeumen
 - `/debug-game` - technische Debug-Ansicht des Startzustands
 
 ## Aktueller Meilenstein
@@ -41,7 +42,24 @@ Lokale Seiten:
 - kompakte Steuerbereiche ohne grosse permanente rechte Kontrollspalte
 - reduzierte Bot-Analyse als aufklappbarer Debug-Bereich
 - zentrale deutsche Textstruktur in `src/i18n/de.ts`
+- serverautoritatives Online-Scaffold in `src/online`
+- lokale Entwicklungsidentitaeten mit signiertem Token fuer `/api/online/*`
+- Raeume mit sechsstelligen Codes, vier Sitzen, Host-Aktionen und Bot-Auffuellung
+- idempotente Spielbefehle mit `commandId` und `expectedVersion`
+- sanitisierte Online-Views: eigene Hand nur fuer den jeweiligen Menschen, Gegner nur als Zaehler
 - umfangreiche Vitest-Tests
+
+## Online-Prototyp
+
+Der Online-Modus ist bewusst ein lokales Meilenstein-Scaffold. Er nutzt keine Supabase-Instanz, keine Datenbank, keine Accounts und keinen externen Dienst. Der aktuelle Speicher liegt in `src/online/repository/in-memory-online-game-repository.ts` und geht bei Server-Neustart verloren.
+
+- `src/online/domain` definiert Raum-, Sitz-, Command-, Event- und View-Typen.
+- `src/online/application/online-game-service.ts` ist die serverautoritative Schicht. Sie prueft Raumrechte, Versionsnummern, Idempotenz und ruft danach ausschliesslich die bestehende Engine auf.
+- `src/online/views/game-views.ts` trennt oeffentliche und private Sicht. Ziehstapelwerte, fremde Haende und verdeckte Bot-Handwerte werden nicht ausgegeben.
+- `src/online/server/dev-identity.ts` stellt nur fuer lokale Entwicklung signierte Identitaeten aus. In Produktion ist dieser Weg deaktiviert.
+- API-Routen liegen unter `/api/online/*`; UI-Einstiege liegen unter `/online`, `/online/room/[roomCode]` und `/online/game/[gameId]`.
+
+Bekannte Grenze: Der Prototyp hat Polling statt WebSockets, keine Persistenz, keine Wiederherstellung nach Prozessneustart und keine echte Benutzerverwaltung. Er ist die serverseitige Vertragsbasis fuer spaetere Provider wie eine Datenbank oder Realtime-Schicht.
 
 ## Bot-Architektur
 
@@ -77,7 +95,7 @@ Die Suchstrategie in `findWinningArrangement()` verwendet Backtracking: zuerst w
 
 ## Nicht enthalten
 
-Noch nicht umgesetzt sind Punktesystem, mehrere Runden, Goesterge-Punkte, Partner-Okey, vollstaendige Spielhistorie, Online-Multiplayer, Benutzerkonten, Datenbank, Lobby, Rangliste, Freunde, Chat, Turniere, Werbung, Tracking, Cookie-Banner, Zahlungen und Deployment. Die Bots sind heuristische lokale Gegner, keine perfekte Okey-KI.
+Noch nicht umgesetzt sind Punktesystem, mehrere Runden, Goesterge-Punkte, Partner-Okey, vollstaendige Spielhistorie, persistente Online-Multiplayer-Infrastruktur, Benutzerkonten, Datenbank, Rangliste, Freunde, Chat, Turniere, Werbung, Tracking, Cookie-Banner, Zahlungen und Deployment. Die Bots sind heuristische Gegner, keine perfekte Okey-KI.
 
 ## Qualitaetssicherung
 

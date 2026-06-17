@@ -1,8 +1,9 @@
 export const de = {
   common: {
     appName: 'Okey Online',
-    developmentNotice: 'Aktuell in Entwicklung – Online-Modus folgt später.',
+    developmentNotice: 'Aktuell in Entwicklung – Online-Prototyp lokal verfügbar.',
     localGameLink: 'Lokales Testspiel starten',
+    onlineGameLink: 'Online-Prototyp öffnen',
     debugLink: 'Debug-Ansicht öffnen',
     newGame: 'Neues Spiel',
   },

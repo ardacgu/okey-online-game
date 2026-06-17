@@ -1,0 +1,228 @@
+import { describe, expect, it } from 'vitest';
+import { OnlineGameService } from '@/online/application/online-game-service';
+import type { OnlineGameCommand, OnlinePlayerIdentity, PlayerGameViewResponse } from '@/online/domain/types';
+import { InMemoryOnlineGameRepository } from '@/online/repository/in-memory-online-game-repository';
+import type { Tile } from '@/types/game';
+
+const players: readonly OnlinePlayerIdentity[] = [
+  { playerId: 'p1', displayName: 'Ada' },
+  { playerId: 'p2', displayName: 'Ben' },
+  { playerId: 'p3', displayName: 'Can' },
+  { playerId: 'p4', displayName: 'Deniz' },
+];
+
+function createService() {
+  let id = 0;
+  const repository = new InMemoryOnlineGameRepository();
+  const service = new OnlineGameService(repository, {
+    now: () => 1_800_000_000_000,
+    createId: () => 'id-' + ++id,
+    randomBytes: (length) => new Uint8Array(length).fill(0),
+    random: () => 0.5,
+  });
+
+  return { repository, service };
+}
+
+async function createHumanGame() {
+  const { repository, service } = createService();
+  const room = await service.createRoom(players[0]);
+
+  await service.joinRoom(room.roomCode, players[1]);
+  await service.joinRoom(room.roomCode, players[2]);
+  await service.joinRoom(room.roomCode, players[3]);
+
+  const started = await service.startGame(room.roomCode, players[0]);
+
+  return { repository, service, roomCode: room.roomCode, game: started.game };
+}
+
+function privateHand(view: PlayerGameViewResponse, playerId: string): readonly Tile[] {
+  const player = view.players.find((candidate) => candidate.id === playerId);
+  const privatePlayer = player as { hand?: unknown } | undefined;
+
+  if (!privatePlayer || !Array.isArray(privatePlayer.hand)) {
+    throw new Error('Missing private hand for ' + playerId);
+  }
+
+  return privatePlayer.hand as readonly Tile[];
+}
+
+describe('online room service', () => {
+  it('creates a waiting room with the host on the first seat', async () => {
+    const { service } = createService();
+    const room = await service.createRoom(players[0]);
+
+    expect(room.roomCode).toBe('AAAAAA');
+    expect(room.hostMemberId).toBe('p1');
+    expect(room.seats[0].member?.memberId).toBe('p1');
+    expect(room.status).toBe('waiting');
+  });
+
+  it('joins humans into the next free seats', async () => {
+    const { service } = createService();
+    const room = await service.createRoom(players[0]);
+    const joined = await service.joinRoom(room.roomCode, players[1]);
+
+    expect(joined.seats[1].member?.memberId).toBe('p2');
+    expect(joined.members).toHaveLength(2);
+  });
+
+  it('rejects a fifth member', async () => {
+    const { service } = createService();
+    const room = await service.createRoom(players[0]);
+
+    await service.joinRoom(room.roomCode, players[1]);
+    await service.joinRoom(room.roomCode, players[2]);
+    await service.joinRoom(room.roomCode, players[3]);
+
+    await expect(service.joinRoom(room.roomCode, { playerId: 'p5', displayName: 'Ece' })).rejects.toMatchObject({ code: 'ROOM_FULL' });
+  });
+
+  it('lets only the host add bots', async () => {
+    const { service } = createService();
+    const room = await service.createRoom(players[0]);
+
+    await expect(service.addBot(room.roomCode, players[1], 'medium')).rejects.toMatchObject({ code: 'NOT_ROOM_MEMBER' });
+
+    const updated = await service.addBot(room.roomCode, players[0], 'hard');
+    expect(updated.seats[1].member?.type).toBe('bot');
+    expect(updated.seats[1].member?.botDifficulty).toBe('hard');
+  });
+
+  it('rejects moving onto an occupied seat', async () => {
+    const { service } = createService();
+    const room = await service.createRoom(players[0]);
+
+    await service.joinRoom(room.roomCode, players[1]);
+
+    await expect(service.changeSeat(room.roomCode, players[1], 0)).rejects.toMatchObject({ code: 'SEAT_TAKEN' });
+  });
+
+  it('requires four occupied seats before starting', async () => {
+    const { service } = createService();
+    const room = await service.createRoom(players[0]);
+
+    await expect(service.startGame(room.roomCode, players[0])).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+  });
+
+  it('starts a game without exposing opponent hands', async () => {
+    const { game } = await createHumanGame();
+    const ownPlayer = game.players.find((player) => player.id === 'p1');
+    const opponent = game.players.find((player) => player.id === 'p2');
+
+    expect(game.drawPileCount).toBeGreaterThan(0);
+    expect(ownPlayer && 'hand' in ownPlayer).toBe(true);
+    expect(opponent && 'hand' in opponent).toBe(false);
+  });
+});
+
+describe('online game commands', () => {
+  it('uses discardTile for a discard command', async () => {
+    const { service, game } = await createHumanGame();
+    const tile = privateHand(game, 'p1')[0];
+    const result = await service.submitGameCommand(command(game, 'discardTile', 'cmd-1', tile.id), players[0]);
+
+    expect(result.game?.version).toBe(2);
+    expect((result.game as PlayerGameViewResponse).discardPiles.find((pile) => pile.playerId === 'p1')?.topTile?.id).toBe(tile.id);
+    expect(privateHand(result.game as PlayerGameViewResponse, 'p1')).toHaveLength(privateHand(game, 'p1').length - 1);
+  });
+
+  it('uses drawTileFromPile for a draw command and hides the drawn tile id in the action summary', async () => {
+    const { service, game } = await createHumanGame();
+    const firstTile = privateHand(game, 'p1')[0];
+    const afterDiscard = await service.submitGameCommand(command(game, 'discardTile', 'cmd-1', firstTile.id), players[0]);
+    const p2View = await service.getPlayerGameView(game.gameId, players[1]);
+    const afterDraw = await service.submitGameCommand(command(p2View, 'drawFromPile', 'cmd-2'), players[1]);
+
+    expect(afterDiscard.ok).toBe(true);
+    expect((afterDraw.game as PlayerGameViewResponse).lastAction).toMatchObject({ type: 'drawFromPile', tileId: null });
+    expect(privateHand(afterDraw.game as PlayerGameViewResponse, 'p2')).toHaveLength(privateHand(p2View, 'p2').length + 1);
+  });
+
+  it('uses takePreviousDiscard for a previous discard command', async () => {
+    const { service, game } = await createHumanGame();
+    const tile = privateHand(game, 'p1')[0];
+
+    await service.submitGameCommand(command(game, 'discardTile', 'cmd-1', tile.id), players[0]);
+
+    const p2View = await service.getPlayerGameView(game.gameId, players[1]);
+    const afterTake = await service.submitGameCommand(command(p2View, 'takePreviousDiscard', 'cmd-2'), players[1]);
+
+    expect(privateHand(afterTake.game as PlayerGameViewResponse, 'p2').at(-1)?.id).toBe(tile.id);
+    expect((afterTake.game as PlayerGameViewResponse).discardPiles.find((pile) => pile.playerId === 'p1')?.topTile).toBeNull();
+  });
+
+  it('rejects invalid win declarations without changing the version', async () => {
+    const { service, game } = await createHumanGame();
+    const tile = privateHand(game, 'p1')[0];
+
+    await expect(service.submitGameCommand(command(game, 'discardAndDeclareWin', 'cmd-win', tile.id), players[0])).rejects.toMatchObject({
+      code: 'INVALID_COMMAND',
+    });
+
+    expect((await service.getPlayerGameView(game.gameId, players[0])).version).toBe(game.version);
+  });
+
+  it('returns duplicate results idempotently', async () => {
+    const { service, game } = await createHumanGame();
+    const tile = privateHand(game, 'p1')[0];
+    const move = command(game, 'discardTile', 'cmd-1', tile.id);
+    const first = await service.submitGameCommand(move, players[0]);
+    const second = await service.submitGameCommand(move, players[0]);
+
+    expect(first.duplicate).toBe(false);
+    expect(second.duplicate).toBe(true);
+    expect(second.game?.version).toBe(first.game?.version);
+  });
+
+  it('rejects stale expected versions', async () => {
+    const { service, game } = await createHumanGame();
+    const tile = privateHand(game, 'p1')[0];
+    const stale: OnlineGameCommand = { ...command(game, 'discardTile', 'cmd-1', tile.id), expectedVersion: 99 };
+
+    await expect(service.submitGameCommand(stale, players[0])).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
+  });
+
+  it('rejects commands from non-active players', async () => {
+    const { service, game } = await createHumanGame();
+    const tile = privateHand(game, 'p1')[0];
+    const wrongPlayerCommand: OnlineGameCommand = { ...command(game, 'discardTile', 'cmd-1', tile.id), playerId: 'p2' };
+
+    await expect(service.submitGameCommand(wrongPlayerCommand, players[1])).rejects.toMatchObject({ code: 'NOT_ACTIVE_PLAYER' });
+  });
+
+  it('rejects commands whose player id does not match the identity', async () => {
+    const { service, game } = await createHumanGame();
+    const tile = privateHand(game, 'p1')[0];
+
+    await expect(service.submitGameCommand(command(game, 'discardTile', 'cmd-1', tile.id), players[1])).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  });
+
+  it('keeps command events free of hidden draw tile ids', async () => {
+    const { repository, service, game } = await createHumanGame();
+    const tile = privateHand(game, 'p1')[0];
+
+    await service.submitGameCommand(command(game, 'discardTile', 'cmd-1', tile.id), players[0]);
+    const p2View = await service.getPlayerGameView(game.gameId, players[1]);
+    await service.submitGameCommand(command(p2View, 'drawFromPile', 'cmd-2'), players[1]);
+
+    const events = await repository.getEvents((await repository.findRoomByCode(game.roomCode))?.roomId ?? '');
+    const drawEvent = events.find((event) => event.type === 'playerDrew');
+
+    expect(drawEvent?.payload).not.toHaveProperty('tileId');
+  });
+});
+
+function command(
+  game: PlayerGameViewResponse,
+  type: OnlineGameCommand['type'],
+  commandId: string,
+  tileId?: string,
+): OnlineGameCommand {
+  if (type === 'discardTile' || type === 'discardAndDeclareWin') {
+    return { commandId, gameId: game.gameId, playerId: game.selfPlayerId, expectedVersion: game.version, type, tileId: tileId ?? 'missing' };
+  }
+
+  return { commandId, gameId: game.gameId, playerId: game.selfPlayerId, expectedVersion: game.version, type };
+}

@@ -10,7 +10,7 @@
 - Do not store credentials in Git.
 - Do not change any file outside this new project folder.
 - Keep visible text centralized where practical, starting with `src/i18n/de.ts`.
-- Do not add advertising, tracking, payments, accounts, databases, or online multiplayer until explicitly requested.
+- Do not add advertising, tracking, payments, accounts, or databases until explicitly requested. Online multiplayer work is currently limited to the local server-authoritative scaffold.
 - Future commercial integrations must not cover critical gameplay controls or tiles.
 - Keep meld validation and win checking framework-free so they can run server-side later.
 - Do not add a point system until the scoring rules are explicitly requested.
@@ -21,4 +21,6 @@
 - Keep drag/drop rule decisions in framework-free helpers where possible; React may measure DOM positions and animate, but the engine remains authoritative.
 - Face-down draw pile and bot hand animations must not reveal hidden tile values.
 - Use Pointer Events for primary table dragging; do not add a heavy drag-and-drop dependency without an explicit request.
+- Online routes must return sanitized views only. Do not expose full `GameState`, opponent hands, bot hands, or draw pile order to clients.
+- Keep the InMemory online repository replaceable through the repository interface.
 - Before completion, run linting, typecheck, tests, and build.

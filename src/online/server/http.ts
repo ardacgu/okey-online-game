@@ -1,0 +1,64 @@
+import { NextResponse } from 'next/server';
+import { isOnlineGameError, OnlineGameError } from '../domain/errors';
+import type { OnlinePlayerIdentity } from '../domain/types';
+import { verifyDevelopmentToken } from './dev-identity';
+
+export async function readJson(request: Request): Promise<unknown> {
+  try {
+    return await request.json();
+  } catch {
+    return {};
+  }
+}
+
+export function getIdentityFromRequest(request: Request): OnlinePlayerIdentity {
+  const authorization = request.headers.get('authorization');
+  const bearerToken = authorization?.startsWith('Bearer ') ? authorization.slice('Bearer '.length) : null;
+  const token = bearerToken ?? request.headers.get('x-dev-token');
+
+  if (!token) {
+    throw new OnlineGameError('UNAUTHORIZED', 'Bitte erstelle zuerst eine lokale Entwicklungsidentitaet.');
+  }
+
+  return verifyDevelopmentToken(token);
+}
+
+export function okJson<T>(data: T, status = 200): NextResponse<T> {
+  return NextResponse.json(data, { status });
+}
+
+export function errorJson(error: unknown): NextResponse {
+  const onlineError = isOnlineGameError(error)
+    ? error
+    : new OnlineGameError('VALIDATION_ERROR', error instanceof Error ? error.message : 'Die Aktion konnte nicht ausgefuehrt werden.');
+
+  return NextResponse.json(
+    {
+      ok: false,
+      error: {
+        code: onlineError.code,
+        message: onlineError.message,
+      },
+    },
+    { status: statusForError(onlineError.code) },
+  );
+}
+
+function statusForError(code: OnlineGameError['code']): number {
+  switch (code) {
+    case 'UNAUTHORIZED':
+    case 'DEVELOPMENT_AUTH_DISABLED':
+      return 401;
+    case 'NOT_ROOM_HOST':
+    case 'NOT_ROOM_MEMBER':
+      return 403;
+    case 'ROOM_NOT_FOUND':
+    case 'GAME_NOT_FOUND':
+      return 404;
+    case 'VERSION_CONFLICT':
+    case 'DUPLICATE_COMMAND':
+      return 409;
+    default:
+      return 400;
+  }
+}

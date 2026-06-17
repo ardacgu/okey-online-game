@@ -1,0 +1,20 @@
+import type { CommandId, OnlineGameEvent, OnlineGameSession, OnlineRoom, OnlineCommandResult } from '../domain/types';
+
+export type CommandRecord = Readonly<{
+  commandId: CommandId;
+  result: OnlineCommandResult;
+}>;
+
+export type OnlineGameRepository = Readonly<{
+  createRoom: (room: OnlineRoom) => Promise<void>;
+  findRoomByCode: (roomCode: string) => Promise<OnlineRoom | null>;
+  loadRoom: (roomId: string) => Promise<OnlineRoom | null>;
+  saveRoom: (room: OnlineRoom) => Promise<void>;
+  loadGame: (gameId: string) => Promise<OnlineGameSession | null>;
+  saveGame: (game: OnlineGameSession, expectedVersion: number | null) => Promise<void>;
+  appendEvents: (events: readonly OnlineGameEvent[]) => Promise<void>;
+  getEvents: (roomId: string) => Promise<readonly OnlineGameEvent[]>;
+  getCommandResult: (commandId: CommandId) => Promise<OnlineCommandResult | null>;
+  saveCommandResult: (commandId: CommandId, result: OnlineCommandResult) => Promise<void>;
+  clear: () => Promise<void>;
+}>;

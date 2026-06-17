@@ -1,0 +1,519 @@
+import { executeBotTurn } from '@/bots/strategy';
+import { GameRuleError } from '@/game-engine/errors';
+import { type RandomSource } from '@/game-engine/shuffle';
+import { createInitialGameState, discardTile, discardTileAndDeclareWin, drawTileFromPile, takePreviousDiscard } from '@/game-engine/state';
+import type { BotDifficulty, GameState, Player } from '@/types/game';
+import { OnlineGameError } from '../domain/errors';
+import { createRoomCode, normalizeRoomCode, type RandomBytes } from '../domain/room-code';
+import type {
+  OnlineCommandResult,
+  OnlineGameCommand,
+  OnlineGameEvent,
+  OnlineGameSession,
+  OnlinePlayerIdentity,
+  OnlineRoom,
+  PlayerGameViewResponse,
+  RoomMember,
+  RoomSeat,
+  RoomView,
+} from '../domain/types';
+import type { OnlineGameRepository } from '../repository/online-game-repository';
+import { createPlayerGameView, createRoomView } from '../views/game-views';
+
+type IdFactory = () => string;
+type Clock = () => number;
+
+export type OnlineGameServiceOptions = Readonly<{
+  now?: Clock;
+  createId?: IdFactory;
+  randomBytes?: RandomBytes;
+  random?: RandomSource;
+}>;
+
+export class OnlineGameService {
+  private readonly now: Clock;
+  private readonly createId: IdFactory;
+  private readonly randomBytes?: RandomBytes;
+  private readonly random?: RandomSource;
+
+  constructor(
+    private readonly repository: OnlineGameRepository,
+    options: OnlineGameServiceOptions = {},
+  ) {
+    this.now = options.now ?? Date.now;
+    this.createId = options.createId ?? (() => crypto.randomUUID());
+    this.randomBytes = options.randomBytes;
+    this.random = options.random;
+  }
+
+  async createRoom(identity: OnlinePlayerIdentity): Promise<RoomView> {
+    const now = this.now();
+    const room: OnlineRoom = {
+      roomId: this.createId(),
+      roomCode: await this.createUniqueRoomCode(),
+      status: 'waiting',
+      hostMemberId: identity.playerId,
+      members: [createHumanMember(identity, now)],
+      seats: createEmptySeats().map((seat) => (seat.seatIndex === 0 ? { ...seat, memberId: identity.playerId } : seat)),
+      gameId: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    await this.repository.createRoom(room);
+    await this.repository.appendEvents([this.createEvent(room, null, 0, 'roomCreated', { memberId: identity.playerId })]);
+
+    return createRoomView(room, identity.playerId);
+  }
+
+  async joinRoom(roomCode: string, identity: OnlinePlayerIdentity): Promise<RoomView> {
+    const room = await this.loadRoomByCode(roomCode);
+    assertRoomAcceptsLobbyChanges(room);
+    const existingMember = room.members.find((member) => member.memberId === identity.playerId);
+
+    if (existingMember) {
+      const nextRoom = this.updateRoom(room, {
+        members: room.members.map((member) =>
+          member.memberId === identity.playerId ? { ...member, displayName: identity.displayName, connected: true } : member,
+        ),
+      });
+      await this.repository.saveRoom(nextRoom);
+
+      return createRoomView(nextRoom, identity.playerId);
+    }
+
+    const freeSeat = findFreeSeat(room);
+
+    if (!freeSeat) {
+      throw new OnlineGameError('ROOM_FULL', 'Der Raum ist voll.');
+    }
+
+    const nextRoom = this.updateRoom(room, {
+      members: [...room.members, createHumanMember(identity, this.now())],
+      seats: room.seats.map((seat) => (seat.seatIndex === freeSeat.seatIndex ? { ...seat, memberId: identity.playerId } : seat)),
+      hostMemberId: room.hostMemberId ?? identity.playerId,
+    });
+
+    await this.repository.saveRoom(nextRoom);
+    await this.repository.appendEvents([this.createEvent(nextRoom, null, 0, 'playerJoined', { memberId: identity.playerId })]);
+
+    return createRoomView(nextRoom, identity.playerId);
+  }
+
+  async getRoomView(roomCode: string, identity: OnlinePlayerIdentity): Promise<RoomView> {
+    const room = await this.loadRoomByCode(roomCode);
+    assertRoomMember(room, identity.playerId);
+
+    return createRoomView(room, identity.playerId);
+  }
+
+  async leaveRoom(roomCode: string, identity: OnlinePlayerIdentity): Promise<RoomView> {
+    const room = await this.loadRoomByCode(roomCode);
+    assertRoomMember(room, identity.playerId);
+
+    if (room.status === 'playing') {
+      const nextRoom = this.updateRoom(room, {
+        members: room.members.map((member) => (member.memberId === identity.playerId ? { ...member, connected: false } : member)),
+      });
+      await this.repository.saveRoom(nextRoom);
+
+      return createRoomView(nextRoom, identity.playerId);
+    }
+
+    const remainingMembers = room.members.filter((member) => member.memberId !== identity.playerId);
+    const nextHost = remainingMembers.find((member) => member.type === 'human')?.memberId ?? null;
+    const nextRoom = this.updateRoom(room, {
+      members: remainingMembers,
+      seats: room.seats.map((seat) => (seat.memberId === identity.playerId ? { ...seat, memberId: null } : seat)),
+      hostMemberId: nextHost,
+      status: nextHost ? room.status : 'closed',
+    });
+
+    await this.repository.saveRoom(nextRoom);
+    await this.repository.appendEvents([this.createEvent(nextRoom, null, 0, 'playerLeft', { memberId: identity.playerId })]);
+
+    return createRoomView(nextRoom, identity.playerId);
+  }
+
+  async changeSeat(roomCode: string, identity: OnlinePlayerIdentity, seatIndex: RoomSeat['seatIndex']): Promise<RoomView> {
+    const room = await this.loadRoomByCode(roomCode);
+    assertRoomAcceptsLobbyChanges(room);
+    assertRoomMember(room, identity.playerId);
+    const targetSeat = room.seats.find((seat) => seat.seatIndex === seatIndex);
+
+    if (!targetSeat) {
+      throw new OnlineGameError('VALIDATION_ERROR', 'Dieser Sitzplatz existiert nicht.');
+    }
+
+    if (targetSeat.memberId && targetSeat.memberId !== identity.playerId) {
+      throw new OnlineGameError('SEAT_TAKEN', 'Dieser Sitzplatz ist bereits belegt.');
+    }
+
+    const nextRoom = this.updateRoom(room, {
+      seats: room.seats.map((seat) => {
+        if (seat.memberId === identity.playerId) {
+          return { ...seat, memberId: null };
+        }
+
+        return seat.seatIndex === seatIndex ? { ...seat, memberId: identity.playerId } : seat;
+      }),
+    });
+
+    await this.repository.saveRoom(nextRoom);
+
+    return createRoomView(nextRoom, identity.playerId);
+  }
+
+  async addBot(roomCode: string, identity: OnlinePlayerIdentity, difficulty: BotDifficulty): Promise<RoomView> {
+    const room = await this.loadRoomByCode(roomCode);
+    assertHost(room, identity.playerId);
+    assertRoomAcceptsLobbyChanges(room);
+    const freeSeat = findFreeSeat(room);
+
+    if (!freeSeat) {
+      throw new OnlineGameError('ROOM_FULL', 'Der Raum ist voll.');
+    }
+
+    const botMemberId = 'bot-' + room.roomId + '-' + freeSeat.seatIndex;
+    const bot: RoomMember = {
+      memberId: botMemberId,
+      type: 'bot',
+      displayName: 'Bot ' + (freeSeat.seatIndex + 1),
+      connected: true,
+      joinedAt: this.now(),
+      botDifficulty: difficulty,
+    };
+    const nextRoom = this.updateRoom(room, {
+      members: [...room.members, bot],
+      seats: room.seats.map((seat) => (seat.seatIndex === freeSeat.seatIndex ? { ...seat, memberId: botMemberId } : seat)),
+    });
+
+    await this.repository.saveRoom(nextRoom);
+    await this.repository.appendEvents([this.createEvent(nextRoom, null, 0, 'botAdded', { memberId: botMemberId, difficulty })]);
+
+    return createRoomView(nextRoom, identity.playerId);
+  }
+
+  async removeBot(roomCode: string, identity: OnlinePlayerIdentity, seatIndex: RoomSeat['seatIndex']): Promise<RoomView> {
+    const room = await this.loadRoomByCode(roomCode);
+    assertHost(room, identity.playerId);
+    assertRoomAcceptsLobbyChanges(room);
+    const seat = room.seats.find((candidate) => candidate.seatIndex === seatIndex);
+    const member = room.members.find((candidate) => candidate.memberId === seat?.memberId);
+
+    if (!member || member.type !== 'bot') {
+      throw new OnlineGameError('VALIDATION_ERROR', 'Auf diesem Sitzplatz sitzt kein Bot.');
+    }
+
+    const nextRoom = this.updateRoom(room, {
+      members: room.members.filter((candidate) => candidate.memberId !== member.memberId),
+      seats: room.seats.map((candidate) => (candidate.seatIndex === seatIndex ? { ...candidate, memberId: null } : candidate)),
+    });
+
+    await this.repository.saveRoom(nextRoom);
+    await this.repository.appendEvents([this.createEvent(nextRoom, null, 0, 'botRemoved', { memberId: member.memberId })]);
+
+    return createRoomView(nextRoom, identity.playerId);
+  }
+
+  async startGame(roomCode: string, identity: OnlinePlayerIdentity): Promise<{ room: RoomView; game: PlayerGameViewResponse }> {
+    const room = await this.loadRoomByCode(roomCode);
+    assertHost(room, identity.playerId);
+    assertRoomAcceptsLobbyChanges(room);
+
+    if (room.seats.some((seat) => !seat.memberId)) {
+      throw new OnlineGameError('VALIDATION_ERROR', 'Ein Online-Spiel braucht genau vier besetzte Plaetze.');
+    }
+
+    const players = room.seats.map((seat): Player => {
+      const member = room.members.find((candidate) => candidate.memberId === seat.memberId);
+
+      if (!member) {
+        throw new OnlineGameError('VALIDATION_ERROR', 'Ein Sitzplatz verweist auf kein Raummitglied.');
+      }
+
+      if (member.type === 'bot') {
+        return {
+          id: member.memberId,
+          name: member.displayName,
+          seatIndex: seat.seatIndex,
+          playerType: 'bot',
+          isBot: true,
+          botDifficulty: member.botDifficulty ?? 'medium',
+          hand: [],
+        };
+      }
+
+      return {
+        id: member.memberId,
+        name: member.displayName,
+        seatIndex: seat.seatIndex,
+        playerType: 'human',
+        isBot: false,
+        hand: [],
+      };
+    });
+    const gameId = this.createId();
+    const state = createInitialGameState({ players, startingPlayerId: players[0].id, random: this.random });
+    const session: OnlineGameSession = {
+      gameId,
+      roomId: room.roomId,
+      status: 'active',
+      version: 1,
+      state,
+    };
+    const nextRoom = this.updateRoom(room, { status: 'playing', gameId });
+
+    await this.repository.saveGame(session, null);
+    await this.repository.saveRoom(nextRoom);
+    await this.repository.appendEvents([this.createEvent(nextRoom, gameId, session.version, 'gameStarted', { activePlayerId: state.activePlayerId })]);
+
+    return {
+      room: createRoomView(nextRoom, identity.playerId),
+      game: createPlayerGameView(nextRoom, session, identity.playerId),
+    };
+  }
+
+  async getPlayerGameView(gameId: string, identity: OnlinePlayerIdentity): Promise<PlayerGameViewResponse> {
+    const { room, session } = await this.loadGameWithRoom(gameId);
+    assertRoomMember(room, identity.playerId);
+
+    return createPlayerGameView(room, session, identity.playerId);
+  }
+
+  async submitGameCommand(command: OnlineGameCommand, identity: OnlinePlayerIdentity): Promise<OnlineCommandResult> {
+    if (command.playerId !== identity.playerId) {
+      throw new OnlineGameError('UNAUTHORIZED', 'Dieser Befehl passt nicht zur angemeldeten Person.');
+    }
+
+    const previousResult = await this.repository.getCommandResult(command.commandId);
+
+    if (previousResult) {
+      return { ...previousResult, duplicate: true };
+    }
+
+    const { room, session } = await this.loadGameWithRoom(command.gameId);
+    assertRoomMember(room, identity.playerId);
+
+    if (session.status === 'finished' || session.state.status === 'finished') {
+      throw new OnlineGameError('GAME_ALREADY_FINISHED', 'Das Spiel ist bereits beendet.');
+    }
+
+    if (session.version !== command.expectedVersion) {
+      throw new OnlineGameError('VERSION_CONFLICT', 'Der Spielstand wurde bereits veraendert.');
+    }
+
+    let nextState = runHumanCommand(session.state, command);
+    const events: OnlineGameEvent[] = [this.eventFromState(room, session.gameId, session.version + 1, nextState)];
+    let nextVersion = session.version + 1;
+
+    for (let guard = 0; guard < 8; guard += 1) {
+      const activePlayer = nextState.players.find((player) => player.id === nextState.activePlayerId);
+
+      if (!activePlayer?.isBot || nextState.status === 'finished') {
+        break;
+      }
+
+      const botTurn = executeBotTurn(nextState, activePlayer.id, { random: this.random });
+      nextState = botTurn.state;
+      nextVersion += 1;
+      events.push(this.eventFromState(room, session.gameId, nextVersion, nextState));
+    }
+
+    const nextSession: OnlineGameSession = {
+      ...session,
+      status: nextState.status === 'finished' ? 'finished' : 'active',
+      version: nextVersion,
+      state: nextState,
+    };
+    const nextRoom = this.updateRoom(room, { status: nextState.status === 'finished' ? 'finished' : room.status });
+
+    await this.repository.saveGame(nextSession, session.version);
+    await this.repository.saveRoom(nextRoom);
+    await this.repository.appendEvents(events);
+
+    const result: OnlineCommandResult = {
+      ok: true,
+      room: createRoomView(nextRoom, identity.playerId),
+      game: createPlayerGameView(nextRoom, nextSession, identity.playerId),
+      eventIds: events.map((event) => event.eventId),
+      duplicate: false,
+    };
+
+    await this.repository.saveCommandResult(command.commandId, result);
+
+    return result;
+  }
+
+  async clear(): Promise<void> {
+    await this.repository.clear();
+  }
+
+  private async createUniqueRoomCode(): Promise<string> {
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      const roomCode = createRoomCode(this.randomBytes);
+
+      if (!(await this.repository.findRoomByCode(roomCode))) {
+        return roomCode;
+      }
+    }
+
+    throw new OnlineGameError('INVALID_ROOM_CODE', 'Es konnte kein freier Raumcode erzeugt werden.');
+  }
+
+  private async loadRoomByCode(roomCode: string): Promise<OnlineRoom> {
+    const room = await this.repository.findRoomByCode(normalizeRoomCode(roomCode));
+
+    if (!room) {
+      throw new OnlineGameError('ROOM_NOT_FOUND', 'Dieser Raum wurde nicht gefunden.');
+    }
+
+    return room;
+  }
+
+  private async loadGameWithRoom(gameId: string): Promise<{ room: OnlineRoom; session: OnlineGameSession }> {
+    const session = await this.repository.loadGame(gameId);
+
+    if (!session) {
+      throw new OnlineGameError('GAME_NOT_FOUND', 'Dieses Spiel wurde nicht gefunden.');
+    }
+
+    const room = await this.repository.loadRoom(session.roomId);
+
+    if (!room) {
+      throw new OnlineGameError('ROOM_NOT_FOUND', 'Der Raum zu diesem Spiel wurde nicht gefunden.');
+    }
+
+    return { room, session };
+  }
+
+  private updateRoom(room: OnlineRoom, patch: Partial<OnlineRoom>): OnlineRoom {
+    return {
+      ...room,
+      ...patch,
+      updatedAt: this.now(),
+    };
+  }
+
+  private createEvent(
+    room: OnlineRoom,
+    gameId: string | null,
+    version: number,
+    type: OnlineGameEvent['type'],
+    payload: OnlineGameEvent['payload'],
+  ): OnlineGameEvent {
+    return {
+      eventId: this.createId(),
+      roomId: room.roomId,
+      gameId,
+      version,
+      type,
+      payload,
+      createdAt: this.now(),
+    };
+  }
+
+  private eventFromState(room: OnlineRoom, gameId: string, version: number, state: GameState): OnlineGameEvent {
+    const actionType = state.lastAction.type;
+    const eventType: OnlineGameEvent['type'] =
+      state.status === 'finished' && state.result
+        ? 'playerWon'
+        : actionType === 'drawFromPile'
+          ? 'playerDrew'
+          : actionType === 'takePreviousDiscard'
+            ? 'playerTookDiscard'
+            : 'playerDiscarded';
+
+    return this.createEvent(room, gameId, version, eventType, {
+      playerId: state.lastAction.playerId,
+      actionType,
+      turnNumber: state.turnNumber,
+    });
+  }
+}
+
+function createHumanMember(identity: OnlinePlayerIdentity, joinedAt: number): RoomMember {
+  return {
+    memberId: identity.playerId,
+    type: 'human',
+    displayName: identity.displayName,
+    connected: true,
+    joinedAt,
+  };
+}
+
+function createEmptySeats(): readonly RoomSeat[] {
+  return [
+    { seatIndex: 0, memberId: null },
+    { seatIndex: 1, memberId: null },
+    { seatIndex: 2, memberId: null },
+    { seatIndex: 3, memberId: null },
+  ];
+}
+
+function findFreeSeat(room: OnlineRoom): RoomSeat | null {
+  return room.seats.find((seat) => !seat.memberId) ?? null;
+}
+
+function assertRoomMember(room: OnlineRoom, memberId: string): RoomMember {
+  const member = room.members.find((candidate) => candidate.memberId === memberId);
+
+  if (!member) {
+    throw new OnlineGameError('NOT_ROOM_MEMBER', 'Du bist kein Mitglied dieses Raums.');
+  }
+
+  return member;
+}
+
+function assertHost(room: OnlineRoom, memberId: string): void {
+  assertRoomMember(room, memberId);
+
+  if (room.hostMemberId !== memberId) {
+    throw new OnlineGameError('NOT_ROOM_HOST', 'Nur die Raumleitung darf diese Aktion ausfuehren.');
+  }
+}
+
+function assertRoomAcceptsLobbyChanges(room: OnlineRoom): void {
+  if (room.status === 'closed') {
+    throw new OnlineGameError('ROOM_CLOSED', 'Dieser Raum ist geschlossen.');
+  }
+
+  if (room.status !== 'waiting') {
+    throw new OnlineGameError('ROOM_ALREADY_STARTED', 'Dieser Raum hat bereits ein Spiel gestartet.');
+  }
+}
+
+function runHumanCommand(state: GameState, command: OnlineGameCommand): GameState {
+  try {
+    if (state.activePlayerId !== command.playerId) {
+      throw new OnlineGameError('NOT_ACTIVE_PLAYER', 'Nur die aktive Person darf handeln.');
+    }
+
+    switch (command.type) {
+      case 'drawFromPile':
+        return drawTileFromPile(state, command.playerId);
+      case 'takePreviousDiscard':
+        return takePreviousDiscard(state, command.playerId);
+      case 'discardTile':
+        return discardTile(state, command.playerId, command.tileId);
+      case 'discardAndDeclareWin':
+        return discardTileAndDeclareWin(state, command.playerId, command.tileId);
+      default:
+        return assertNever(command);
+    }
+  } catch (error) {
+    if (error instanceof OnlineGameError) {
+      throw error;
+    }
+
+    if (error instanceof GameRuleError) {
+      throw new OnlineGameError('INVALID_COMMAND', error.message);
+    }
+
+    throw error;
+  }
+}
+
+function assertNever(value: never): never {
+  throw new OnlineGameError('INVALID_COMMAND', 'Unbekannter Spielbefehl: ' + JSON.stringify(value));
+}
