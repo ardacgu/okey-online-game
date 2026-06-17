@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useReducer } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { executeDevelopmentTurn } from '@/bots/development-turn';
 import { executeBotTurn, type BotTurnDecision } from '@/bots/strategy';
 import { de } from '@/i18n/de';
@@ -16,12 +16,23 @@ import {
   takePreviousDiscard,
 } from '@/game-engine';
 import type { BotDifficulty, GameState, IndicatorTile, Player, Tile, TileColor, TileNumber } from '@/types/game';
-import { createRackLayout, getRackTiles, type RackLayout } from '@/lib/rack-layout';
+import { createRackLayout, getRackTiles, type RackLayout, type RackPosition } from '@/lib/rack-layout';
+import {
+  createBotMovementSequence,
+  hasPassedDragThreshold,
+  resolveTableDrop,
+  type DraggedTile,
+  type PointerPosition,
+  type TableDropTarget,
+  type TileMovement,
+} from '@/lib/table-interaction';
 import { GameControls } from './GameControls';
 import { GameMessage } from './GameMessage';
 import { GameStatus } from './GameStatus';
 import { GameTable } from './GameTable';
+import { TileBack } from './TileBack';
 import { TileRack } from './TileRack';
+import { TileView } from './TileView';
 import { WinDialog } from './WinDialog';
 
 type SortMode = 'dealt' | 'color' | 'number';
@@ -39,6 +50,8 @@ type LocalGameState = Readonly<{
 
 type LocalGameAction =
   | { type: 'newGame' }
+  | { type: 'applyGame'; game: GameState; rackLayout: RackLayout; botDecision?: BotTurnDecision | null; showWinDialog?: boolean; message?: string | null }
+  | { type: 'setMessage'; message: string | null }
   | { type: 'selectTile'; tileId: string }
   | { type: 'drawTile' }
   | { type: 'takeDiscard' }
@@ -55,8 +68,40 @@ type LocalGameAction =
   | { type: 'closeWinDialog' }
   | { type: 'developmentTurn' };
 
+type DragSession = Readonly<{
+  pointerId: number;
+  source: DraggedTile;
+  start: PointerPosition;
+  originRect: DOMRect;
+  isActive: boolean;
+}>;
+
+type PlainRect = Readonly<{
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}>;
+
+type VisualMovement = Readonly<{
+  movement: TileMovement;
+  from: PlainRect;
+  to: PlainRect;
+  phase: 'start' | 'moving';
+}>;
+
 export function LocalGame() {
   const [localState, dispatch] = useReducer(localGameReducer, undefined, createLocalGameState);
+  const [dragTarget, setDragTarget] = useState<TableDropTarget>({ type: 'none' });
+  const [dragPreview, setDragPreview] = useState<DraggedTile | null>(null);
+  const [visualMovement, setVisualMovement] = useState<VisualMovement | null>(null);
+  const dragSession = useRef<DragSession | null>(null);
+  const previewRef = useRef<HTMLDivElement | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const timerRef = useRef<number | null>(null);
+  const suppressClickRef = useRef(false);
+  const animationLockedRef = useRef(false);
+  const reducedMotion = usePrefersReducedMotion();
   const humanPlayer = localState.game.players.find((player) => !player.isBot) ?? localState.game.players[0];
   const activePlayer = localState.game.players.find((player) => player.id === localState.game.activePlayerId);
   const sortedHumanTiles = useMemo(() => getRackTiles(createRackLayout(humanPlayer.hand, localState.rackLayout), humanPlayer.hand).flat(), [
@@ -71,14 +116,369 @@ export function LocalGame() {
   const actionHint = getActionHint(localState.game, Boolean(activePlayer?.isBot), humanPlayer.id);
 
   useEffect(() => {
-    if (!activePlayer?.isBot || localState.game.status === 'finished') {
+    if (!activePlayer?.isBot || localState.game.status === 'finished' || animationLockedRef.current) {
       return;
     }
 
-    const timeoutId = window.setTimeout(() => dispatch({ type: 'botTurn' }), 650);
+    const timeoutId = window.setTimeout(() => runBotTurn(activePlayer.id), reducedMotion ? 120 : 650);
+    timerRef.current = timeoutId;
 
     return () => window.clearTimeout(timeoutId);
-  }, [activePlayer?.id, activePlayer?.isBot, localState.game.revision, localState.game.status]);
+  // The bot timer intentionally captures the current rendered game state.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePlayer?.id, activePlayer?.isBot, localState.game.revision, localState.game.status, reducedMotion]);
+
+  useEffect(() => {
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        cancelDrag();
+      }
+    };
+
+    window.addEventListener('keydown', handleEscape);
+
+    return () => {
+      window.removeEventListener('keydown', handleEscape);
+      cancelDrag();
+      clearRuntimeEffects();
+    };
+  // Escape/unmount cleanup must be registered once for the active component lifetime.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function dispatchSafely(action: LocalGameAction) {
+    if (action.type === 'newGame') {
+      cancelDrag();
+      clearRuntimeEffects();
+    }
+
+    dispatch(action);
+  }
+
+  function dispatchClickAlternative(action: Extract<LocalGameAction, { type: 'drawTile' | 'takeDiscard' | 'discardSelected' | 'declareWin' }>) {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
+
+    dispatchSafely(action);
+  }
+
+  function startDrawPileDrag(event: React.PointerEvent<HTMLButtonElement>) {
+    if (!canDraw || animationLockedRef.current) {
+      return;
+    }
+
+    startTableDrag(event, {
+      sourceType: 'drawPile',
+      tileId: null,
+      tile: null,
+      originRackPosition: null,
+      isFaceDown: true,
+    });
+  }
+
+  function startPreviousDiscardDrag(event: React.PointerEvent<HTMLButtonElement>, tile: Tile) {
+    if (!canTakeDiscard || animationLockedRef.current) {
+      return;
+    }
+
+    startTableDrag(event, {
+      sourceType: 'previousDiscard',
+      tileId: tile.id,
+      tile,
+      originRackPosition: null,
+      isFaceDown: false,
+    });
+  }
+
+  function startRackTileDrag(event: React.PointerEvent<HTMLButtonElement>, tile: Tile, position: RackPosition) {
+    if (!isHumanTurn || localState.game.phase !== 'waitingForDiscard' || animationLockedRef.current) {
+      return;
+    }
+
+    startTableDrag(event, {
+      sourceType: 'rackTile',
+      tileId: tile.id,
+      tile,
+      originRackPosition: position,
+      isFaceDown: false,
+    });
+  }
+
+  function startTableDrag(event: React.PointerEvent<HTMLButtonElement>, source: DraggedTile) {
+    const start = { x: event.clientX, y: event.clientY };
+
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragSession.current = {
+      pointerId: event.pointerId,
+      source,
+      start,
+      originRect: event.currentTarget.getBoundingClientRect(),
+      isActive: false,
+    };
+    window.addEventListener('pointermove', handlePointerMove, { passive: false });
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerCancel);
+  }
+
+  function handlePointerMove(event: PointerEvent) {
+    const session = dragSession.current;
+
+    if (!session || session.pointerId !== event.pointerId) {
+      return;
+    }
+
+    const current = { x: event.clientX, y: event.clientY };
+
+    if (!session.isActive && !hasPassedDragThreshold(session.start, current)) {
+      return;
+    }
+
+    if (!session.isActive) {
+      dragSession.current = { ...session, isActive: true };
+      setDragPreview(session.source);
+      suppressClickRef.current = true;
+    }
+
+    event.preventDefault();
+    movePreview(current);
+    updateDropTarget(getDropTargetFromPoint(current));
+  }
+
+  function handlePointerUp(event: PointerEvent) {
+    const session = dragSession.current;
+
+    if (!session || session.pointerId !== event.pointerId) {
+      return;
+    }
+
+    cleanupPointerListeners();
+
+    if (!session.isActive) {
+      dragSession.current = null;
+      setDragPreview(null);
+      setDragTarget({ type: 'none' });
+      return;
+    }
+
+    event.preventDefault();
+    suppressClickRef.current = true;
+    window.setTimeout(() => {
+      suppressClickRef.current = false;
+    }, 0);
+
+    const target = getDropTargetFromPoint({ x: event.clientX, y: event.clientY });
+    const result = resolveTableDrop({
+      state: localState.game,
+      humanPlayerId: humanPlayer.id,
+      rackLayout: localState.rackLayout,
+      source: session.source,
+      target,
+      reducedMotion,
+    });
+    const toRect = result.applied ? getTargetRect(target) ?? session.originRect : session.originRect;
+
+    dragSession.current = null;
+    setDragPreview(null);
+    setDragTarget({ type: 'none' });
+
+    if (!result.applied) {
+      dispatch({ type: 'setMessage', message: result.message });
+    }
+
+    runVisualMovement(result.movement, session.originRect, toRect, () => {
+      if (result.applied) {
+        dispatch({
+          type: 'applyGame',
+          game: result.game,
+          rackLayout: result.rackLayout,
+          showWinDialog: result.showWinDialog,
+          message: result.message,
+        });
+      }
+    });
+  }
+
+  function handlePointerCancel() {
+    cancelDrag();
+  }
+
+  function cancelDrag() {
+    cleanupPointerListeners();
+    dragSession.current = null;
+    setDragPreview(null);
+    setDragTarget({ type: 'none' });
+  }
+
+  function cleanupPointerListeners() {
+    window.removeEventListener('pointermove', handlePointerMove);
+    window.removeEventListener('pointerup', handlePointerUp);
+    window.removeEventListener('pointercancel', handlePointerCancel);
+  }
+
+  function movePreview(position: PointerPosition) {
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+    }
+
+    rafRef.current = window.requestAnimationFrame(() => {
+      if (previewRef.current) {
+        previewRef.current.style.transform = 'translate3d(' + (position.x + 12) + 'px, ' + (position.y - 34) + 'px, 0)';
+      }
+    });
+  }
+
+  function updateDropTarget(target: TableDropTarget) {
+    setDragTarget((current) => (areDropTargetsEqual(current, target) ? current : target));
+  }
+
+  function getDropTargetFromPoint(position: PointerPosition): TableDropTarget {
+    const elements = document.elementsFromPoint(position.x, position.y) as HTMLElement[];
+    const explicitTarget = elements
+      .map((element) => element.closest<HTMLElement>('[data-drop-target]'))
+      .find((element): element is HTMLElement => Boolean(element));
+
+    if (explicitTarget?.dataset.dropTarget === 'discard') {
+      return { type: 'discard' };
+    }
+
+    if (explicitTarget?.dataset.dropTarget === 'declareWin') {
+      return { type: 'declareWin' };
+    }
+
+    const row = elements
+      .map((element) => element.closest<HTMLElement>('[data-rack-row]'))
+      .find((element): element is HTMLElement => Boolean(element));
+
+    if (row) {
+      return {
+        type: 'rack',
+        position: {
+          row: Number(row.dataset.rackRow) === 0 ? 0 : 1,
+          index: getRackIndexFromPoint(row, position.x),
+        },
+      };
+    }
+
+    return { type: 'none' };
+  }
+
+  function getTargetRect(target: TableDropTarget): DOMRect | null {
+    if (target.type === 'rack') {
+      const row = document.querySelector<HTMLElement>('[data-rack-row="' + target.position.row + '"]');
+      return row ? createRackTargetRect(row, target.position.index) : null;
+    }
+
+    if (target.type === 'discard') {
+      return document.querySelector<HTMLElement>('[data-drop-target="discard"]')?.getBoundingClientRect() ?? null;
+    }
+
+    if (target.type === 'declareWin') {
+      return document.querySelector<HTMLElement>('[data-drop-target="declareWin"]')?.getBoundingClientRect() ?? null;
+    }
+
+    return null;
+  }
+
+  function runVisualMovement(movement: TileMovement | null, from: DOMRect, to: DOMRect, onComplete: () => void) {
+    if (!movement) {
+      onComplete();
+      return;
+    }
+
+    animationLockedRef.current = true;
+    setVisualMovement({ movement, from: toPlainRect(from), to: toPlainRect(to), phase: 'start' });
+    window.requestAnimationFrame(() => {
+      setVisualMovement({ movement, from: toPlainRect(from), to: toPlainRect(to), phase: 'moving' });
+    });
+    timerRef.current = window.setTimeout(() => {
+      setVisualMovement(null);
+      animationLockedRef.current = false;
+      onComplete();
+    }, movement.durationMs + 30);
+  }
+
+  function runBotTurn(botPlayerId: string) {
+    if (animationLockedRef.current) {
+      return;
+    }
+
+    try {
+      const previousState = localState.game;
+      const result = executeBotTurn(previousState, botPlayerId);
+      const previousPlayerIdForBot = getPreviousPlayerId(previousState.players, botPlayerId);
+      const takenTile = result.decision.draw?.source === 'previousDiscard' ? previousState.discardPiles[previousPlayerIdForBot]?.at(-1) ?? null : null;
+      const discardedTile = result.decision.discard?.tileId ? result.state.discardPiles[botPlayerId]?.at(-1) ?? null : null;
+      const sequence = createBotMovementSequence({
+        drawSource: result.decision.draw?.source ?? null,
+        takenTile,
+        discardTile: discardedTile,
+        declaresWin: Boolean(result.decision.discard?.declaresWin),
+        reducedMotion,
+      });
+
+      runBotMovementSequence(sequence, botPlayerId, previousPlayerIdForBot, () => {
+        dispatch({
+          type: 'applyGame',
+          game: result.state,
+          rackLayout: createRackLayout(getHumanPlayer(result.state).hand, localState.rackLayout),
+          botDecision: result.decision,
+          showWinDialog: Boolean(result.state.result) || localState.showWinDialog,
+          message: null,
+        });
+      });
+    } catch (error) {
+      dispatch({ type: 'setMessage', message: error instanceof Error ? error.message : 'Der Bot-Zug konnte nicht ausgeführt werden.' });
+    }
+  }
+
+  function runBotMovementSequence(sequence: readonly TileMovement[], botPlayerId: string, previousPlayerIdForBot: string, onComplete: () => void) {
+    const [movement, ...rest] = sequence;
+
+    if (!movement) {
+      onComplete();
+      return;
+    }
+
+    runVisualMovement(
+      movement,
+      getBotMovementSourceRect(movement, botPlayerId, previousPlayerIdForBot),
+      getBotMovementTargetRect(movement, botPlayerId),
+      () => runBotMovementSequence(rest, botPlayerId, previousPlayerIdForBot, onComplete),
+    );
+  }
+
+  function getBotMovementSourceRect(movement: TileMovement, botPlayerId: string, previousPlayerIdForBot: string): DOMRect {
+    if (movement.sourceType === 'drawPile') {
+      return document.querySelector<HTMLElement>('[data-testid="table-draw-pile"]')?.getBoundingClientRect() ?? document.body.getBoundingClientRect();
+    }
+
+    if (movement.sourceType === 'previousDiscard') {
+      return document.querySelector<HTMLElement>('[data-player-seat="' + previousPlayerIdForBot + '"]')?.getBoundingClientRect() ?? document.body.getBoundingClientRect();
+    }
+
+    return document.querySelector<HTMLElement>('[data-player-seat="' + botPlayerId + '"]')?.getBoundingClientRect() ?? document.body.getBoundingClientRect();
+  }
+
+  function getBotMovementTargetRect(_movement: TileMovement, botPlayerId: string): DOMRect {
+    return document.querySelector<HTMLElement>('[data-player-seat="' + botPlayerId + '"]')?.getBoundingClientRect() ?? document.body.getBoundingClientRect();
+  }
+
+  function clearRuntimeEffects() {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+
+    setVisualMovement(null);
+    animationLockedRef.current = false;
+  }
 
   return (
     <div className="mx-auto grid w-full min-w-0 max-w-7xl gap-4 px-3 py-4 sm:px-5 lg:py-6">
@@ -86,7 +486,7 @@ export function LocalGame() {
         <GameStatus state={localState.game} actionHint={actionHint} />
         <DifficultySelector
           value={localState.nextBotDifficulty}
-          onChange={(difficulty) => dispatch({ type: 'setBotDifficulty', difficulty })}
+          onChange={(difficulty) => dispatchSafely({ type: 'setBotDifficulty', difficulty })}
         />
       </div>
       <GameTable
@@ -98,18 +498,22 @@ export function LocalGame() {
         canTakeDiscard={canTakeDiscard}
         canDiscard={canDiscard}
         previousPlayerId={previousPlayerId}
-        onDraw={() => dispatch({ type: 'drawTile' })}
-        onTakeDiscard={() => dispatch({ type: 'takeDiscard' })}
-        onDiscardSelected={() => dispatch({ type: 'discardSelected' })}
-        onDeclareWin={() => dispatch({ type: 'declareWin' })}
+        onDraw={() => dispatchClickAlternative({ type: 'drawTile' })}
+        onTakeDiscard={() => dispatchClickAlternative({ type: 'takeDiscard' })}
+        onDiscardSelected={() => dispatchClickAlternative({ type: 'discardSelected' })}
+        onDeclareWin={() => dispatchClickAlternative({ type: 'declareWin' })}
+        onStartDrawDrag={startDrawPileDrag}
+        onStartDiscardDrag={startPreviousDiscardDrag}
+        activeDropTarget={dragTarget}
         humanRack={
           <TileRack
             tiles={sortedHumanTiles}
             selectedTileId={localState.selectedTileId}
             disabled={localState.game.activePlayerId !== humanPlayer.id || localState.game.phase !== 'waitingForDiscard'}
             layout={localState.rackLayout}
-            onSelect={(tileId) => dispatch({ type: 'selectTile', tileId })}
-            onLayoutChange={(layout) => dispatch({ type: 'setRackLayout', layout })}
+            onSelect={(tileId) => dispatchSafely({ type: 'selectTile', tileId })}
+            onLayoutChange={(layout) => dispatchSafely({ type: 'setRackLayout', layout })}
+            onStartTileDrag={startRackTileDrag}
           />
         }
       />
@@ -120,17 +524,17 @@ export function LocalGame() {
           isOpponentTurn={Boolean(activePlayer?.isBot)}
           hasSelectedTile={Boolean(localState.selectedTileId)}
           canTakeDiscard={canTakeDiscard}
-          onDraw={() => dispatch({ type: 'drawTile' })}
-          onTakeDiscard={() => dispatch({ type: 'takeDiscard' })}
-          onDiscard={() => dispatch({ type: 'discardSelected' })}
-          onDeclareWin={() => dispatch({ type: 'declareWin' })}
-          onCheckHand={() => dispatch({ type: 'checkHand' })}
-          onSortByColor={() => dispatch({ type: 'sortByColor' })}
-          onSortByNumber={() => dispatch({ type: 'sortByNumber' })}
-          onLoadStandardWinHand={() => dispatch({ type: 'loadStandardWinHand' })}
-          onLoadSevenPairsHand={() => dispatch({ type: 'loadSevenPairsHand' })}
-          onDevelopmentTurn={() => dispatch({ type: 'developmentTurn' })}
-          onNewGame={() => dispatch({ type: 'newGame' })}
+          onDraw={() => dispatchClickAlternative({ type: 'drawTile' })}
+          onTakeDiscard={() => dispatchClickAlternative({ type: 'takeDiscard' })}
+          onDiscard={() => dispatchClickAlternative({ type: 'discardSelected' })}
+          onDeclareWin={() => dispatchClickAlternative({ type: 'declareWin' })}
+          onCheckHand={() => dispatchSafely({ type: 'checkHand' })}
+          onSortByColor={() => dispatchSafely({ type: 'sortByColor' })}
+          onSortByNumber={() => dispatchSafely({ type: 'sortByNumber' })}
+          onLoadStandardWinHand={() => dispatchSafely({ type: 'loadStandardWinHand' })}
+          onLoadSevenPairsHand={() => dispatchSafely({ type: 'loadSevenPairsHand' })}
+          onDevelopmentTurn={() => dispatchSafely({ type: 'developmentTurn' })}
+          onNewGame={() => dispatchSafely({ type: 'newGame' })}
         />
         <BotAnalysis decision={localState.botDecision} activePlayerName={activePlayer?.isBot ? activePlayer.name : null} />
         <GameMessage message={localState.message} />
@@ -139,10 +543,12 @@ export function LocalGame() {
         <WinDialog
           result={localState.game.result}
           players={localState.game.players}
-          onClose={() => dispatch({ type: 'closeWinDialog' })}
-          onNewGame={() => dispatch({ type: 'newGame' })}
+          onClose={() => dispatchSafely({ type: 'closeWinDialog' })}
+          onNewGame={() => dispatchSafely({ type: 'newGame' })}
         />
       ) : null}
+      {dragPreview ? <DragPreview draggedTile={dragPreview} refCallback={(element) => (previewRef.current = element)} /> : null}
+      {visualMovement ? <MovementOverlay visualMovement={visualMovement} /> : null}
     </div>
   );
 }
@@ -152,6 +558,21 @@ function localGameReducer(state: LocalGameState, action: LocalGameAction): Local
     switch (action.type) {
       case 'newGame':
         return createLocalGameState(Math.floor(Math.random() * 1_000_000_000), state.nextBotDifficulty);
+      case 'applyGame':
+        return {
+          ...state,
+          game: action.game,
+          rackLayout: action.rackLayout,
+          botDecision: action.botDecision === undefined ? state.botDecision : action.botDecision,
+          selectedTileId: null,
+          showWinDialog: action.showWinDialog ?? state.showWinDialog,
+          message: action.message ?? null,
+        };
+      case 'setMessage':
+        return {
+          ...state,
+          message: action.message,
+        };
       case 'loadStandardWinHand':
         return createLocalGameStateWithHand(createStandardWinTestHand(), state.nextBotDifficulty);
       case 'loadSevenPairsHand':
@@ -479,6 +900,121 @@ function BotAnalysis({
       </div>
     </details>
   );
+}
+
+function DragPreview({
+  draggedTile,
+  refCallback,
+}: Readonly<{
+  draggedTile: DraggedTile;
+  refCallback: (element: HTMLDivElement | null) => void;
+}>) {
+  return (
+    <div
+      ref={refCallback}
+      className="pointer-events-none fixed left-0 top-0 z-50 opacity-95 drop-shadow-2xl"
+      style={{ transform: 'translate3d(-9999px, -9999px, 0)' }}
+      aria-hidden="true"
+    >
+      {draggedTile.isFaceDown || !draggedTile.tile ? <TileBack /> : <TileView tile={draggedTile.tile} />}
+    </div>
+  );
+}
+
+function MovementOverlay({ visualMovement }: Readonly<{ visualMovement: VisualMovement }>) {
+  const { from, to, movement, phase } = visualMovement;
+  const transform =
+    phase === 'moving'
+      ? 'translate3d(' + to.x + 'px, ' + to.y + 'px, 0)'
+      : 'translate3d(' + from.x + 'px, ' + from.y + 'px, 0)';
+
+  return (
+    <div
+      className="pointer-events-none fixed left-0 top-0 z-40 drop-shadow-2xl"
+      style={{
+        width: from.width,
+        height: from.height,
+        transform,
+        transition: 'transform ' + movement.durationMs + 'ms ease, opacity ' + movement.durationMs + 'ms ease',
+      }}
+      aria-hidden="true"
+    >
+      {movement.isFaceDown || !movement.tile ? <TileBack /> : <TileView tile={movement.tile} />}
+    </div>
+  );
+}
+
+function usePrefersReducedMotion(): boolean {
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const updatePreference = () => setReducedMotion(mediaQuery.matches);
+
+    updatePreference();
+    mediaQuery.addEventListener('change', updatePreference);
+
+    return () => mediaQuery.removeEventListener('change', updatePreference);
+  }, []);
+
+  return reducedMotion;
+}
+
+function getRackIndexFromPoint(row: HTMLElement, x: number): number {
+  const tileElements = [...row.querySelectorAll<HTMLElement>('[data-tile-id]')];
+
+  for (const [index, tileElement] of tileElements.entries()) {
+    const rect = tileElement.getBoundingClientRect();
+
+    if (x < rect.left + rect.width / 2) {
+      return index;
+    }
+  }
+
+  return tileElements.length;
+}
+
+function createRackTargetRect(row: HTMLElement, index: number): DOMRect {
+  const tileElements = [...row.querySelectorAll<HTMLElement>('[data-tile-id]')];
+  const rowRect = row.getBoundingClientRect();
+  const reference = tileElements[Math.min(index, Math.max(0, tileElements.length - 1))];
+  const referenceRect = reference?.getBoundingClientRect();
+  const width = referenceRect?.width ?? 56;
+  const height = referenceRect?.height ?? 80;
+  const left =
+    referenceRect && index < tileElements.length
+      ? referenceRect.left
+      : referenceRect
+        ? referenceRect.right + 8
+        : rowRect.left;
+
+  return DOMRect.fromRect({
+    x: left,
+    y: referenceRect?.top ?? rowRect.top,
+    width,
+    height,
+  });
+}
+
+function toPlainRect(rect: DOMRect): PlainRect {
+  return {
+    x: rect.left,
+    y: rect.top,
+    width: rect.width,
+    height: rect.height,
+  };
+}
+
+function areDropTargetsEqual(left: TableDropTarget, right: TableDropTarget): boolean {
+  if (left.type !== right.type) {
+    return false;
+  }
+
+  if (left.type === 'rack' && right.type === 'rack') {
+    return left.position.row === right.position.row && left.position.index === right.position.index;
+  }
+
+  return true;
 }
 
 function getActionHint(game: GameState, isOpponentTurn: boolean, humanPlayerId: string): string {

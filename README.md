@@ -34,8 +34,10 @@ Lokale Seiten:
 - eingeschraenkte Bot-Sicht ohne gegnerische Haende und ohne Ziehstapel-Reihenfolge
 - Handbewertung fuer Meld-Potenzial, Paare, Seriennaehe, Gruppennaehe, echte Okeys und falsche Joker
 - automatische Bot-Zuege ueber die normalen Engine-Aktionen
-- direkte Tischaktionen: Ziehstapel anklicken, sichtbaren Ablagestein aufnehmen, Stein ablegen, Gewinn melden
-- Maus-/Touch-Reordering im eigenen Steinbrett mit stabiler Rack-Layout-Hilfe
+- direkte Tischaktionen: Ziehstapel ziehen/anklicken, sichtbaren Ablagestein ziehen/aufnehmen, Stein ablegen, Gewinn melden
+- gemeinsame Pointer-Event-Drag-Architektur fuer Rack-Steine, Ziehstapel und vorherigen Ablagestein
+- Maus-/Touch-Reordering im eigenen Steinbrett mit stabiler Rack-Layout-Hilfe und Pfeiltasten-Alternative
+- sichtbare Steinbewegungen zwischen gemessenen Tischpositionen fuer Mensch und Bots
 - kompakte Steuerbereiche ohne grosse permanente rechte Kontrollspalte
 - reduzierte Bot-Analyse als aufklappbarer Debug-Bereich
 - zentrale deutsche Textstruktur in `src/i18n/de.ts`
@@ -50,6 +52,20 @@ Die Bot-Schicht liegt in `src/bots`.
 - `strategy.ts` entscheidet je nach Schwierigkeit, ob der sichtbare Ablagestein genommen oder verdeckt gezogen wird, waehlt einen Ablagestein und meldet einen echten Gewinn, wenn die verbleibenden 14 Steine gueltig sind.
 
 Die Bots verwenden keine externe KI, keinen externen Dienst und keine bezahlte Technologie. `executeDevelopmentTurn()` bleibt als Kompatibilitaetshelfer vorhanden und ruft intern die Bot-Strategie auf.
+
+## Drag-and-drop und Animation
+
+Die direkte Tischinteraktion ist in `src/lib/table-interaction.ts` und der lokalen Spieloberflaeche getrennt:
+
+- `table-interaction.ts` modelliert `DragSourceType`, `DraggedTile`, `TableDropTarget`, `PendingTableAction` und `TileMovement` frameworkfrei und testbar.
+- `rack-layout.ts` haelt die visuelle Rack-Reihenfolge getrennt von der regeltechnischen Hand.
+- Die React-Oberflaeche misst echte DOM-Positionen mit `getBoundingClientRect()`, zeigt eine temporaere Vorschau ueber dem Tisch und uebernimmt den neuen Engine-Zustand erst nach der Bewegung.
+- Ziehen vom verdeckten Stapel zeigt bis zur Ankunft nur die Rueckseite. Bot-Zieh- und Bot-Ablageanimationen zeigen ebenfalls keine verdeckten Steinwerte.
+- Drop-Ziele sind Rack-Reihen, eigener Ablagebereich und `Ablegen und Okey melden`.
+- Klicks, Buttons und Tastatursteuerung bleiben als Alternativen erhalten.
+- Bei `prefers-reduced-motion` werden Bewegungen stark verkuerzt.
+
+Bekannte Grenze: Die Animationen sind bewusst leichtgewichtig und nutzen temporaere Overlays statt einer vollstaendigen Physik- oder Timeline-Engine. Das haelt die lokale Version kostenlos, wartbar und ohne externe Drag-and-drop-Bibliothek.
 
 ## Gewinnpruefung
 

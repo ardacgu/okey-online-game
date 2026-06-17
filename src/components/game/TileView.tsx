@@ -11,6 +11,7 @@ type TileViewProps = Readonly<{
   onPointerDown?: (event: React.PointerEvent<HTMLButtonElement>, tileId: string) => void;
   onPointerEnter?: (event: React.PointerEvent<HTMLButtonElement>, tileId: string) => void;
   onPointerUp?: (event: React.PointerEvent<HTMLButtonElement>, tileId: string) => void;
+  onKeyDown?: (event: React.KeyboardEvent<HTMLButtonElement>, tileId: string) => void;
 }>;
 
 export function TileView({
@@ -23,6 +24,7 @@ export function TileView({
   onPointerDown,
   onPointerEnter,
   onPointerUp,
+  onKeyDown,
 }: TileViewProps) {
   const colorClass = getTileColorClass(tile);
   const baseClass =
@@ -45,7 +47,7 @@ export function TileView({
       type="button"
       data-testid="tile-button"
       data-tile-id={tile.id}
-      className={[baseClass, stateClass, disabledClass, draggable ? 'touch-pan-y active:scale-95' : '', colorClass].join(' ')}
+      className={[baseClass, stateClass, disabledClass, draggable ? 'touch-none active:scale-95' : '', colorClass].join(' ')}
       aria-label={getTileLabel(tile)}
       aria-pressed={selected}
       disabled={disabled}
@@ -53,6 +55,7 @@ export function TileView({
       onPointerDown={(event) => onPointerDown?.(event, tile.id)}
       onPointerEnter={(event) => onPointerEnter?.(event, tile.id)}
       onPointerUp={(event) => onPointerUp?.(event, tile.id)}
+      onKeyDown={(event) => onKeyDown?.(event, tile.id)}
     >
       <TileFace tile={tile} />
     </button>

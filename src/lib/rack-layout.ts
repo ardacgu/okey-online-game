@@ -59,6 +59,14 @@ export function moveTileInRack(layout: RackLayout, tileId: string, target: DropT
   return { rows };
 }
 
+export function insertTileIntoRack(layout: RackLayout, tileId: string, target: DropTarget): RackLayout {
+  return moveTileInRack(
+    layout.rows.flat().includes(tileId) ? layout : appendTileToRack(layout, tileId, target.row),
+    tileId,
+    target,
+  );
+}
+
 export function appendTileToRack(layout: RackLayout, tileId: string, row: RackRow = 1): RackLayout {
   if (layout.rows.flat().includes(tileId)) {
     return layout;

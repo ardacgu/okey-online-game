@@ -8,9 +8,10 @@ type DiscardPileProps = Readonly<{
   interactive?: boolean;
   disabled?: boolean;
   onTakeTop?: () => void;
+  onPointerDownTop?: (event: React.PointerEvent<HTMLButtonElement>, tile: Tile) => void;
 }>;
 
-export function DiscardPile({ tiles, compact = false, interactive = false, disabled = false, onTakeTop }: DiscardPileProps) {
+export function DiscardPile({ tiles, compact = false, interactive = false, disabled = false, onTakeTop, onPointerDownTop }: DiscardPileProps) {
   const topTile = tiles.at(-1);
   const tile = topTile ? <TileView tile={topTile} /> : <div className="rounded border border-dashed border-white/25 px-3 py-2 text-xs text-white/60">{de.game.emptyDiscard}</div>;
 
@@ -21,9 +22,10 @@ export function DiscardPile({ tiles, compact = false, interactive = false, disab
         <button
           type="button"
           data-testid="table-take-discard"
-          className="rounded-md outline-none transition hover:-translate-y-1 focus-visible:ring-4 focus-visible:ring-cyan-300 disabled:cursor-not-allowed disabled:opacity-55"
+          className="rounded-md touch-none outline-none transition hover:-translate-y-1 focus-visible:ring-4 focus-visible:ring-cyan-300 disabled:cursor-not-allowed disabled:opacity-55"
           disabled={disabled}
           onClick={onTakeTop}
+          onPointerDown={(event) => onPointerDownTop?.(event, topTile)}
         >
           {tile}
         </button>

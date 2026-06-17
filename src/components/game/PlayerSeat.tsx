@@ -9,19 +9,36 @@ type PlayerSeatProps = Readonly<{
   active: boolean;
   position: 'bottom' | 'left' | 'top' | 'right';
   discardInteractive?: boolean;
+  discardDropTarget?: boolean;
   onTakeDiscard?: () => void;
+  onStartDiscardDrag?: (event: React.PointerEvent<HTMLButtonElement>, tile: Tile) => void;
 }>;
 
-export function PlayerSeat({ player, discardPile, active, position, discardInteractive = false, onTakeDiscard }: PlayerSeatProps) {
+export function PlayerSeat({
+  player,
+  discardPile,
+  active,
+  position,
+  discardInteractive = false,
+  discardDropTarget = false,
+  onTakeDiscard,
+  onStartDiscardDrag,
+}: PlayerSeatProps) {
   const isHorizontal = position === 'top' || position === 'bottom';
 
   return (
     <section
       className={[
         'min-w-0 rounded-lg border px-3 py-3 text-white shadow-sm',
-        active ? 'border-cyan-300 bg-cyan-950/40 ring-2 ring-cyan-300/80' : 'border-white/15 bg-black/15',
+        discardDropTarget
+          ? 'border-amber-200 bg-amber-500/15 ring-2 ring-amber-200/80'
+          : active
+            ? 'border-cyan-300 bg-cyan-950/40 ring-2 ring-cyan-300/80'
+            : 'border-white/15 bg-black/15',
       ].join(' ')}
       aria-label={player.name}
+      data-player-seat={player.id}
+      data-drop-target={discardDropTarget ? 'discard' : undefined}
     >
       <div className={isHorizontal ? 'flex min-w-0 items-center justify-between gap-3' : 'flex min-w-0 flex-col items-center gap-2 text-center'}>
         <div>
@@ -38,6 +55,7 @@ export function PlayerSeat({ player, discardPile, active, position, discardInter
           interactive={discardInteractive}
           disabled={!discardInteractive}
           onTakeTop={onTakeDiscard}
+          onPointerDownTop={onStartDiscardDrag}
         />
       </div>
     </section>

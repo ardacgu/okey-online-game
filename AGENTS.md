@@ -18,4 +18,7 @@
 - Bot turns must use the regular framework-free engine actions so validation remains shared with human play.
 - Keep direct table interactions usable with mouse and touch. Provide keyboard/click alternatives for core actions.
 - Do not reintroduce a large permanent right-side control panel in the local play screen.
+- Keep drag/drop rule decisions in framework-free helpers where possible; React may measure DOM positions and animate, but the engine remains authoritative.
+- Face-down draw pile and bot hand animations must not reveal hidden tile values.
+- Use Pointer Events for primary table dragging; do not add a heavy drag-and-drop dependency without an explicit request.
 - Before completion, run linting, typecheck, tests, and build.

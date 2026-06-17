@@ -33,6 +33,10 @@ The local mode should feel like a real table first: draw from the table, take th
 
 The current bots are intentionally local and deterministic enough to test. They are a product stepping stone, not a paid AI dependency and not a replacement for future server-side validation.
 
+Direct manipulation is now part of the product baseline. Mouse, touch, and keyboard users should be able to act on the table itself: drag from draw pile to rack, drag the visible discard to the rack, drag rack tiles to discard or win declaration, and still use compact click controls when dragging is inconvenient.
+
+Animations should protect hidden information. Face-down draw and bot hand movements must stay face down until the rule state makes a tile public.
+
 ## Monetization And Advertising
 
 Advertising is not implemented in the current project. Future advertising must never cover tiles, the rack, discard piles, draw controls, or other critical gameplay elements. Possible advertising surfaces are lobby pages, the start page, or post-game screens.
