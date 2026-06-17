@@ -15,7 +15,6 @@ type GameControlsProps = Readonly<{
   onSortByColor: () => void;
   onSortByNumber: () => void;
   onLoadStandardWinHand: () => void;
-  onLoadSevenPairsHand: () => void;
   onDevelopmentTurn: () => void;
   onNewGame: () => void;
 }>;
@@ -34,7 +33,6 @@ export function GameControls({
   onSortByColor,
   onSortByNumber,
   onLoadStandardWinHand,
-  onLoadSevenPairsHand,
   onDevelopmentTurn,
   onNewGame,
 }: GameControlsProps) {
@@ -74,12 +72,9 @@ export function GameControls({
           {de.common.newGame}
         </ControlButton>
       </div>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2">
         <ControlButton testId="load-standard-win" onClick={onLoadStandardWinHand}>
           {de.game.loadStandardWinHand}
-        </ControlButton>
-        <ControlButton testId="load-seven-pairs" onClick={onLoadSevenPairsHand}>
-          {de.game.loadSevenPairsHand}
         </ControlButton>
       </div>
     </section>

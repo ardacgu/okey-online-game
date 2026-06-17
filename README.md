@@ -23,8 +23,9 @@ Lokale Seiten:
 - echte Okey-Steine als universelle Joker
 - falsche Joker als fester Wert des berechneten Okey-Steins
 - vollstaendige Gewinnhandpruefung fuer 14 Steine
-- alternative Gewinnart mit sieben Paaren
+- aktiver Standardmodus ohne sieben Paare, ohne Goesterge und ohne Punktesystem
 - Gewinnmeldung durch bewusstes Ablegen und Melden
+- menschliche Gewinnmeldung prueft die sichtbaren Rack-Gruppen statt einer automatisch korrigierten Alternativanordnung
 - Startspieler beginnt mit 15 Steinen und muss zuerst ablegen
 - alle anderen Spieler beginnen mit 14 Steinen
 - danach beginnt der naechste Spieler in der Ziehphase
@@ -47,6 +48,7 @@ Lokale Seiten:
 - Raeume mit sechsstelligen Codes, vier Sitzen, Host-Aktionen und Bot-Auffuellung
 - idempotente Spielbefehle mit `commandId` und `expectedVersion`
 - sanitisierte Online-Views: eigene Hand nur fuer den jeweiligen Menschen, Gegner nur als Zaehler
+- Online-Gewinnmeldungen senden sichtbare Tile-IDs und Gruppengrenzen; der Server validiert vollstaendig
 - umfangreiche Vitest-Tests
 
 ## Online-Prototyp
@@ -54,7 +56,7 @@ Lokale Seiten:
 Der Online-Modus ist bewusst ein lokales Meilenstein-Scaffold. Er nutzt keine Supabase-Instanz, keine Datenbank, keine Accounts und keinen externen Dienst. Der aktuelle Speicher liegt in `src/online/repository/in-memory-online-game-repository.ts` und geht bei Server-Neustart verloren.
 
 - `src/online/domain` definiert Raum-, Sitz-, Command-, Event- und View-Typen.
-- `src/online/application/online-game-service.ts` ist die serverautoritative Schicht. Sie prueft Raumrechte, Versionsnummern, Idempotenz und ruft danach ausschliesslich die bestehende Engine auf.
+- `src/online/application/online-game-service.ts` ist die serverautoritative Schicht. Sie prueft Raumrechte, Versionsnummern, Idempotenz, sichtbare Gewinnanordnungen und ruft danach ausschliesslich die bestehende Engine auf.
 - `src/online/views/game-views.ts` trennt oeffentliche und private Sicht. Ziehstapelwerte, fremde Haende und verdeckte Bot-Handwerte werden nicht ausgegeben.
 - `src/online/server/dev-identity.ts` stellt nur fuer lokale Entwicklung signierte Identitaeten aus. In Produktion ist dieser Weg deaktiviert.
 - API-Routen liegen unter `/api/online/*`; UI-Einstiege liegen unter `/online`, `/online/room/[roomCode]` und `/online/game/[gameId]`.
@@ -89,13 +91,13 @@ Bekannte Grenze: Die Animationen sind bewusst leichtgewichtig und nutzen tempora
 
 Eine normale Gewinnhand besteht aus 14 Steinen, die vollstaendig auf gueltige Gruppen und Serien verteilt werden. Eine Gruppe hat drei oder vier Steine derselben Zahl in unterschiedlichen Farben. Eine Serie hat mindestens drei Steine derselben Farbe mit direkt aufeinanderfolgenden Zahlen. Die 1 kann als niedrigste Zahl vor der 2 oder als hoechste Zahl nach der 13 verwendet werden; ein weiterer Umlauf ist nicht erlaubt.
 
-Die beiden echten Okey-Steine sind die normalen Steine mit Farbe und Zahl des berechneten Okey. Sie koennen in Gruppen, Serien und sieben Paaren fehlende Steine ersetzen. Die falschen Joker sind keine freien Joker; sie werden regeltechnisch als fester Farb- und Zahlenwert des berechneten Okey behandelt.
+Die beiden echten Joker sind die normalen Steine mit Farbe und Zahl des berechneten Jokers. Sie koennen in Gruppen und Serien fehlende Steine ersetzen. Die falschen Joker sind keine freien Joker; sie werden regeltechnisch als fester Farb- und Zahlenwert des berechneten Jokers behandelt. Sieben Paare sind im aktiven Modus keine Gewinnhand.
 
-Die Suchstrategie in `findWinningArrangement()` verwendet Backtracking: zuerst wird ein kanonisch sortierter Rest gebildet, dann wird der erste verbleibende physische Stein gewaehlt und es werden nur Gruppen und Serien erzeugt, die diesen Stein enthalten. Bereits erfolglose Resthaende werden ueber physische Stein-IDs memoisiert. Es wird keine ungefilterte Permutation aller 14 Steine erzeugt.
+Die Suchstrategie in `findWinningArrangement()` verwendet Backtracking fuer Standardgruppen und -serien. Fuer menschliche Gewinnmeldungen ist `validateVisibleWinningArrangement()` massgeblich: Die sichtbaren Rack-Gruppen werden einzeln geprueft, und ungueltige Gruppen werden markiert.
 
 ## Nicht enthalten
 
-Noch nicht umgesetzt sind Punktesystem, mehrere Runden, Goesterge-Punkte, Partner-Okey, vollstaendige Spielhistorie, persistente Online-Multiplayer-Infrastruktur, Benutzerkonten, Datenbank, Rangliste, Freunde, Chat, Turniere, Werbung, Tracking, Cookie-Banner, Zahlungen und Deployment. Die Bots sind heuristische Gegner, keine perfekte Okey-KI.
+Nicht enthalten sind Punktesystem, mehrere Runden, Goesterge, Okey 101, sieben Paare, Partner-Okey, vollstaendige Spielhistorie, persistente Online-Multiplayer-Infrastruktur, Benutzerkonten, Datenbank, Rangliste, Freunde, Chat, Turniere, Werbung, Tracking, Cookie-Banner, Zahlungen und Deployment. Die Bots sind heuristische Gegner, keine perfekte Okey-KI.
 
 ## Qualitaetssicherung
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { InvalidGameSetupError, findSevenPairsArrangement, findWinningArrangement, isSevenPairsHand, isWinningHand } from '@/game-engine';
+import { InvalidGameSetupError, findWinningArrangement, isWinningHand } from '@/game-engine';
 import type { OkeyTile, Tile, TileColor, TileNumber } from '@/types/game';
 
 const redSixOkey: OkeyTile = { color: 'red', number: 6 };
@@ -146,7 +146,7 @@ describe('standard winning hands', () => {
   });
 });
 
-describe('seven pairs winning hands', () => {
+describe('disabled seven pairs rule', () => {
   const sevenPairs = [
     tile('red', 1, 1),
     tile('red', 1, 2),
@@ -164,39 +164,29 @@ describe('seven pairs winning hands', () => {
     tile('black', 9, 2),
   ] satisfies readonly Tile[];
 
-  it('accepts seven natural pairs', () => {
-    const arrangement = findSevenPairsArrangement(sevenPairs, redSixOkey);
-
-    expect(arrangement?.type).toBe('sevenPairs');
-    expect(arrangement?.pairs).toHaveLength(7);
+  it('does not accept seven natural pairs as a winning hand in the active mode', () => {
+    expect(findWinningArrangement(sevenPairs, redSixOkey)).toBeNull();
+    expect(isWinningHand(sevenPairs, redSixOkey)).toBe(false);
   });
 
-  it('uses real Okey tiles as missing partners', () => {
+  it('does not revive seven pairs through real Okey tiles', () => {
     const withOneOkey = [...sevenPairs.slice(0, 13), tile('red', 6, 1)];
     const withTwoOkeys = [...sevenPairs.slice(0, 12), tile('red', 6, 1), tile('red', 6, 2)];
 
-    expect(isSevenPairsHand(withOneOkey, redSixOkey)).toBe(true);
-    expect(findSevenPairsArrangement(withTwoOkeys, redSixOkey)?.jokerAssignments).toHaveLength(2);
+    expect(findWinningArrangement(withOneOkey, redSixOkey)).toBeNull();
+    expect(findWinningArrangement(withTwoOkeys, redSixOkey)).toBeNull();
   });
 
-  it('treats false jokers as fixed Okey value', () => {
+  it('keeps false jokers fixed and still rejects seven pairs', () => {
     const withFalseJoker = [...sevenPairs.slice(0, 12), falseJoker(), tile('red', 6, 1)];
 
-    expect(isSevenPairsHand(withFalseJoker, redSixOkey)).toBe(true);
+    expect(findWinningArrangement(withFalseJoker, redSixOkey)).toBeNull();
   });
 
-  it('rejects different colors, reused stones, and only six pairs', () => {
-    const wrongColorPair = [...sevenPairs.slice(0, 12), tile('red', 10), tile('blue', 10)];
-
-    expect(findSevenPairsArrangement(wrongColorPair, redSixOkey)).toBeNull();
-    expect(() => findSevenPairsArrangement([sevenPairs[0], ...sevenPairs.slice(0, 13)], redSixOkey)).toThrow(InvalidGameSetupError);
-    expect(findSevenPairsArrangement([...sevenPairs.slice(0, 12), tile('red', 11), tile('blue', 12)], redSixOkey)).toBeNull();
-  });
-
-  it('does not mutate the input hand', () => {
+  it('does not mutate the input hand while rejecting it', () => {
     const originalIds = sevenPairs.map((tile) => tile.id);
 
-    findSevenPairsArrangement(sevenPairs, redSixOkey);
+    findWinningArrangement(sevenPairs, redSixOkey);
 
     expect(sevenPairs.map((tile) => tile.id)).toEqual(originalIds);
   });

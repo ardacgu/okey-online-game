@@ -206,7 +206,7 @@ describe('table interaction logic', () => {
     const result = resolveTableDrop({
       state,
       humanPlayerId: human.id,
-      rackLayout: createRackLayout(human.hand),
+      rackLayout: createGroupedWinningRackLayout(human.hand),
       source: sourceRack(tile),
       target: { type: 'declareWin' },
     });
@@ -345,6 +345,13 @@ function createStandardWinTestHand(): readonly Tile[] {
     t('yellow', 9),
     t('yellow', 13, 1, 'test-discard-standard'),
   ];
+}
+
+function createGroupedWinningRackLayout(hand: readonly Tile[]) {
+  return {
+    rows: [hand.slice(0, 10).map((tile) => tile.id), hand.slice(10).map((tile) => tile.id)] as [string[], string[]],
+    groupBoundaries: [[3, 6], [4]] as [number[], number[]],
+  };
 }
 
 function t(color: TileColor, number: TileNumber, copy = 1, id = 'test-' + color + '-' + number + '-' + copy): Tile {

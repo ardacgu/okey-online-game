@@ -6,6 +6,7 @@
 - Draw pile order and hidden draw tile values
 - Bot hand values
 - Command ownership and room membership
+- Private visible rack grouping before a valid win
 
 ## Current Controls
 
@@ -15,6 +16,7 @@
 - Hidden draw tile ids are removed from public action summaries and command events.
 - Commands include `expectedVersion` to reject stale writes.
 - Commands include `commandId` so retries do not double-apply moves.
+- Win commands include only physical tile IDs and group boundaries; the server recomputes validity.
 - Development identity tokens are HMAC-signed and disabled when `NODE_ENV=production`.
 
 ## Development-Only Risks

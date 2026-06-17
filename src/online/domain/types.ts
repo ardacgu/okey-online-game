@@ -1,4 +1,5 @@
 import type { BotDifficulty, GameActionSummary, GamePhase, GameResult, GameState, GameStatus, IndicatorTile, OkeyTile, Tile } from '@/types/game';
+import type { RackLayout } from '@/lib/rack-layout';
 import type { OnlineErrorCode } from './errors';
 
 export type RoomCode = string;
@@ -82,6 +83,7 @@ export type OnlineGameCommand =
       expectedVersion: GameVersion;
       type: 'discardAndDeclareWin';
       tileId: string;
+      visibleArrangement: RackLayout;
       clientTimestamp?: number;
     }>;
 

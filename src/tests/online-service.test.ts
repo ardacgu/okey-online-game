@@ -3,6 +3,7 @@ import { OnlineGameService } from '@/online/application/online-game-service';
 import type { OnlineGameCommand, OnlinePlayerIdentity, PlayerGameViewResponse } from '@/online/domain/types';
 import { InMemoryOnlineGameRepository } from '@/online/repository/in-memory-online-game-repository';
 import type { Tile } from '@/types/game';
+import { createRackLayout, removeTileFromRack } from '@/lib/rack-layout';
 
 const players: readonly OnlinePlayerIdentity[] = [
   { playerId: 'p1', displayName: 'Ada' },
@@ -221,6 +222,21 @@ function command(
   tileId?: string,
 ): OnlineGameCommand {
   if (type === 'discardTile' || type === 'discardAndDeclareWin') {
+    if (type === 'discardAndDeclareWin') {
+      const hand = privateHand(game, game.selfPlayerId);
+      const layout = createRackLayout(hand);
+
+      return {
+        commandId,
+        gameId: game.gameId,
+        playerId: game.selfPlayerId,
+        expectedVersion: game.version,
+        type,
+        tileId: tileId ?? 'missing',
+        visibleArrangement: removeTileFromRack(layout, tileId ?? 'missing'),
+      };
+    }
+
     return { commandId, gameId: game.gameId, playerId: game.selfPlayerId, expectedVersion: game.version, type, tileId: tileId ?? 'missing' };
   }
 

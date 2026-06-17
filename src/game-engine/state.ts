@@ -7,7 +7,9 @@ import { dealTiles } from './deal';
 import { InvalidGameActionError, InvalidGameSetupError, InvalidTileError } from './errors';
 import { validateGameState } from './validation';
 import { findWinningArrangement } from './winning';
+import { assertVisibleWinningArrangement } from './visible-winning';
 import { isOkeyTile } from './tile-identity';
+import type { RackLayout } from '@/lib/rack-layout';
 
 export type CreateInitialGameStateOptions = Readonly<{
   players?: readonly Player[];
@@ -192,6 +194,46 @@ export function discardTileAndDeclareWin(state: GameState, playerId: string, til
     phase: 'finished',
     status: 'finished',
     players: replacePlayerHand(state, playerId, nextHand),
+    discardPiles: {
+      ...state.discardPiles,
+      [playerId]: [...(state.discardPiles[playerId] ?? []), finalDiscardTile],
+    },
+    finishReason: 'declaredWin',
+    result,
+    revision: state.revision + 1,
+    lastAction: createActionSummary('declareWin', playerId, tileId, state.turnNumber, 'Ein Gewinn wurde gemeldet.'),
+  };
+
+  validateGameState(nextState);
+
+  return nextState;
+}
+
+export function discardTileAndDeclareVisibleWin(state: GameState, playerId: string, tileId: string, visibleArrangement: RackLayout): GameState {
+  assertCanAct(state, playerId, 'waitingForDiscard');
+
+  const player = getPlayerById(state.players, playerId);
+  const tileIndex = player.hand.findIndex((tile) => tile.id === tileId);
+
+  if (tileIndex === -1) {
+    throw new InvalidTileError('Player "' + playerId + '" does not hold tile "' + tileId + '".');
+  }
+
+  const finalDiscardTile = player.hand[tileIndex];
+  const winningHand = [...player.hand.slice(0, tileIndex), ...player.hand.slice(tileIndex + 1)];
+  const arrangement = assertVisibleWinningArrangement(winningHand, visibleArrangement, state.okeyTile);
+  const result: GameResult = {
+    winnerId: playerId,
+    winType: 'standard',
+    arrangement,
+    finalDiscardTile,
+    finalDiscardWasOkey: isOkeyTile(finalDiscardTile, state.okeyTile),
+  };
+  const nextState: GameState = {
+    ...state,
+    phase: 'finished',
+    status: 'finished',
+    players: replacePlayerHand(state, playerId, winningHand),
     discardPiles: {
       ...state.discardPiles,
       [playerId]: [...(state.discardPiles[playerId] ?? []), finalDiscardTile],

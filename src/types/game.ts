@@ -116,7 +116,42 @@ export type PairMeld = Readonly<{
   number: TileNumber;
 }>;
 
-export type WinType = 'standard' | 'sevenPairs';
+export type WinType = 'standard';
+
+export type RackGroup = Readonly<{
+  row: 0 | 1;
+  index: number;
+  tileIds: readonly string[];
+}>;
+
+export type InvalidMeldReason =
+  | 'tooFewTiles'
+  | 'tooManyTiles'
+  | 'notRunOrGroup'
+  | 'duplicateTile'
+  | 'missingTile'
+  | 'wrongTileCount';
+
+export type VisibleMeldValidation =
+  | Readonly<{
+      isValid: true;
+      group: RackGroup;
+      meld: Meld;
+      reason: null;
+    }>
+  | Readonly<{
+      isValid: false;
+      group: RackGroup;
+      meld: null;
+      reason: InvalidMeldReason;
+    }>;
+
+export type WinningRackValidation = Readonly<{
+  isValid: boolean;
+  groups: readonly VisibleMeldValidation[];
+  invalidGroups: readonly VisibleMeldValidation[];
+  arrangement: WinningArrangement | null;
+}>;
 
 export type WinningArrangement = Readonly<{
   type: WinType;

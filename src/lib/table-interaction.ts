@@ -1,4 +1,5 @@
-import { discardTile, discardTileAndDeclareWin, drawTileFromPile, takePreviousDiscard } from '@/game-engine/state';
+import { InvalidVisibleWinningArrangementError } from '@/game-engine/visible-winning';
+import { discardTile, discardTileAndDeclareVisibleWin, drawTileFromPile, takePreviousDiscard } from '@/game-engine/state';
 import type { GameState, Tile } from '@/types/game';
 import { insertTileIntoRack, moveTileInRack, removeTileFromRack, type RackLayout, type RackPosition } from './rack-layout';
 
@@ -58,6 +59,7 @@ export type TableActionResult =
       movement: TileMovement | null;
       showWinDialog: false;
       message: string;
+      invalidTileIds?: readonly string[];
     }>;
 
 export type ResolveTableDropInput = Readonly<{
@@ -157,13 +159,14 @@ export function resolveTableDrop(input: ResolveTableDropInput): TableActionResul
     }
 
     if (input.target.type === 'declareWin') {
-      const game = discardTileAndDeclareWin(input.state, input.humanPlayerId, input.source.tileId);
+      const winningRackLayout = removeTileFromRack(input.rackLayout, input.source.tileId);
+      const game = discardTileAndDeclareVisibleWin(input.state, input.humanPlayerId, input.source.tileId, winningRackLayout);
 
       return {
         applied: true,
         action: 'declareWinFromRack',
         game,
-        rackLayout: removeTileFromRack(input.rackLayout, input.source.tileId),
+        rackLayout: winningRackLayout,
         tileId: input.source.tileId,
         movement: createMovement('human', 'rackTile', 'declareWin', input.source.tile, false, durationMs, false),
         showWinDialog: true,
@@ -173,6 +176,11 @@ export function resolveTableDrop(input: ResolveTableDropInput): TableActionResul
 
     return createRejectedResult(input, 'Lege den Stein auf ein gültiges Ziel.');
   } catch (error) {
+    const invalidTileIds =
+      error instanceof InvalidVisibleWinningArrangementError
+        ? error.validation.invalidGroups.flatMap((group) => group.group.tileIds)
+        : [];
+
     return {
       applied: false,
       action: 'cancel',
@@ -182,6 +190,7 @@ export function resolveTableDrop(input: ResolveTableDropInput): TableActionResul
       movement: createMovement('return', input.source.sourceType, 'none', input.source.tile, input.source.isFaceDown, getReturnDuration(input.reducedMotion), false),
       showWinDialog: false,
       message: error instanceof Error ? error.message : 'Die Aktion konnte nicht ausgeführt werden.',
+      invalidTileIds,
     };
   }
 }

@@ -7,16 +7,18 @@ import { de } from '@/i18n/de';
 import {
   createInitialGameState,
   discardTile,
-  discardTileAndDeclareWin,
+  discardTileAndDeclareVisibleWin,
   drawTileFromPile,
   findWinningArrangement,
   getPreviousPlayerId,
   sortTilesByColorThenNumber,
   sortTilesByNumberThenColor,
   takePreviousDiscard,
+  InvalidVisibleWinningArrangementError,
+  validateVisibleWinningArrangement,
 } from '@/game-engine';
 import type { BotDifficulty, GameState, IndicatorTile, Player, Tile, TileColor, TileNumber } from '@/types/game';
-import { createRackLayout, getRackTiles, type RackLayout, type RackPosition } from '@/lib/rack-layout';
+import { createRackLayout, getRackTiles, removeTileFromRack, type RackLayout, type RackPosition } from '@/lib/rack-layout';
 import {
   createBotMovementSequence,
   hasPassedDragThreshold,
@@ -46,12 +48,14 @@ type LocalGameState = Readonly<{
   botDecision: BotTurnDecision | null;
   nextBotDifficulty: BotDifficulty;
   showWinDialog: boolean;
+  invalidMeldTileIds: readonly string[];
 }>;
 
 type LocalGameAction =
   | { type: 'newGame' }
   | { type: 'applyGame'; game: GameState; rackLayout: RackLayout; botDecision?: BotTurnDecision | null; showWinDialog?: boolean; message?: string | null }
   | { type: 'setMessage'; message: string | null }
+  | { type: 'setInvalidMelds'; tileIds: readonly string[]; message: string | null }
   | { type: 'selectTile'; tileId: string }
   | { type: 'drawTile' }
   | { type: 'takeDiscard' }
@@ -64,7 +68,6 @@ type LocalGameAction =
   | { type: 'setBotDifficulty'; difficulty: BotDifficulty }
   | { type: 'botTurn' }
   | { type: 'loadStandardWinHand' }
-  | { type: 'loadSevenPairsHand' }
   | { type: 'closeWinDialog' }
   | { type: 'developmentTurn' };
 
@@ -284,7 +287,7 @@ export function LocalGame() {
     setDragTarget({ type: 'none' });
 
     if (!result.applied) {
-      dispatch({ type: 'setMessage', message: result.message });
+      dispatch({ type: 'setInvalidMelds', tileIds: result.invalidTileIds ?? [], message: result.message });
     }
 
     runVisualMovement(result.movement, session.originRect, toRect, () => {
@@ -510,6 +513,7 @@ export function LocalGame() {
             tiles={sortedHumanTiles}
             selectedTileId={localState.selectedTileId}
             disabled={localState.game.activePlayerId !== humanPlayer.id || localState.game.phase !== 'waitingForDiscard'}
+            invalidTileIds={localState.invalidMeldTileIds}
             layout={localState.rackLayout}
             onSelect={(tileId) => dispatchSafely({ type: 'selectTile', tileId })}
             onLayoutChange={(layout) => dispatchSafely({ type: 'setRackLayout', layout })}
@@ -532,7 +536,6 @@ export function LocalGame() {
           onSortByColor={() => dispatchSafely({ type: 'sortByColor' })}
           onSortByNumber={() => dispatchSafely({ type: 'sortByNumber' })}
           onLoadStandardWinHand={() => dispatchSafely({ type: 'loadStandardWinHand' })}
-          onLoadSevenPairsHand={() => dispatchSafely({ type: 'loadSevenPairsHand' })}
           onDevelopmentTurn={() => dispatchSafely({ type: 'developmentTurn' })}
           onNewGame={() => dispatchSafely({ type: 'newGame' })}
         />
@@ -567,21 +570,27 @@ function localGameReducer(state: LocalGameState, action: LocalGameAction): Local
           selectedTileId: null,
           showWinDialog: action.showWinDialog ?? state.showWinDialog,
           message: action.message ?? null,
+          invalidMeldTileIds: [],
         };
       case 'setMessage':
         return {
           ...state,
           message: action.message,
         };
+      case 'setInvalidMelds':
+        return {
+          ...state,
+          invalidMeldTileIds: action.tileIds,
+          message: action.message,
+        };
       case 'loadStandardWinHand':
         return createLocalGameStateWithHand(createStandardWinTestHand(), state.nextBotDifficulty);
-      case 'loadSevenPairsHand':
-        return createLocalGameStateWithHand(createSevenPairsTestHand(), state.nextBotDifficulty);
       case 'selectTile':
         return {
           ...state,
           selectedTileId: state.selectedTileId === action.tileId ? null : action.tileId,
           message: null,
+          invalidMeldTileIds: [],
         };
       case 'drawTile':
         return {
@@ -615,10 +624,19 @@ function localGameReducer(state: LocalGameState, action: LocalGameAction): Local
 
         return {
           ...state,
-          ...withGame(state, discardTileAndDeclareWin(state.game, state.game.activePlayerId, state.selectedTileId)),
+          ...withGame(
+            state,
+            discardTileAndDeclareVisibleWin(
+              state.game,
+              state.game.activePlayerId,
+              state.selectedTileId,
+              removeTileFromRack(state.rackLayout, state.selectedTileId),
+            ),
+          ),
           selectedTileId: null,
           showWinDialog: true,
           message: null,
+          invalidMeldTileIds: [],
         };
       case 'checkHand':
         return {
@@ -626,11 +644,11 @@ function localGameReducer(state: LocalGameState, action: LocalGameAction): Local
           message: getHandCheckMessage(state),
         };
       case 'sortByColor':
-        return { ...state, sortMode: 'color', rackLayout: createRackLayout(sortTilesForDisplay(getHumanPlayer(state.game).hand, 'color')), message: null };
+        return { ...state, sortMode: 'color', rackLayout: createRackLayout(sortTilesForDisplay(getHumanPlayer(state.game).hand, 'color')), message: null, invalidMeldTileIds: [] };
       case 'sortByNumber':
-        return { ...state, sortMode: 'number', rackLayout: createRackLayout(sortTilesForDisplay(getHumanPlayer(state.game).hand, 'number')), message: null };
+        return { ...state, sortMode: 'number', rackLayout: createRackLayout(sortTilesForDisplay(getHumanPlayer(state.game).hand, 'number')), message: null, invalidMeldTileIds: [] };
       case 'setRackLayout':
-        return { ...state, sortMode: 'dealt', rackLayout: action.layout, message: null };
+        return { ...state, sortMode: 'dealt', rackLayout: action.layout, message: null, invalidMeldTileIds: [] };
       case 'setBotDifficulty':
         return { ...state, nextBotDifficulty: action.difficulty };
       case 'botTurn': {
@@ -662,6 +680,10 @@ function localGameReducer(state: LocalGameState, action: LocalGameAction): Local
     return {
       ...state,
       message: error instanceof Error ? error.message : 'Die Aktion konnte nicht ausgeführt werden.',
+      invalidMeldTileIds:
+        error instanceof InvalidVisibleWinningArrangementError
+          ? error.validation.invalidGroups.flatMap((group) => group.group.tileIds)
+          : state.invalidMeldTileIds,
     };
   }
 }
@@ -679,6 +701,7 @@ function createLocalGameState(seed = 20260617, difficulty: BotDifficulty = 'medi
     botDecision: null,
     nextBotDifficulty: difficulty,
     showWinDialog: false,
+    invalidMeldTileIds: [],
   };
 }
 
@@ -716,11 +739,12 @@ function createLocalGameStateWithHand(hand: readonly Tile[], difficulty: BotDiff
     },
     selectedTileId: null,
     sortMode: 'dealt',
-    rackLayout: createRackLayout(hand),
+    rackLayout: createGroupedTestRackLayout(hand),
     message: 'Kontrollierte Testhand geladen. Wähle den letzten Stein und melde den Gewinn.',
     botDecision: null,
     nextBotDifficulty: difficulty,
     showWinDialog: false,
+    invalidMeldTileIds: [],
   };
 }
 
@@ -776,12 +800,20 @@ function getHandCheckMessage(state: LocalGameState): string {
 
   try {
     const arrangement = findWinningArrangement(handToCheck, state.game.okeyTile);
+    const visibleValidation =
+      state.selectedTileId && humanPlayer.hand.length === 15
+        ? validateVisibleWinningArrangement(handToCheck, removeTileFromRack(state.rackLayout, state.selectedTileId), state.game.okeyTile)
+        : null;
+
+    if (visibleValidation && !visibleValidation.isValid) {
+      return de.game.visibleHandInvalid;
+    }
 
     if (!arrangement) {
       return de.game.handCheckNoWin;
     }
 
-    return arrangement.type === 'sevenPairs' ? de.game.handCheckSevenPairs : de.game.handCheckStandard;
+    return de.game.handCheckStandard;
   } catch (error) {
     return error instanceof Error ? error.message : de.game.handCheckNoWin;
   }
@@ -807,24 +839,15 @@ function createStandardWinTestHand(): readonly Tile[] {
   ];
 }
 
-function createSevenPairsTestHand(): readonly Tile[] {
-  return [
-    t('red', 1, 1),
-    t('red', 1, 2),
-    t('blue', 2, 1),
-    t('blue', 2, 2),
-    t('black', 3, 1),
-    t('black', 3, 2),
-    t('yellow', 4, 1),
-    t('yellow', 4, 2),
-    t('red', 5, 1),
-    t('red', 5, 2),
-    t('blue', 8, 1),
-    t('blue', 8, 2),
-    t('black', 9, 1),
-    t('black', 9, 2),
-    t('yellow', 13, 1, 'test-discard-seven-pairs'),
-  ];
+function createGroupedTestRackLayout(hand: readonly Tile[]): RackLayout {
+  if (hand.length !== 15) {
+    return createRackLayout(hand);
+  }
+
+  return {
+    rows: [hand.slice(0, 10).map((tile) => tile.id), hand.slice(10).map((tile) => tile.id)],
+    groupBoundaries: [[3, 6], [4]],
+  };
 }
 
 function t(color: TileColor, number: TileNumber, copy = 1, id = 'test-' + color + '-' + number + '-' + copy): Tile {

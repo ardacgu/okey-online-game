@@ -14,6 +14,8 @@
 - Future commercial integrations must not cover critical gameplay controls or tiles.
 - Keep meld validation and win checking framework-free so they can run server-side later.
 - Do not add a point system until the scoring rules are explicitly requested.
+- The active mode has no seven-pairs win, no Goesterge, no next round, and no score deductions.
+- Human win declarations must validate the visible rack grouping. Do not use abstract permutation search to rescue visibly invalid human racks.
 - Local bots must not receive hidden opponent hands or draw pile order. Use `src/bots/views.ts` for bot decisions instead of passing full `GameState` into strategy code.
 - Bot turns must use the regular framework-free engine actions so validation remains shared with human play.
 - Keep direct table interactions usable with mouse and touch. Provide keyboard/click alternatives for core actions.

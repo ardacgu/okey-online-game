@@ -43,7 +43,7 @@ export function WinDialog({ result, players, onClose, onNewGame }: WinDialogProp
               {winnerName}
             </h2>
             <p className="mt-2 text-sm text-slate-600">
-              {de.game.winner}: {winnerName} · {result.winType === 'sevenPairs' ? de.game.sevenPairsWin : de.game.standardWin}
+              {de.game.winner}: {winnerName} · {de.game.standardWin}
             </p>
           </div>
           <div className="flex gap-2">
@@ -68,7 +68,7 @@ export function WinDialog({ result, players, onClose, onNewGame }: WinDialogProp
           <div className="text-sm font-bold">{de.game.finalDiscard}: {getTileLabel(result.finalDiscardTile)}</div>
           <div className="mt-3 flex items-center gap-3">
             <TileView tile={result.finalDiscardTile} />
-            {result.finalDiscardWasOkey ? <p className="text-sm font-semibold text-violet-700">{de.game.okeyDiscardBonusHint}</p> : null}
+            {result.finalDiscardWasOkey ? <p className="text-sm font-semibold text-violet-700">{de.game.okeyDiscardNormalWinHint}</p> : null}
           </div>
         </div>
 

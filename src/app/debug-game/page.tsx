@@ -70,7 +70,6 @@ export default function DebugGamePage() {
 
 function createDebugExamples() {
   const standardWin = createStandardWinningHand();
-  const sevenPairs = createSevenPairsHand();
   const invalidHand = [...standardWin.slice(0, 13), tile('yellow', 12, 1, 'debug-invalid-yellow-12')];
 
   return [
@@ -88,7 +87,6 @@ function createDebugExamples() {
       payload: getEffectiveTileIdentity(falseJoker(), debugOkeyTile),
     },
     winExample('gültige vollständige Gewinnhand', standardWin),
-    winExample('gültige Sieben-Paare-Hand', sevenPairs),
     winExample('ungültige 14-Stein-Hand', invalidHand),
   ];
 }
@@ -139,25 +137,6 @@ function createStandardWinningHand(): readonly Tile[] {
     tile('blue', 9, 2),
     tile('black', 9),
     tile('yellow', 9),
-  ];
-}
-
-function createSevenPairsHand(): readonly Tile[] {
-  return [
-    tile('red', 1, 1),
-    tile('red', 1, 2),
-    tile('blue', 2, 1),
-    tile('blue', 2, 2),
-    tile('black', 3, 1),
-    tile('black', 3, 2),
-    tile('yellow', 4, 1),
-    tile('yellow', 4, 2),
-    tile('red', 5, 1),
-    tile('red', 5, 2),
-    tile('blue', 8, 1),
-    tile('blue', 8, 2),
-    tile('black', 9, 1),
-    tile('black', 9, 2),
   ];
 }
 

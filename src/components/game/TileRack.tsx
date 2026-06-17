@@ -1,20 +1,21 @@
-import { useRef } from 'react';
+import { Fragment, useRef } from 'react';
 import type { Tile } from '@/types/game';
 import { de } from '@/i18n/de';
 import { TileView } from './TileView';
-import { createRackLayout, getRackTiles, moveTileInRack, type RackLayout, type RackPosition, type RackRow } from '@/lib/rack-layout';
+import { createRackLayout, getRackTiles, moveTileInRack, toggleRackGroupBoundary, type RackLayout, type RackPosition, type RackRow } from '@/lib/rack-layout';
 
 type TileRackProps = Readonly<{
   tiles: readonly Tile[];
   selectedTileId: string | null;
   disabled: boolean;
+  invalidTileIds?: readonly string[];
   layout?: RackLayout;
   onSelect: (tileId: string) => void;
   onLayoutChange?: (layout: RackLayout) => void;
   onStartTileDrag?: (event: React.PointerEvent<HTMLButtonElement>, tile: Tile, position: RackPosition) => void;
 }>;
 
-export function TileRack({ tiles, selectedTileId, disabled, layout, onSelect, onLayoutChange, onStartTileDrag }: TileRackProps) {
+export function TileRack({ tiles, selectedTileId, disabled, invalidTileIds = [], layout, onSelect, onLayoutChange, onStartTileDrag }: TileRackProps) {
   const rackLayout = createRackLayout(tiles, layout);
   const rows = getRackTiles(rackLayout, tiles);
   const draggedTileId = useRef<string | null>(null);
@@ -95,20 +96,36 @@ export function TileRack({ tiles, selectedTileId, disabled, layout, onSelect, on
               data-rack-row={rowIndex}
               onPointerUp={handlePointerUp}
             >
-              {row.map((tile) => (
-                <TileView
-                  key={tile.id}
-                  tile={tile}
-                  selected={tile.id === selectedTileId}
-                  disabled={disabled}
-                  interactive
-                  draggable={!disabled}
-                  onSelect={onSelect}
-                  onPointerDown={handlePointerDown}
-                  onPointerEnter={handlePointerEnter}
-                  onPointerUp={handlePointerUp}
-                  onKeyDown={handleKeyDown}
-                />
+              {row.map((tile, index) => (
+                <Fragment key={tile.id}>
+                  <TileView
+                    tile={tile}
+                    selected={tile.id === selectedTileId}
+                    invalid={invalidTileIds.includes(tile.id)}
+                    disabled={disabled}
+                    interactive
+                    draggable={!disabled}
+                    onSelect={onSelect}
+                    onPointerDown={handlePointerDown}
+                    onPointerEnter={handlePointerEnter}
+                    onPointerUp={handlePointerUp}
+                    onKeyDown={handleKeyDown}
+                  />
+                  {index < row.length - 1 ? (
+                    <button
+                      type="button"
+                      className={[
+                        'my-1 w-3 shrink-0 rounded-full border outline-none transition focus-visible:ring-4 focus-visible:ring-cyan-300',
+                        rackLayout.groupBoundaries?.[rowIndex as RackRow]?.includes(index + 1)
+                          ? 'border-emerald-950 bg-emerald-100'
+                          : 'border-[#8f5f2c] bg-[#8f5f2c]/30 hover:bg-white/30',
+                      ].join(' ')}
+                      aria-label={'Gruppengrenze nach Stein ' + (index + 1) + ' in Reihe ' + (rowIndex + 1)}
+                      disabled={disabled}
+                      onClick={() => onLayoutChange?.(toggleRackGroupBoundary(rackLayout, rowIndex as RackRow, index + 1))}
+                    />
+                  ) : null}
+                </Fragment>
               ))}
             </div>
           ))}

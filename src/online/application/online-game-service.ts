@@ -1,7 +1,8 @@
 import { executeBotTurn } from '@/bots/strategy';
 import { GameRuleError } from '@/game-engine/errors';
 import { type RandomSource } from '@/game-engine/shuffle';
-import { createInitialGameState, discardTile, discardTileAndDeclareWin, drawTileFromPile, takePreviousDiscard } from '@/game-engine/state';
+import { InvalidVisibleWinningArrangementError } from '@/game-engine/visible-winning';
+import { createInitialGameState, discardTile, discardTileAndDeclareVisibleWin, drawTileFromPile, takePreviousDiscard } from '@/game-engine/state';
 import type { BotDifficulty, GameState, Player } from '@/types/game';
 import { OnlineGameError } from '../domain/errors';
 import { createRoomCode, normalizeRoomCode, type RandomBytes } from '../domain/room-code';
@@ -497,13 +498,17 @@ function runHumanCommand(state: GameState, command: OnlineGameCommand): GameStat
       case 'discardTile':
         return discardTile(state, command.playerId, command.tileId);
       case 'discardAndDeclareWin':
-        return discardTileAndDeclareWin(state, command.playerId, command.tileId);
+        return discardTileAndDeclareVisibleWin(state, command.playerId, command.tileId, command.visibleArrangement);
       default:
         return assertNever(command);
     }
   } catch (error) {
     if (error instanceof OnlineGameError) {
       throw error;
+    }
+
+    if (error instanceof InvalidVisibleWinningArrangementError) {
+      throw new OnlineGameError('INVALID_COMMAND', error.message);
     }
 
     if (error instanceof GameRuleError) {

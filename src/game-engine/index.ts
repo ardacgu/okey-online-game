@@ -9,4 +9,5 @@ export * from './state';
 export * from './tile-identity';
 export * from './tiles';
 export * from './validation';
+export * from './visible-winning';
 export * from './winning';

@@ -4,6 +4,7 @@ import { getTileLabel, getTileShortLabel } from '@/lib/tile-format';
 type TileViewProps = Readonly<{
   tile: Tile;
   selected?: boolean;
+  invalid?: boolean;
   disabled?: boolean;
   interactive?: boolean;
   draggable?: boolean;
@@ -17,6 +18,7 @@ type TileViewProps = Readonly<{
 export function TileView({
   tile,
   selected = false,
+  invalid = false,
   disabled = false,
   interactive = false,
   draggable = false,
@@ -29,9 +31,11 @@ export function TileView({
   const colorClass = getTileColorClass(tile);
   const baseClass =
     'relative flex h-16 w-11 shrink-0 flex-col items-center justify-center rounded-md border bg-stone-50 text-sm font-bold shadow-sm outline-none transition sm:h-20 sm:w-14';
-  const stateClass = selected
-    ? 'border-cyan-500 ring-4 ring-cyan-300'
-    : 'border-stone-300 focus-visible:ring-4 focus-visible:ring-cyan-300';
+  const stateClass = invalid
+    ? 'border-rose-600 ring-4 ring-rose-200'
+    : selected
+      ? 'border-cyan-500 ring-4 ring-cyan-300'
+      : 'border-stone-300 focus-visible:ring-4 focus-visible:ring-cyan-300';
   const disabledClass = disabled ? 'opacity-50' : 'hover:-translate-y-1 hover:shadow-md';
 
   if (!interactive) {

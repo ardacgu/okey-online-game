@@ -90,13 +90,11 @@ describe('discardTileAndDeclareWin', () => {
     expect(nextState.result?.finalDiscardTile.id).toBe(discard.id);
   });
 
-  it('declares a seven-pairs win', () => {
+  it('rejects seven pairs in the active standard mode', () => {
     const discard = tile('yellow', 13, 1, 'discard-seven-pairs');
     const state = createWinState([...createSevenPairsFourteen(), discard]);
-    const nextState = discardTileAndDeclareWin(state, 'human', discard.id);
 
-    expect(nextState.result?.winType).toBe('sevenPairs');
-    expect(nextState.result?.arrangement.pairs).toHaveLength(7);
+    expect(() => discardTileAndDeclareWin(state, 'human', discard.id)).toThrow(InvalidGameActionError);
   });
 
   it('records a win by discarding a real Okey', () => {

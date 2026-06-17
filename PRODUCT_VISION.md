@@ -33,6 +33,8 @@ The online path now has a local server-authoritative scaffold. It should remain 
 
 The current InMemory repository is a development adapter, not the target production architecture. Future work should replace it through the repository interface with durable storage and transactional version checks.
 
+The active rule mode is one Ahoy-style standard match: one round, no seven pairs, no Goesterge, no score deductions, draw on empty draw pile, and visible rack grouping for human win declarations.
+
 ## Current Local Gameplay Direction
 
 The local mode should feel like a real table first: draw from the table, take the visible previous discard, select or reorder tiles on the rack, discard from the table area, and let bots play without a large debug control column. Bot analysis may remain available for development, but it should stay secondary and collapsible.
@@ -59,3 +61,4 @@ Privacy, consent, and regional legal requirements must be designed before any ad
 - Keep early development and testing as close to free as possible while preserving a scalable structure.
 - Keep bot knowledge limited to legal public information plus the bot's own hand.
 - Keep online client views sanitized so hidden hands and draw pile order never leave the server.
+- Keep human win declarations tied to visible rack groups; do not auto-correct visibly invalid hands through alternative permutations.

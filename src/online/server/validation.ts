@@ -1,4 +1,5 @@
 import type { BotDifficulty } from '@/types/game';
+import type { RackLayout } from '@/lib/rack-layout';
 import { OnlineGameError } from '../domain/errors';
 import { normalizeRoomCode } from '../domain/room-code';
 import type { OnlineGameCommand, OnlinePlayerIdentity, RoomSeat } from '../domain/types';
@@ -98,10 +99,39 @@ export function parseOnlineCommand(body: unknown, gameId: string, identity: Onli
       expectedVersion,
       type,
       tileId: parseStringField(data.tileId, 'tileId', 64),
+      visibleArrangement: parseRackLayout(data.visibleArrangement),
     };
   }
 
   throw new OnlineGameError('INVALID_COMMAND', 'Dieser Spielbefehl ist unbekannt.');
+}
+
+export function parseRackLayout(value: unknown): RackLayout {
+  const data = assertRecord(value);
+
+  if (!Array.isArray(data.rows) || data.rows.length !== 2) {
+    throw new OnlineGameError('VALIDATION_ERROR', 'Die sichtbare Rack-Anordnung fehlt.');
+  }
+
+  const rows = data.rows.map((row) => {
+    if (!Array.isArray(row)) {
+      throw new OnlineGameError('VALIDATION_ERROR', 'Die Rack-Reihe ist ungueltig.');
+    }
+
+    return row.map((tileId) => parseStringField(tileId, 'tileId', 64));
+  }) as [string[], string[]];
+  const rawBoundaries = Array.isArray(data.groupBoundaries) ? data.groupBoundaries : [[], []];
+  const groupBoundaries = [0, 1].map((rowIndex) => {
+    const row = rawBoundaries[rowIndex];
+
+    if (!Array.isArray(row)) {
+      return [];
+    }
+
+    return row.filter((boundary): boundary is number => typeof boundary === 'number' && Number.isInteger(boundary));
+  }) as [number[], number[]];
+
+  return { rows, groupBoundaries };
 }
 
 export function assertRecord(value: unknown): Record<string, unknown> {

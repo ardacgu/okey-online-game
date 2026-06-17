@@ -2,15 +2,13 @@ import {
   TILE_COLORS,
   type Meld,
   type OkeyTile,
-  type PairMeld,
   type Tile,
   type TileColor,
-  type TileNumber,
   type WinningArrangement,
 } from '@/types/game';
 import { InvalidGameSetupError } from './errors';
-import { findGroupAssignments, findRunAssignments, createJokerAssignments } from './melds';
-import { getEffectiveTileIdentity, isOkeyTile, resolveTileAs } from './tile-identity';
+import { findGroupAssignments, findRunAssignments } from './melds';
+import { getEffectiveTileIdentity } from './tile-identity';
 
 const REQUIRED_WINNING_TILE_COUNT = 14;
 
@@ -21,96 +19,7 @@ export function isWinningHand(hand: readonly Tile[], okeyTile: OkeyTile): boolea
 export function findWinningArrangement(hand: readonly Tile[], okeyTile: OkeyTile): WinningArrangement | null {
   assertValidWinningHandInput(hand);
 
-  const standardArrangement = findStandardArrangement(hand, okeyTile);
-
-  if (standardArrangement) {
-    return standardArrangement;
-  }
-
-  return findSevenPairsArrangement(hand, okeyTile);
-}
-
-export function isSevenPairsHand(hand: readonly Tile[], okeyTile: OkeyTile): boolean {
-  return findSevenPairsArrangement(hand, okeyTile) !== null;
-}
-
-export function findSevenPairsArrangement(hand: readonly Tile[], okeyTile: OkeyTile): WinningArrangement | null {
-  assertValidWinningHandInput(hand);
-
-  const naturalGroups = new Map<string, Tile[]>();
-  const okeyTiles: Tile[] = [];
-
-  for (const tile of hand) {
-    if (isOkeyTile(tile, okeyTile)) {
-      okeyTiles.push(tile);
-      continue;
-    }
-
-    const identity = getEffectiveTileIdentity(tile, okeyTile);
-
-    if (identity.kind !== 'natural') {
-      return null;
-    }
-
-    const key = createIdentityKey(identity.color, identity.number);
-    naturalGroups.set(key, [...(naturalGroups.get(key) ?? []), tile]);
-  }
-
-  const pairs: PairMeld[] = [];
-  const singles: Array<{ color: TileColor; number: TileNumber; tile: Tile }> = [];
-
-  for (const [key, tiles] of naturalGroups.entries()) {
-    const { color, number } = parseIdentityKey(key);
-
-    if (tiles.length === 2) {
-      pairs.push(createPair(tiles, color, number, okeyTile));
-    } else if (tiles.length === 1) {
-      singles.push({ color, number, tile: tiles[0] });
-    } else {
-      return null;
-    }
-  }
-
-  if (singles.length > okeyTiles.length) {
-    return null;
-  }
-
-  const availableOkeys = [...okeyTiles];
-
-  for (const single of singles) {
-    const okey = availableOkeys.shift();
-
-    if (!okey) {
-      return null;
-    }
-
-    pairs.push(createPair([single.tile, okey], single.color, single.number, okeyTile));
-  }
-
-  while (availableOkeys.length >= 2) {
-    const first = availableOkeys.shift();
-    const second = availableOkeys.shift();
-
-    if (!first || !second) {
-      return null;
-    }
-
-    pairs.push(createPair([first, second], 'red', 1, okeyTile));
-  }
-
-  if (availableOkeys.length > 0 || pairs.length !== 7) {
-    return null;
-  }
-
-  const jokerAssignments = pairs.flatMap((pair) => pair.jokerAssignments);
-
-  return {
-    type: 'sevenPairs',
-    melds: [],
-    pairs,
-    tiles: [...hand],
-    jokerAssignments,
-  };
+  return findStandardArrangement(hand, okeyTile);
 }
 
 function findStandardArrangement(hand: readonly Tile[], okeyTile: OkeyTile): WinningArrangement | null {
@@ -204,18 +113,6 @@ function choose<T>(items: readonly T[], size: number): T[][] {
   return [...choose(rest, size - 1).map((combination) => [first, ...combination]), ...choose(rest, size)];
 }
 
-function createPair(tiles: readonly Tile[], color: TileColor, number: TileNumber, okeyTile: OkeyTile): PairMeld {
-  const resolvedTiles = tiles.map((tile) => resolveTileAs(tile, color, number, okeyTile));
-
-  return {
-    tiles: [...tiles],
-    resolvedTiles,
-    jokerAssignments: createJokerAssignments(resolvedTiles),
-    color,
-    number,
-  };
-}
-
 function assertValidWinningHandInput(hand: readonly Tile[]): void {
   if (hand.length !== REQUIRED_WINNING_TILE_COUNT) {
     throw new InvalidGameSetupError('A winning hand must contain exactly 14 tiles. Received: ' + hand.length + '.');
@@ -238,16 +135,4 @@ function sortTilesForSearch(hand: readonly Tile[], okeyTile: OkeyTile): readonly
 
 function getColorRank(color: TileColor): number {
   return TILE_COLORS.indexOf(color);
-}
-
-function createIdentityKey(color: TileColor, number: TileNumber): string {
-  return color + ':' + number;
-}
-
-function parseIdentityKey(key: string): { color: TileColor; number: TileNumber } {
-  const [color, number] = key.split(':');
-  return {
-    color: color as TileColor,
-    number: Number(number) as TileNumber,
-  };
 }

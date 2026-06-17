@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getTileShortLabel } from '@/lib/tile-format';
-import type { Tile } from '@/types/game';
+import { createRackLayout, removeTileFromRack, type RackLayout } from '@/lib/rack-layout';
+import { TileRack } from '@/components/game/TileRack';
 import type { PlayerGameView, PlayerGameViewResponse, PrivatePlayerView } from '../domain/types';
 import { authHeaders, readStoredDevelopmentIdentity, type StoredDevelopmentIdentity } from './dev-identity-client';
 
@@ -13,6 +14,8 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   const [identity, setIdentity] = useState<StoredDevelopmentIdentity | null>(null);
   const [game, setGame] = useState<PlayerGameViewResponse | null>(null);
   const [selectedTileId, setSelectedTileId] = useState<string | null>(null);
+  const [rackLayout, setRackLayout] = useState<RackLayout>({ rows: [[], []], groupBoundaries: [[], []] });
+  const [invalidTileIds, setInvalidTileIds] = useState<readonly string[]>([]);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -31,6 +34,11 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
     });
     const data = await readApiResponse<{ game: PlayerGameViewResponse }>(response);
     setGame(data.game);
+    const selfPlayer = data.game.players.find((player) => player.id === data.game.selfPlayerId);
+
+    if (selfPlayer && hasHand(selfPlayer)) {
+      setRackLayout((current) => createRackLayout(selfPlayer.hand, current));
+    }
   }, [gameId]);
 
   useEffect(() => {
@@ -72,13 +80,18 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
           type,
           expectedVersion: game.version,
           tileId,
+          visibleArrangement: type === 'discardAndDeclareWin' && tileId ? removeTileFromRack(rackLayout, tileId) : undefined,
         }),
       });
       const data = await readApiResponse<{ game: PlayerGameViewResponse }>(response);
       setGame(data.game);
       setSelectedTileId(null);
+      setInvalidTileIds([]);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Der Spielzug wurde abgelehnt.');
+      if (type === 'discardAndDeclareWin' && tileId) {
+        setInvalidTileIds(removeTileFromRack(rackLayout, tileId).rows.flat());
+      }
     } finally {
       setBusy(false);
     }
@@ -162,38 +175,31 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
           </div>
         </div>
         <div className="mt-4 rounded-lg border border-slate-200 bg-white p-3">
-          <p className="px-1 text-sm font-black">Meine Hand</p>
-          <div className="mt-3 grid grid-cols-7 gap-2 sm:grid-cols-10 md:grid-cols-[repeat(15,minmax(0,1fr))]">
-            {self?.hand.map((tile) => (
-              <TileButton
-                key={tile.id}
-                tile={tile}
-                selected={tile.id === selectedTileId}
-                onSelect={() => setSelectedTileId(tile.id)}
-              />
-            ))}
-          </div>
+          {self ? (
+            <TileRack
+              tiles={self.hand}
+              selectedTileId={selectedTileId}
+              disabled={busy || !isOwnTurn || game?.phase !== 'waitingForDiscard'}
+              invalidTileIds={invalidTileIds}
+              layout={rackLayout}
+              onSelect={(tileId) => {
+                setSelectedTileId((current) => (current === tileId ? null : tileId));
+                setInvalidTileIds([]);
+              }}
+              onLayoutChange={(layout) => {
+                setRackLayout(layout);
+                setInvalidTileIds([]);
+              }}
+            />
+          ) : (
+            <p className="px-1 text-sm font-black">Meine Hand</p>
+          )}
         </div>
         <p className="mt-3 min-h-5 text-sm font-semibold text-rose-700" aria-live="polite">
           {message}
         </p>
       </section>
     </main>
-  );
-}
-
-function TileButton({ tile, selected, onSelect }: { tile: Tile; selected: boolean; onSelect: () => void }) {
-  return (
-    <button
-      className={
-        selected
-          ? 'aspect-[3/4] rounded-md border-2 border-cyan-500 bg-stone-50 text-sm font-black text-slate-950 shadow'
-          : 'aspect-[3/4] rounded-md border border-slate-300 bg-stone-50 text-sm font-black text-slate-950 shadow-sm'
-      }
-      onClick={onSelect}
-    >
-      {getTileShortLabel(tile)}
-    </button>
   );
 }
 
