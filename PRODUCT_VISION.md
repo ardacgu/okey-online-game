@@ -1,0 +1,41 @@
+# Product Vision
+
+The long-term goal is a professional, publicly available, commercially usable online Okey game that can scale beyond the local development mode.
+
+## Target Platforms
+
+- Desktop
+- Tablet
+- Smartphone
+
+## Planned Languages
+
+- German
+- Turkish
+- English
+
+## Planned Product Areas
+
+- Play against computer-controlled opponents
+- Online multiplayer
+- Private and public rooms
+- Leaderboards
+- Tournaments
+- Friends and invitations
+- Player statistics
+- Moderation and reporting
+- Scalable server-side validation for online play
+
+## Monetization And Advertising
+
+Advertising is not implemented in the current project. Future advertising must never cover tiles, the rack, discard piles, draw controls, or other critical gameplay elements. Possible advertising surfaces are lobby pages, the start page, or post-game screens.
+
+Privacy, consent, and regional legal requirements must be designed before any advertising, analytics, or tracking technology is added.
+
+## Architecture Principles
+
+- Keep game rules framework-independent.
+- Validate online game actions on the server in future milestones.
+- Keep provider dependencies encapsulated so services can be replaced.
+- Avoid placing commercial or tracking code inside core gameplay components.
+- Keep early development and testing as close to free as possible while preserving a scalable structure.

@@ -30,7 +30,11 @@ export type Player = Readonly<{
   hand: readonly Tile[];
 }>;
 
-export type GamePhase = 'setup' | 'dealing' | 'playing' | 'round-ended' | 'game-ended';
+export type GamePhase = 'waitingForDraw' | 'waitingForDiscard' | 'finished';
+
+export type GameStatus = 'active' | 'finished';
+
+export type FinishReason = 'drawPileEmpty' | null;
 
 export type DrawPile = readonly Tile[];
 
@@ -43,15 +47,37 @@ export type OkeyTile = Readonly<{
 
 export type GameState = Readonly<{
   phase: GamePhase;
+  status: GameStatus;
   players: readonly Player[];
   drawPile: DrawPile;
   discardPiles: Readonly<Record<string, readonly Tile[]>>;
-  indicatorTile: IndicatorTile | null;
-  okeyTile: OkeyTile | null;
-  currentPlayerId: string | null;
+  indicatorTile: IndicatorTile;
+  okeyTile: OkeyTile;
+  activePlayerId: string;
+  startingPlayerId: string;
+  turnNumber: number;
+  revision: number;
+  finishReason: FinishReason;
+  lastAction: GameActionSummary;
 }>;
 
 export type DealResult = Readonly<{
   players: readonly Player[];
   drawPile: DrawPile;
+}>;
+
+export type GameActionType =
+  | 'initialDeal'
+  | 'drawFromPile'
+  | 'takePreviousDiscard'
+  | 'discardTile'
+  | 'developmentTurn'
+  | 'finishGame';
+
+export type GameActionSummary = Readonly<{
+  type: GameActionType;
+  playerId: string | null;
+  tileId: string | null;
+  turnNumber: number;
+  message: string;
 }>;

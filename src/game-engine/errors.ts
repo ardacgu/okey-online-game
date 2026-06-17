@@ -25,3 +25,17 @@ export class InvalidRandomValueError extends GameRuleError {
     this.name = 'InvalidRandomValueError';
   }
 }
+
+export class InvalidGameActionError extends GameRuleError {
+  constructor(message: string) {
+    super(message);
+    this.name = 'InvalidGameActionError';
+  }
+}
+
+export class InvalidGameStateError extends GameRuleError {
+  constructor(message: string) {
+    super(message);
+    this.name = 'InvalidGameStateError';
+  }
+}
