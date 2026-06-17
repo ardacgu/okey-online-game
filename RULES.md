@@ -2,7 +2,7 @@
 
 ## Current Scope
 
-This project currently models the local turn flow, meld validation, win declaration, and seven pairs for classic Turkish Okey. It does not yet implement scoring, multiple rounds, strategic bots, or online multiplayer.
+This project currently models the local turn flow, meld validation, win declaration, seven pairs, and local strategic bots for classic Turkish Okey. It does not yet implement scoring, multiple rounds, or online multiplayer.
 
 ## Initial Deal
 
@@ -70,9 +70,17 @@ The standard winning search uses backtracking. It sorts remaining physical tiles
 
 Player order is cyclic and based on player IDs, not array indices passed as IDs. After the fourth player comes the first player. Before the first player is the fourth player.
 
-## Local Development Opponents
+## Local Bots
 
-The current non-human players are local development test players. `executeDevelopmentTurn()` uses the same engine actions as the human flow. It draws when needed and discards a random tile when needed. It is not a finished bot or AI strategy.
+The non-human players are local bots with three difficulty levels:
+
+- `easy`: uses more random choices and may ignore useful visible discards.
+- `medium`: takes visible discards only when they noticeably improve the hand and uses low random noise for discards.
+- `hard`: uses deterministic hand evaluation thresholds and discards toward the best remaining hand score.
+
+Bots receive a restricted `BotGameView`: their own hand, public player metadata, opponent hand counts, public top discards, indicator tile, Okey tile, draw pile count, phase, status, turn, and last action. They do not receive opponent hand contents or draw pile order. Bot execution still applies the same engine functions as human play: draw, take previous discard, discard, and declare win.
+
+`executeDevelopmentTurn()` remains as a compatibility helper for older tests and debug controls. It delegates to the strategic bot turn executor.
 
 ## Validation
 

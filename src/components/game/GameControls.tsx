@@ -42,8 +42,8 @@ export function GameControls({
   const canDiscard = isHumanTurn && phase === 'waitingForDiscard' && hasSelectedTile;
 
   return (
-    <section className="grid gap-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm" aria-label="Spielsteuerung">
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+    <section className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm" aria-label="Spielsteuerung">
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-6">
         <ControlButton testId="draw-tile" onClick={onDraw} disabled={!canDraw}>
           {de.game.drawTile}
         </ControlButton>
@@ -63,7 +63,7 @@ export function GameControls({
           {de.game.checkCurrentHand}
         </ControlButton>
       </div>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
         <ControlButton testId="sort-color" onClick={onSortByColor}>
           {de.game.sortByColor}
         </ControlButton>

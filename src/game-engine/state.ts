@@ -16,10 +16,10 @@ export type CreateInitialGameStateOptions = Readonly<{
 }>;
 
 const defaultPlayers: readonly Player[] = [
-  { id: 'human', name: 'Du', seatIndex: 0, isBot: false, hand: [] },
-  { id: 'opponent-left', name: 'Mira', seatIndex: 1, isBot: true, hand: [] },
-  { id: 'opponent-top', name: 'Emir', seatIndex: 2, isBot: true, hand: [] },
-  { id: 'opponent-right', name: 'Leyla', seatIndex: 3, isBot: true, hand: [] },
+  { id: 'human', name: 'Du', seatIndex: 0, playerType: 'human', isBot: false, hand: [] },
+  { id: 'opponent-left', name: 'Mira', seatIndex: 1, playerType: 'bot', isBot: true, botDifficulty: 'easy', hand: [] },
+  { id: 'opponent-top', name: 'Emir', seatIndex: 2, playerType: 'bot', isBot: true, botDifficulty: 'medium', hand: [] },
+  { id: 'opponent-right', name: 'Leyla', seatIndex: 3, playerType: 'bot', isBot: true, botDifficulty: 'hard', hand: [] },
 ];
 
 export function createInitialGameState(options: CreateInitialGameStateOptions = {}): GameState {
@@ -244,11 +244,25 @@ function normalizePlayers(players: readonly Player[]): readonly Player[] {
     throw new InvalidGameSetupError('Okey requires exactly four players. Received: ' + players.length + '.');
   }
 
-  return players.map((player, index) => ({
-    ...player,
-    seatIndex: player.seatIndex ?? index,
-    hand: [],
-  }));
+  return players.map((player, index) => {
+    if (player.isBot) {
+      return {
+        ...player,
+        playerType: 'bot',
+        botDifficulty: player.botDifficulty ?? 'medium',
+        seatIndex: player.seatIndex ?? index,
+        hand: [],
+      };
+    }
+
+    return {
+      ...player,
+      playerType: 'human',
+      isBot: false,
+      seatIndex: player.seatIndex ?? index,
+      hand: [],
+    };
+  });
 }
 
 function createDiscardPiles(players: readonly Player[]): Record<string, readonly Tile[]> {

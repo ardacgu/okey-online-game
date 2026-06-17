@@ -11,9 +11,31 @@ type GameTableProps = Readonly<{
   sortedHumanTiles: readonly Tile[];
   selectedTileId: string | null;
   humanRack: React.ReactNode;
+  canDraw: boolean;
+  canTakeDiscard: boolean;
+  canDiscard: boolean;
+  previousPlayerId: string;
+  onDraw: () => void;
+  onTakeDiscard: () => void;
+  onDiscardSelected: () => void;
+  onDeclareWin: () => void;
 }>;
 
-export function GameTable({ state, humanPlayer, sortedHumanTiles, selectedTileId, humanRack }: GameTableProps) {
+export function GameTable({
+  state,
+  humanPlayer,
+  sortedHumanTiles,
+  selectedTileId,
+  humanRack,
+  canDraw,
+  canTakeDiscard,
+  canDiscard,
+  previousPlayerId,
+  onDraw,
+  onTakeDiscard,
+  onDiscardSelected,
+  onDeclareWin,
+}: GameTableProps) {
   const opponents = state.players.filter((player) => player.id !== humanPlayer.id);
   const [leftPlayer, topPlayer, rightPlayer] = opponents;
 
@@ -26,6 +48,8 @@ export function GameTable({ state, humanPlayer, sortedHumanTiles, selectedTileId
             discardPile={state.discardPiles[leftPlayer.id] ?? []}
             active={state.activePlayerId === leftPlayer.id}
             position="left"
+            discardInteractive={canTakeDiscard && leftPlayer.id === previousPlayerId}
+            onTakeDiscard={onTakeDiscard}
           />
         </div>
 
@@ -35,12 +59,14 @@ export function GameTable({ state, humanPlayer, sortedHumanTiles, selectedTileId
             discardPile={state.discardPiles[topPlayer.id] ?? []}
             active={state.activePlayerId === topPlayer.id}
             position="top"
+            discardInteractive={canTakeDiscard && topPlayer.id === previousPlayerId}
+            onTakeDiscard={onTakeDiscard}
           />
           <div className="relative min-h-[300px] overflow-hidden rounded-[24px] border border-white/15 bg-[#0f6a49] p-4 shadow-inner sm:min-h-[360px]">
             <div className="absolute inset-6 rounded-[36px] border-[18px] border-[#b98746]" aria-hidden="true" />
             <div className="relative z-10 grid min-h-[270px] place-items-center gap-4 sm:min-h-[330px] sm:grid-cols-[1fr_auto_1fr]">
               <div className="justify-self-center">
-                <DrawPile remaining={state.drawPile.length} />
+                <DrawPile remaining={state.drawPile.length} enabled={canDraw} onDraw={onDraw} />
               </div>
               <div className="flex flex-col items-center gap-3 rounded-full border border-white/20 bg-black/15 px-8 py-7 text-center text-white">
                 <span className="text-xs font-semibold uppercase tracking-wide text-white/60">{de.game.indicatorTile}</span>
@@ -51,6 +77,26 @@ export function GameTable({ state, humanPlayer, sortedHumanTiles, selectedTileId
               <div className="justify-self-center text-center text-sm text-white/70">
                 <div className="font-semibold text-white">{de.game.selectedTile}</div>
                 <div className="mt-2">{selectedTileId ? sortedHumanTiles.find((tile) => tile.id === selectedTileId)?.id : de.game.noSelectedTile}</div>
+                <div className="mt-3 grid gap-2">
+                  <button
+                    type="button"
+                    data-testid="table-discard-selected"
+                    className="rounded-md bg-white px-3 py-2 text-xs font-bold text-emerald-950 outline-none transition hover:bg-emerald-50 focus-visible:ring-4 focus-visible:ring-cyan-300 disabled:cursor-not-allowed disabled:opacity-50"
+                    disabled={!canDiscard}
+                    onClick={onDiscardSelected}
+                  >
+                    {de.game.discardShort}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="table-declare-win"
+                    className="rounded-md border border-white/30 px-3 py-2 text-xs font-bold text-white outline-none transition hover:bg-white/10 focus-visible:ring-4 focus-visible:ring-cyan-300 disabled:cursor-not-allowed disabled:opacity-50"
+                    disabled={!canDiscard}
+                    onClick={onDeclareWin}
+                  >
+                    {de.game.declareWinShort}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -62,6 +108,8 @@ export function GameTable({ state, humanPlayer, sortedHumanTiles, selectedTileId
             discardPile={state.discardPiles[rightPlayer.id] ?? []}
             active={state.activePlayerId === rightPlayer.id}
             position="right"
+            discardInteractive={canTakeDiscard && rightPlayer.id === previousPlayerId}
+            onTakeDiscard={onTakeDiscard}
           />
         </div>
       </div>
@@ -72,6 +120,8 @@ export function GameTable({ state, humanPlayer, sortedHumanTiles, selectedTileId
           discardPile={state.discardPiles[humanPlayer.id] ?? []}
           active={state.activePlayerId === humanPlayer.id}
           position="bottom"
+          discardInteractive={canTakeDiscard && humanPlayer.id === previousPlayerId}
+          onTakeDiscard={onTakeDiscard}
         />
         <div className="mt-3">{humanRack}</div>
       </div>

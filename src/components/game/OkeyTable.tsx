@@ -3,10 +3,10 @@ import type { Player } from '@/types/game';
 import { StatBadge } from '@/components/ui/StatBadge';
 
 const demoPlayers: readonly Player[] = [
-  { id: 'player-1', name: 'Du', seatIndex: 0, isBot: false, hand: [] },
-  { id: 'bot-1', name: 'Computer 1', seatIndex: 1, isBot: true, hand: [] },
-  { id: 'bot-2', name: 'Computer 2', seatIndex: 2, isBot: true, hand: [] },
-  { id: 'bot-3', name: 'Computer 3', seatIndex: 3, isBot: true, hand: [] },
+  { id: 'player-1', name: 'Du', seatIndex: 0, playerType: 'human', isBot: false, hand: [] },
+  { id: 'bot-1', name: 'Computer 1', seatIndex: 1, playerType: 'bot', isBot: true, botDifficulty: 'easy', hand: [] },
+  { id: 'bot-2', name: 'Computer 2', seatIndex: 2, playerType: 'bot', isBot: true, botDifficulty: 'medium', hand: [] },
+  { id: 'bot-3', name: 'Computer 3', seatIndex: 3, playerType: 'bot', isBot: true, botDifficulty: 'hard', hand: [] },
 ];
 
 export function OkeyTable() {

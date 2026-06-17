@@ -3,10 +3,10 @@ import { InvalidGameSetupError, createTileSet, dealTiles } from '@/game-engine';
 import type { Player } from '@/types/game';
 
 const players: readonly Player[] = [
-  { id: 'player-1', name: 'Player 1', seatIndex: 0, isBot: false, hand: [] },
-  { id: 'player-2', name: 'Player 2', seatIndex: 1, isBot: true, hand: [] },
-  { id: 'player-3', name: 'Player 3', seatIndex: 2, isBot: true, hand: [] },
-  { id: 'player-4', name: 'Player 4', seatIndex: 3, isBot: true, hand: [] },
+  { id: 'player-1', name: 'Player 1', seatIndex: 0, playerType: 'human', isBot: false, hand: [] },
+  { id: 'player-2', name: 'Player 2', seatIndex: 1, playerType: 'bot', isBot: true, botDifficulty: 'easy', hand: [] },
+  { id: 'player-3', name: 'Player 3', seatIndex: 2, playerType: 'bot', isBot: true, botDifficulty: 'medium', hand: [] },
+  { id: 'player-4', name: 'Player 4', seatIndex: 3, playerType: 'bot', isBot: true, botDifficulty: 'hard', hand: [] },
 ];
 
 describe('dealTiles', () => {

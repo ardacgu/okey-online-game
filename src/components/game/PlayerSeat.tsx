@@ -8,9 +8,11 @@ type PlayerSeatProps = Readonly<{
   discardPile: readonly Tile[];
   active: boolean;
   position: 'bottom' | 'left' | 'top' | 'right';
+  discardInteractive?: boolean;
+  onTakeDiscard?: () => void;
 }>;
 
-export function PlayerSeat({ player, discardPile, active, position }: PlayerSeatProps) {
+export function PlayerSeat({ player, discardPile, active, position, discardInteractive = false, onTakeDiscard }: PlayerSeatProps) {
   const isHorizontal = position === 'top' || position === 'bottom';
 
   return (
@@ -30,7 +32,13 @@ export function PlayerSeat({ player, discardPile, active, position }: PlayerSeat
           </div>
         </div>
         {player.isBot ? <OpponentTileCount count={player.hand.length} compact={!isHorizontal} /> : null}
-        <DiscardPile tiles={discardPile} compact={isHorizontal} />
+        <DiscardPile
+          tiles={discardPile}
+          compact={isHorizontal}
+          interactive={discardInteractive}
+          disabled={!discardInteractive}
+          onTakeTop={onTakeDiscard}
+        />
       </div>
     </section>
   );

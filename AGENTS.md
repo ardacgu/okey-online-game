@@ -14,4 +14,8 @@
 - Future commercial integrations must not cover critical gameplay controls or tiles.
 - Keep meld validation and win checking framework-free so they can run server-side later.
 - Do not add a point system until the scoring rules are explicitly requested.
+- Local bots must not receive hidden opponent hands or draw pile order. Use `src/bots/views.ts` for bot decisions instead of passing full `GameState` into strategy code.
+- Bot turns must use the regular framework-free engine actions so validation remains shared with human play.
+- Keep direct table interactions usable with mouse and touch. Provide keyboard/click alternatives for core actions.
+- Do not reintroduce a large permanent right-side control panel in the local play screen.
 - Before completion, run linting, typecheck, tests, and build.

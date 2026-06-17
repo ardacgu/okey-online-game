@@ -1,7 +1,8 @@
 'use client';
 
-import { useMemo, useReducer } from 'react';
+import { useEffect, useMemo, useReducer } from 'react';
 import { executeDevelopmentTurn } from '@/bots/development-turn';
+import { executeBotTurn, type BotTurnDecision } from '@/bots/strategy';
 import { de } from '@/i18n/de';
 import {
   createInitialGameState,
@@ -14,7 +15,8 @@ import {
   sortTilesByNumberThenColor,
   takePreviousDiscard,
 } from '@/game-engine';
-import type { GameState, IndicatorTile, Tile, TileColor, TileNumber } from '@/types/game';
+import type { BotDifficulty, GameState, IndicatorTile, Player, Tile, TileColor, TileNumber } from '@/types/game';
+import { createRackLayout, getRackTiles, type RackLayout } from '@/lib/rack-layout';
 import { GameControls } from './GameControls';
 import { GameMessage } from './GameMessage';
 import { GameStatus } from './GameStatus';
@@ -28,7 +30,10 @@ type LocalGameState = Readonly<{
   game: GameState;
   selectedTileId: string | null;
   sortMode: SortMode;
+  rackLayout: RackLayout;
   message: string | null;
+  botDecision: BotTurnDecision | null;
+  nextBotDifficulty: BotDifficulty;
   showWinDialog: boolean;
 }>;
 
@@ -42,6 +47,9 @@ type LocalGameAction =
   | { type: 'checkHand' }
   | { type: 'sortByColor' }
   | { type: 'sortByNumber' }
+  | { type: 'setRackLayout'; layout: RackLayout }
+  | { type: 'setBotDifficulty'; difficulty: BotDifficulty }
+  | { type: 'botTurn' }
   | { type: 'loadStandardWinHand' }
   | { type: 'loadSevenPairsHand' }
   | { type: 'closeWinDialog' }
@@ -51,35 +59,64 @@ export function LocalGame() {
   const [localState, dispatch] = useReducer(localGameReducer, undefined, createLocalGameState);
   const humanPlayer = localState.game.players.find((player) => !player.isBot) ?? localState.game.players[0];
   const activePlayer = localState.game.players.find((player) => player.id === localState.game.activePlayerId);
-  const sortedHumanTiles = useMemo(
-    () => sortTilesForDisplay(humanPlayer.hand, localState.sortMode),
-    [humanPlayer.hand, localState.sortMode],
-  );
+  const sortedHumanTiles = useMemo(() => getRackTiles(createRackLayout(humanPlayer.hand, localState.rackLayout), humanPlayer.hand).flat(), [
+    humanPlayer.hand,
+    localState.rackLayout,
+  ]);
   const previousPlayerId = getPreviousPlayerId(localState.game.players, localState.game.activePlayerId);
-  const canTakeDiscard = (localState.game.discardPiles[previousPlayerId] ?? []).length > 0;
+  const isHumanTurn = localState.game.activePlayerId === humanPlayer.id;
+  const canDraw = isHumanTurn && localState.game.phase === 'waitingForDraw';
+  const canTakeDiscard = canDraw && (localState.game.discardPiles[previousPlayerId] ?? []).length > 0;
+  const canDiscard = isHumanTurn && localState.game.phase === 'waitingForDiscard' && Boolean(localState.selectedTileId);
   const actionHint = getActionHint(localState.game, Boolean(activePlayer?.isBot), humanPlayer.id);
 
+  useEffect(() => {
+    if (!activePlayer?.isBot || localState.game.status === 'finished') {
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => dispatch({ type: 'botTurn' }), 650);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [activePlayer?.id, activePlayer?.isBot, localState.game.revision, localState.game.status]);
+
   return (
-    <div className="mx-auto grid w-full min-w-0 max-w-7xl gap-4 px-3 py-4 sm:px-5 lg:grid-cols-[1fr_340px] lg:py-6">
+    <div className="mx-auto grid w-full min-w-0 max-w-7xl gap-4 px-3 py-4 sm:px-5 lg:py-6">
+      <div className="grid gap-3 xl:grid-cols-[1fr_auto] xl:items-start">
+        <GameStatus state={localState.game} actionHint={actionHint} />
+        <DifficultySelector
+          value={localState.nextBotDifficulty}
+          onChange={(difficulty) => dispatch({ type: 'setBotDifficulty', difficulty })}
+        />
+      </div>
       <GameTable
         state={localState.game}
         humanPlayer={humanPlayer}
         sortedHumanTiles={sortedHumanTiles}
         selectedTileId={localState.selectedTileId}
+        canDraw={canDraw}
+        canTakeDiscard={canTakeDiscard}
+        canDiscard={canDiscard}
+        previousPlayerId={previousPlayerId}
+        onDraw={() => dispatch({ type: 'drawTile' })}
+        onTakeDiscard={() => dispatch({ type: 'takeDiscard' })}
+        onDiscardSelected={() => dispatch({ type: 'discardSelected' })}
+        onDeclareWin={() => dispatch({ type: 'declareWin' })}
         humanRack={
           <TileRack
             tiles={sortedHumanTiles}
             selectedTileId={localState.selectedTileId}
             disabled={localState.game.activePlayerId !== humanPlayer.id || localState.game.phase !== 'waitingForDiscard'}
+            layout={localState.rackLayout}
             onSelect={(tileId) => dispatch({ type: 'selectTile', tileId })}
+            onLayoutChange={(layout) => dispatch({ type: 'setRackLayout', layout })}
           />
         }
       />
-      <div className="grid content-start gap-3">
-        <GameStatus state={localState.game} actionHint={actionHint} />
+      <div className="grid gap-3">
         <GameControls
           phase={localState.game.phase}
-          isHumanTurn={localState.game.activePlayerId === humanPlayer.id}
+          isHumanTurn={isHumanTurn}
           isOpponentTurn={Boolean(activePlayer?.isBot)}
           hasSelectedTile={Boolean(localState.selectedTileId)}
           canTakeDiscard={canTakeDiscard}
@@ -95,6 +132,7 @@ export function LocalGame() {
           onDevelopmentTurn={() => dispatch({ type: 'developmentTurn' })}
           onNewGame={() => dispatch({ type: 'newGame' })}
         />
+        <BotAnalysis decision={localState.botDecision} activePlayerName={activePlayer?.isBot ? activePlayer.name : null} />
         <GameMessage message={localState.message} />
       </div>
       {localState.game.result && localState.showWinDialog ? (
@@ -113,11 +151,11 @@ function localGameReducer(state: LocalGameState, action: LocalGameAction): Local
   try {
     switch (action.type) {
       case 'newGame':
-        return createLocalGameState(Math.floor(Math.random() * 1_000_000_000));
+        return createLocalGameState(Math.floor(Math.random() * 1_000_000_000), state.nextBotDifficulty);
       case 'loadStandardWinHand':
-        return createLocalGameStateWithHand(createStandardWinTestHand());
+        return createLocalGameStateWithHand(createStandardWinTestHand(), state.nextBotDifficulty);
       case 'loadSevenPairsHand':
-        return createLocalGameStateWithHand(createSevenPairsTestHand());
+        return createLocalGameStateWithHand(createSevenPairsTestHand(), state.nextBotDifficulty);
       case 'selectTile':
         return {
           ...state,
@@ -127,14 +165,14 @@ function localGameReducer(state: LocalGameState, action: LocalGameAction): Local
       case 'drawTile':
         return {
           ...state,
-          game: drawTileFromPile(state.game, state.game.activePlayerId),
+          ...withGame(state, drawTileFromPile(state.game, state.game.activePlayerId)),
           selectedTileId: null,
           message: null,
         };
       case 'takeDiscard':
         return {
           ...state,
-          game: takePreviousDiscard(state.game, state.game.activePlayerId),
+          ...withGame(state, takePreviousDiscard(state.game, state.game.activePlayerId)),
           selectedTileId: null,
           message: null,
         };
@@ -145,7 +183,7 @@ function localGameReducer(state: LocalGameState, action: LocalGameAction): Local
 
         return {
           ...state,
-          game: discardTile(state.game, state.game.activePlayerId, state.selectedTileId),
+          ...withGame(state, discardTile(state.game, state.game.activePlayerId, state.selectedTileId)),
           selectedTileId: null,
           message: null,
         };
@@ -156,7 +194,7 @@ function localGameReducer(state: LocalGameState, action: LocalGameAction): Local
 
         return {
           ...state,
-          game: discardTileAndDeclareWin(state.game, state.game.activePlayerId, state.selectedTileId),
+          ...withGame(state, discardTileAndDeclareWin(state.game, state.game.activePlayerId, state.selectedTileId)),
           selectedTileId: null,
           showWinDialog: true,
           message: null,
@@ -167,13 +205,29 @@ function localGameReducer(state: LocalGameState, action: LocalGameAction): Local
           message: getHandCheckMessage(state),
         };
       case 'sortByColor':
-        return { ...state, sortMode: 'color', message: null };
+        return { ...state, sortMode: 'color', rackLayout: createRackLayout(sortTilesForDisplay(getHumanPlayer(state.game).hand, 'color')), message: null };
       case 'sortByNumber':
-        return { ...state, sortMode: 'number', message: null };
+        return { ...state, sortMode: 'number', rackLayout: createRackLayout(sortTilesForDisplay(getHumanPlayer(state.game).hand, 'number')), message: null };
+      case 'setRackLayout':
+        return { ...state, sortMode: 'dealt', rackLayout: action.layout, message: null };
+      case 'setBotDifficulty':
+        return { ...state, nextBotDifficulty: action.difficulty };
+      case 'botTurn': {
+        const result = executeBotTurn(state.game, state.game.activePlayerId);
+
+        return {
+          ...state,
+          ...withGame(state, result.state),
+          botDecision: result.decision,
+          selectedTileId: null,
+          showWinDialog: Boolean(result.state.result) || state.showWinDialog,
+          message: null,
+        };
+      }
       case 'developmentTurn':
         return {
           ...state,
-          game: executeDevelopmentTurn(state.game),
+          ...withGame(state, executeDevelopmentTurn(state.game)),
           selectedTileId: null,
           message: null,
         };
@@ -191,18 +245,24 @@ function localGameReducer(state: LocalGameState, action: LocalGameAction): Local
   }
 }
 
-function createLocalGameState(seed = 20260617): LocalGameState {
+function createLocalGameState(seed = 20260617, difficulty: BotDifficulty = 'medium'): LocalGameState {
+  const game = createInitialGameState({ players: createPlayers(difficulty), random: createSeededRandom(seed) });
+  const human = getHumanPlayer(game);
+
   return {
-    game: createInitialGameState({ random: createSeededRandom(seed) }),
+    game,
     selectedTileId: null,
     sortMode: 'dealt',
+    rackLayout: createRackLayout(human.hand),
     message: null,
+    botDecision: null,
+    nextBotDifficulty: difficulty,
     showWinDialog: false,
   };
 }
 
-function createLocalGameStateWithHand(hand: readonly Tile[]): LocalGameState {
-  const game = createInitialGameState({ random: createSeededRandom(20260617) });
+function createLocalGameStateWithHand(hand: readonly Tile[], difficulty: BotDifficulty = 'medium'): LocalGameState {
+  const game = createInitialGameState({ players: createPlayers(difficulty), random: createSeededRandom(20260617) });
   const playerIds = game.players.map((player) => player.id);
   const indicatorTile: IndicatorTile = {
     id: 'test-indicator-red-5',
@@ -235,9 +295,34 @@ function createLocalGameStateWithHand(hand: readonly Tile[]): LocalGameState {
     },
     selectedTileId: null,
     sortMode: 'dealt',
+    rackLayout: createRackLayout(hand),
     message: 'Kontrollierte Testhand geladen. Wähle den letzten Stein und melde den Gewinn.',
+    botDecision: null,
+    nextBotDifficulty: difficulty,
     showWinDialog: false,
   };
+}
+
+function createPlayers(difficulty: BotDifficulty): readonly Player[] {
+  return [
+    { id: 'human', name: 'Du', seatIndex: 0, playerType: 'human', isBot: false, hand: [] },
+    { id: 'opponent-left', name: 'Mira', seatIndex: 1, playerType: 'bot', isBot: true, botDifficulty: difficulty, hand: [] },
+    { id: 'opponent-top', name: 'Emir', seatIndex: 2, playerType: 'bot', isBot: true, botDifficulty: difficulty, hand: [] },
+    { id: 'opponent-right', name: 'Leyla', seatIndex: 3, playerType: 'bot', isBot: true, botDifficulty: difficulty, hand: [] },
+  ];
+}
+
+function withGame(state: LocalGameState, game: GameState): Pick<LocalGameState, 'game' | 'rackLayout'> {
+  const human = getHumanPlayer(game);
+
+  return {
+    game,
+    rackLayout: createRackLayout(sortTilesForDisplay(human.hand, state.sortMode), state.rackLayout),
+  };
+}
+
+function getHumanPlayer(game: GameState): Player {
+  return game.players.find((player) => !player.isBot) ?? game.players[0];
 }
 
 function createSeededRandom(seed: number) {
@@ -329,6 +414,71 @@ function t(color: TileColor, number: TileNumber, copy = 1, id = 'test-' + color 
     number,
     copy: copy as 1 | 2,
   };
+}
+
+function DifficultySelector({
+  value,
+  onChange,
+}: Readonly<{
+  value: BotDifficulty;
+  onChange: (difficulty: BotDifficulty) => void;
+}>) {
+  const options: readonly BotDifficulty[] = ['easy', 'medium', 'hard'];
+
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white p-3 text-slate-950 shadow-sm" aria-label={de.game.botDifficulty}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="text-xs font-semibold uppercase tracking-wide text-emerald-700">{de.game.botDifficulty}</div>
+          <div className="text-xs text-slate-500">{de.game.nextGameDifficulty}</div>
+        </div>
+        <div className="inline-grid grid-cols-3 rounded-md border border-slate-200 bg-slate-50 p-1">
+          {options.map((difficulty) => (
+            <button
+              key={difficulty}
+              type="button"
+              className={[
+                'rounded px-3 py-2 text-xs font-bold outline-none transition focus-visible:ring-4 focus-visible:ring-cyan-300',
+                value === difficulty ? 'bg-slate-950 text-white' : 'text-slate-700 hover:bg-white',
+              ].join(' ')}
+              onClick={() => onChange(difficulty)}
+            >
+              {difficulty}
+            </button>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function BotAnalysis({
+  decision,
+  activePlayerName,
+}: Readonly<{
+  decision: BotTurnDecision | null;
+  activePlayerName: string | null;
+}>) {
+  return (
+    <details className="rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-950 shadow-sm">
+      <summary className="cursor-pointer font-bold">{de.game.botAnalysis}</summary>
+      <div className="mt-3 grid gap-2 text-slate-700">
+        {activePlayerName ? <p>{activePlayerName}: {de.game.botThinking}</p> : null}
+        {decision ? (
+          <>
+            <p>
+              {decision.playerId} ({decision.difficulty}) · Score {Math.round(decision.before.score)}
+              {decision.afterDraw ? ' -> ' + Math.round(decision.afterDraw.score) : ''}
+            </p>
+            <p>Ziehen: {decision.draw?.source ?? 'nicht nötig'} · {decision.draw?.reason ?? '-'}</p>
+            <p>Ablegen: {decision.discard?.tileId ?? '-'} · {decision.discard?.reason ?? '-'}</p>
+          </>
+        ) : (
+          <p>{de.game.noBotDecision}</p>
+        )}
+      </div>
+    </details>
+  );
 }
 
 function getActionHint(game: GameState, isOpponentTurn: boolean, humanPlayerId: string): string {

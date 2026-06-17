@@ -6,10 +6,24 @@ type TileViewProps = Readonly<{
   selected?: boolean;
   disabled?: boolean;
   interactive?: boolean;
+  draggable?: boolean;
   onSelect?: (tileId: string) => void;
+  onPointerDown?: (event: React.PointerEvent<HTMLButtonElement>, tileId: string) => void;
+  onPointerEnter?: (event: React.PointerEvent<HTMLButtonElement>, tileId: string) => void;
+  onPointerUp?: (event: React.PointerEvent<HTMLButtonElement>, tileId: string) => void;
 }>;
 
-export function TileView({ tile, selected = false, disabled = false, interactive = false, onSelect }: TileViewProps) {
+export function TileView({
+  tile,
+  selected = false,
+  disabled = false,
+  interactive = false,
+  draggable = false,
+  onSelect,
+  onPointerDown,
+  onPointerEnter,
+  onPointerUp,
+}: TileViewProps) {
   const colorClass = getTileColorClass(tile);
   const baseClass =
     'relative flex h-16 w-11 shrink-0 flex-col items-center justify-center rounded-md border bg-stone-50 text-sm font-bold shadow-sm outline-none transition sm:h-20 sm:w-14';
@@ -31,11 +45,14 @@ export function TileView({ tile, selected = false, disabled = false, interactive
       type="button"
       data-testid="tile-button"
       data-tile-id={tile.id}
-      className={[baseClass, stateClass, disabledClass, colorClass].join(' ')}
+      className={[baseClass, stateClass, disabledClass, draggable ? 'touch-pan-y active:scale-95' : '', colorClass].join(' ')}
       aria-label={getTileLabel(tile)}
       aria-pressed={selected}
       disabled={disabled}
       onClick={() => onSelect?.(tile.id)}
+      onPointerDown={(event) => onPointerDown?.(event, tile.id)}
+      onPointerEnter={(event) => onPointerEnter?.(event, tile.id)}
+      onPointerUp={(event) => onPointerUp?.(event, tile.id)}
     >
       <TileFace tile={tile} />
     </button>

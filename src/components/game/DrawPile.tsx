@@ -3,11 +3,13 @@ import { TileBack } from './TileBack';
 
 type DrawPileProps = Readonly<{
   remaining: number;
+  enabled?: boolean;
+  onDraw?: () => void;
 }>;
 
-export function DrawPile({ remaining }: DrawPileProps) {
-  return (
-    <div className="flex flex-col items-center gap-2 rounded-lg border border-white/15 bg-black/15 px-4 py-3 text-white shadow-inner">
+export function DrawPile({ remaining, enabled = false, onDraw }: DrawPileProps) {
+  const content = (
+    <>
       <span className="text-xs font-semibold uppercase tracking-wide text-white/65">{de.game.drawPile}</span>
       <div className="flex -space-x-6" aria-hidden="true">
         <TileBack />
@@ -15,6 +17,26 @@ export function DrawPile({ remaining }: DrawPileProps) {
         <TileBack />
       </div>
       <span className="text-2xl font-bold">{remaining}</span>
+    </>
+  );
+
+  if (onDraw) {
+    return (
+      <button
+        type="button"
+        data-testid="table-draw-pile"
+        className="flex flex-col items-center gap-2 rounded-lg border border-white/15 bg-black/15 px-4 py-3 text-white shadow-inner outline-none transition hover:bg-black/25 focus-visible:ring-4 focus-visible:ring-cyan-300 disabled:cursor-not-allowed disabled:opacity-55"
+        disabled={!enabled}
+        onClick={onDraw}
+      >
+        {content}
+      </button>
+    );
+  }
+
+  return (
+    <div className="flex flex-col items-center gap-2 rounded-lg border border-white/15 bg-black/15 px-4 py-3 text-white shadow-inner">
+      {content}
     </div>
   );
 }

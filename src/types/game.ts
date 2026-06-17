@@ -22,13 +22,29 @@ export type FalseJokerTile = Readonly<{
 
 export type Tile = NormalTile | FalseJokerTile;
 
-export type Player = Readonly<{
+export type BotDifficulty = 'easy' | 'medium' | 'hard';
+
+export type HumanPlayer = Readonly<{
   id: string;
   name: string;
   seatIndex: number;
-  isBot: boolean;
+  playerType: 'human';
+  isBot: false;
+  botDifficulty?: never;
   hand: readonly Tile[];
 }>;
+
+export type BotPlayer = Readonly<{
+  id: string;
+  name: string;
+  seatIndex: number;
+  playerType: 'bot';
+  isBot: true;
+  botDifficulty: BotDifficulty;
+  hand: readonly Tile[];
+}>;
+
+export type Player = HumanPlayer | BotPlayer;
 
 export type GamePhase = 'waitingForDraw' | 'waitingForDiscard' | 'finished';
 
@@ -146,6 +162,7 @@ export type GameActionType =
   | 'takePreviousDiscard'
   | 'discardTile'
   | 'declareWin'
+  | 'botTurn'
   | 'developmentTurn'
   | 'finishGame';
 
