@@ -25,6 +25,7 @@ The long-term goal is a professional, publicly available, commercially usable on
 - Player statistics
 - Moderation and reporting
 - Scalable server-side validation for online play
+- Reuse the framework-free win validation on the server for multiplayer integrity
 
 ## Monetization And Advertising
 
@@ -35,6 +36,7 @@ Privacy, consent, and regional legal requirements must be designed before any ad
 ## Architecture Principles
 
 - Keep game rules framework-independent.
+- Keep win checking, Okey assignment, and future scoring separate.
 - Validate online game actions on the server in future milestones.
 - Keep provider dependencies encapsulated so services can be replaced.
 - Avoid placing commercial or tracking code inside core gameplay components.

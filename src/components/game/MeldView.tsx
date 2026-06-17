@@ -1,0 +1,41 @@
+import type { Meld, PairMeld } from '@/types/game';
+import { de } from '@/i18n/de';
+import { TileView } from './TileView';
+
+type MeldViewProps = Readonly<{
+  meld?: Meld;
+  pair?: PairMeld;
+}>;
+
+export function MeldView({ meld, pair }: MeldViewProps) {
+  const title = pair ? de.game.pair : meld?.type === 'group' ? de.game.meldGroup : de.game.meldRun;
+  const resolvedTiles = pair?.resolvedTiles ?? meld?.resolvedTiles ?? [];
+  const assignments = pair?.jokerAssignments ?? meld?.jokerAssignments ?? [];
+
+  return (
+    <section className="rounded-lg border border-slate-200 bg-white p-3">
+      <h3 className="text-sm font-bold text-slate-950">{title}</h3>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {resolvedTiles.map((resolved) => (
+          <div key={resolved.tile.id} className="grid gap-1">
+            <TileView tile={resolved.tile} />
+            {resolved.isOkeyAssignment ? (
+              <span className="text-[11px] font-semibold text-violet-700">
+                {de.game.jokerRepresents}: {resolved.color} {resolved.number}
+              </span>
+            ) : null}
+          </div>
+        ))}
+      </div>
+      {assignments.length > 0 ? (
+        <ul className="mt-2 grid gap-1 text-xs text-slate-600">
+          {assignments.map((assignment) => (
+            <li key={assignment.tileId}>
+              {assignment.tileId}: {assignment.represents.color} {assignment.represents.number}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  );
+}

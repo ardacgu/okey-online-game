@@ -10,8 +10,12 @@ type GameControlsProps = Readonly<{
   onDraw: () => void;
   onTakeDiscard: () => void;
   onDiscard: () => void;
+  onDeclareWin: () => void;
+  onCheckHand: () => void;
   onSortByColor: () => void;
   onSortByNumber: () => void;
+  onLoadStandardWinHand: () => void;
+  onLoadSevenPairsHand: () => void;
   onDevelopmentTurn: () => void;
   onNewGame: () => void;
 }>;
@@ -25,8 +29,12 @@ export function GameControls({
   onDraw,
   onTakeDiscard,
   onDiscard,
+  onDeclareWin,
+  onCheckHand,
   onSortByColor,
   onSortByNumber,
+  onLoadStandardWinHand,
+  onLoadSevenPairsHand,
   onDevelopmentTurn,
   onNewGame,
 }: GameControlsProps) {
@@ -45,8 +53,14 @@ export function GameControls({
         <ControlButton testId="discard-selected" onClick={onDiscard} disabled={!canDiscard}>
           {de.game.discardSelected}
         </ControlButton>
+        <ControlButton testId="declare-win" onClick={onDeclareWin} disabled={!canDiscard}>
+          {de.game.declareWin}
+        </ControlButton>
         <ControlButton testId="development-turn" onClick={onDevelopmentTurn} disabled={!isOpponentTurn || phase === 'finished'}>
           {de.game.developmentTurn}
+        </ControlButton>
+        <ControlButton testId="check-hand" onClick={onCheckHand}>
+          {de.game.checkCurrentHand}
         </ControlButton>
       </div>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -58,6 +72,14 @@ export function GameControls({
         </ControlButton>
         <ControlButton testId="new-game" onClick={onNewGame}>
           {de.common.newGame}
+        </ControlButton>
+      </div>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <ControlButton testId="load-standard-win" onClick={onLoadStandardWinHand}>
+          {de.game.loadStandardWinHand}
+        </ControlButton>
+        <ControlButton testId="load-seven-pairs" onClick={onLoadSevenPairsHand}>
+          {de.game.loadSevenPairsHand}
         </ControlButton>
       </div>
     </section>

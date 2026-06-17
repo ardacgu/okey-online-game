@@ -1,4 +1,4 @@
-import type { GameActionSummary, GameState, Player, Tile } from '@/types/game';
+import type { GameActionSummary, GameResult, GameState, Player, Tile } from '@/types/game';
 import { calculateOkeyTile } from './okey';
 import { getNextPlayerId, getPlayerById, getPreviousPlayerId } from './player-order';
 import { type RandomSource, shuffleTiles } from './shuffle';
@@ -6,6 +6,8 @@ import { createTileSet } from './tiles';
 import { dealTiles } from './deal';
 import { InvalidGameActionError, InvalidGameSetupError, InvalidTileError } from './errors';
 import { validateGameState } from './validation';
+import { findWinningArrangement } from './winning';
+import { isOkeyTile } from './tile-identity';
 
 export type CreateInitialGameStateOptions = Readonly<{
   players?: readonly Player[];
@@ -56,6 +58,7 @@ export function createInitialGameState(options: CreateInitialGameStateOptions = 
     turnNumber: 1,
     revision: 1,
     finishReason: null,
+    result: null,
     lastAction: createActionSummary('initialDeal', startingPlayerId, null, 1, 'Das Spiel wurde ausgeteilt.'),
   };
 
@@ -158,12 +161,59 @@ export function discardTile(state: GameState, playerId: string, tileId: string):
   return nextState;
 }
 
+export function discardTileAndDeclareWin(state: GameState, playerId: string, tileId: string): GameState {
+  assertCanAct(state, playerId, 'waitingForDiscard');
+
+  const player = getPlayerById(state.players, playerId);
+  const tileIndex = player.hand.findIndex((tile) => tile.id === tileId);
+
+  if (tileIndex === -1) {
+    throw new InvalidTileError('Player "' + playerId + '" does not hold tile "' + tileId + '".');
+  }
+
+  const finalDiscardTile = player.hand[tileIndex];
+  const winningHand = [...player.hand.slice(0, tileIndex), ...player.hand.slice(tileIndex + 1)];
+  const arrangement = findWinningArrangement(winningHand, state.okeyTile);
+
+  if (!arrangement) {
+    throw new InvalidGameActionError('The remaining 14 tiles do not form a valid winning hand.');
+  }
+
+  const nextHand = winningHand;
+  const result: GameResult = {
+    winnerId: playerId,
+    winType: arrangement.type,
+    arrangement,
+    finalDiscardTile,
+    finalDiscardWasOkey: isOkeyTile(finalDiscardTile, state.okeyTile),
+  };
+  const nextState: GameState = {
+    ...state,
+    phase: 'finished',
+    status: 'finished',
+    players: replacePlayerHand(state, playerId, nextHand),
+    discardPiles: {
+      ...state.discardPiles,
+      [playerId]: [...(state.discardPiles[playerId] ?? []), finalDiscardTile],
+    },
+    finishReason: 'declaredWin',
+    result,
+    revision: state.revision + 1,
+    lastAction: createActionSummary('declareWin', playerId, tileId, state.turnNumber, 'Ein Gewinn wurde gemeldet.'),
+  };
+
+  validateGameState(nextState);
+
+  return nextState;
+}
+
 function finishGame(state: GameState, playerId: string, message: string): GameState {
   const nextState: GameState = {
     ...state,
     phase: 'finished',
     status: 'finished',
     finishReason: 'drawPileEmpty',
+    result: null,
     revision: state.revision + 1,
     lastAction: createActionSummary('finishGame', playerId, null, state.turnNumber, message),
   };

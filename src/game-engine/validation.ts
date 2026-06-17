@@ -53,6 +53,14 @@ function assertValidPhaseAndStatus(state: GameState): void {
   if (state.phase === 'finished' && state.status !== 'finished') {
     throw new InvalidGameStateError('The finished phase requires finished status.');
   }
+
+  if (state.status === 'active' && state.result !== null) {
+    throw new InvalidGameStateError('An active game cannot already contain a result.');
+  }
+
+  if (state.finishReason === 'declaredWin' && state.result === null) {
+    throw new InvalidGameStateError('A declared win must include a game result.');
+  }
 }
 
 function assertValidTurnAndRevision(state: GameState): void {

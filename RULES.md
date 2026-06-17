@@ -2,7 +2,7 @@
 
 ## Current Scope
 
-This project currently models the local turn flow for classic Turkish Okey. It does not yet implement meld validation, winning, scoring, seven pairs, strategic bots, or online multiplayer.
+This project currently models the local turn flow, meld validation, win declaration, and seven pairs for classic Turkish Okey. It does not yet implement scoring, multiple rounds, strategic bots, or online multiplayer.
 
 ## Initial Deal
 
@@ -37,6 +37,34 @@ Only the active player may take a discard. This is only allowed in `waitingForDr
 ## Discarding
 
 Only the active player may discard. Discarding is only allowed in `waitingForDiscard`. The player must own the exact physical tile ID. The tile is removed from the hand and placed face up on that player's discard pile. The next player becomes active, the phase becomes `waitingForDraw`, and the turn number increases.
+
+## Groups
+
+A group contains exactly three or four tiles with the same number and different colors. Duplicate colors are not allowed. Real Okey tiles may represent missing colors. False jokers are treated only as the fixed effective Okey value.
+
+## Runs
+
+A run contains at least three tiles of the same color with directly consecutive numbers. `1-2-3` is valid. `12-13-1` is valid. `13-1-2` and `12-13-1-2` are invalid because the 1 may be used either low or high, but the run may not loop beyond the 1.
+
+## Real Okey Tiles
+
+The two normal tiles whose color and number match the calculated Okey are universal jokers. They keep their physical IDs, but in a group, run, or seven-pairs hand they may represent missing valid tiles.
+
+## False Jokers
+
+False jokers are not universal jokers. They are treated as a fixed natural tile with the color and number of the calculated Okey.
+
+## Seven Pairs
+
+Seven pairs is a separate winning type. The hand must contain exactly seven pairs and use all 14 tiles. A natural pair has the same color and number. Real Okey tiles may replace missing partners. False jokers use their fixed effective Okey value. Groups, runs, and pairs are not mixed in this winning type.
+
+## Declaring A Win
+
+Normal `discardTile()` never wins automatically. A player must use `discardTileAndDeclareWin()`: the selected tile is treated as the final discard, the remaining 14 tiles are checked, and only a valid arrangement ends the game. A successful result stores the winner, win type, final discard, whether that discard was a real Okey, and the concrete arrangement. The point system is intentionally not implemented yet.
+
+## Winning Search Strategy
+
+The standard winning search uses backtracking. It sorts remaining physical tiles, chooses the first remaining tile, generates only possible groups and runs containing that tile, and memoizes failed remaining-ID sets. This avoids checking every permutation of a 14-tile hand and keeps the engine usable later on the server.
 
 ## Player Order
 

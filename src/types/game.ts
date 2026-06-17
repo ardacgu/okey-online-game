@@ -34,7 +34,7 @@ export type GamePhase = 'waitingForDraw' | 'waitingForDiscard' | 'finished';
 
 export type GameStatus = 'active' | 'finished';
 
-export type FinishReason = 'drawPileEmpty' | null;
+export type FinishReason = 'drawPileEmpty' | 'declaredWin' | null;
 
 export type DrawPile = readonly Tile[];
 
@@ -43,6 +43,79 @@ export type IndicatorTile = NormalTile;
 export type OkeyTile = Readonly<{
   color: TileColor;
   number: TileNumber;
+}>;
+
+export type EffectiveTileIdentity =
+  | Readonly<{
+      kind: 'natural';
+      color: TileColor;
+      number: TileNumber;
+    }>
+  | Readonly<{
+      kind: 'okey';
+    }>;
+
+export type JokerAssignment = Readonly<{
+  tileId: string;
+  represents: Readonly<{
+    color: TileColor;
+    number: TileNumber;
+  }>;
+}>;
+
+export type ResolvedTile = Readonly<{
+  tile: Tile;
+  color: TileColor;
+  number: TileNumber;
+  isOkeyAssignment: boolean;
+  isFalseJoker: boolean;
+}>;
+
+export type MeldType = 'group' | 'run';
+
+export type GroupMeld = Readonly<{
+  type: 'group';
+  tiles: readonly Tile[];
+  resolvedTiles: readonly ResolvedTile[];
+  jokerAssignments: readonly JokerAssignment[];
+  number: TileNumber;
+}>;
+
+export type RunMeld = Readonly<{
+  type: 'run';
+  tiles: readonly Tile[];
+  resolvedTiles: readonly ResolvedTile[];
+  jokerAssignments: readonly JokerAssignment[];
+  color: TileColor;
+  numbers: readonly TileNumber[];
+}>;
+
+export type Meld = GroupMeld | RunMeld;
+
+export type PairMeld = Readonly<{
+  tiles: readonly Tile[];
+  resolvedTiles: readonly ResolvedTile[];
+  jokerAssignments: readonly JokerAssignment[];
+  color: TileColor;
+  number: TileNumber;
+}>;
+
+export type WinType = 'standard' | 'sevenPairs';
+
+export type WinningArrangement = Readonly<{
+  type: WinType;
+  melds: readonly Meld[];
+  pairs: readonly PairMeld[];
+  tiles: readonly Tile[];
+  jokerAssignments: readonly JokerAssignment[];
+}>;
+
+export type GameResult = Readonly<{
+  winnerId: string;
+  winType: WinType;
+  arrangement: WinningArrangement;
+  finalDiscardTile: Tile;
+  finalDiscardWasOkey: boolean;
 }>;
 
 export type GameState = Readonly<{
@@ -58,6 +131,7 @@ export type GameState = Readonly<{
   turnNumber: number;
   revision: number;
   finishReason: FinishReason;
+  result: GameResult | null;
   lastAction: GameActionSummary;
 }>;
 
@@ -71,6 +145,7 @@ export type GameActionType =
   | 'drawFromPile'
   | 'takePreviousDiscard'
   | 'discardTile'
+  | 'declareWin'
   | 'developmentTurn'
   | 'finishGame';
 
