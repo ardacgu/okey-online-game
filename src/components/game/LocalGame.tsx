@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { executeDevelopmentTurn } from '@/bots/development-turn';
 import { executeBotTurn, type BotTurnDecision } from '@/bots/strategy';
@@ -116,7 +117,6 @@ export function LocalGame() {
   const isHumanTurn = localState.game.activePlayerId === humanPlayer.id;
   const canDraw = isHumanTurn && localState.game.phase === 'waitingForDraw';
   const canTakeDiscard = canDraw && humanPreviousDiscard.canTake;
-  const canDiscard = isHumanTurn && localState.game.phase === 'waitingForDiscard' && Boolean(localState.selectedTileId);
   const canDropRackTile = isHumanTurn && localState.game.phase === 'waitingForDiscard';
   const actionHint = getActionHint(localState.game, Boolean(activePlayer?.isBot), humanPlayer.id);
 
@@ -487,45 +487,56 @@ export function LocalGame() {
   }
 
   return (
-    <div className="okey-page-shell grid w-full min-w-0 gap-4 lg:py-6">
-      <div className="grid gap-3 xl:grid-cols-[1fr_auto] xl:items-start">
+    <div className="okey-page-shell okey-game-screen">
+      <div className="okey-game-topbar">
+        <div className="flex min-w-0 items-center gap-2">
+          <Link className="okey-button-ghost inline-flex min-h-9 items-center justify-center px-3 py-1.5 text-xs" href="/">
+            Zurueck
+          </Link>
+          <button
+            type="button"
+            className="okey-button-secondary min-h-9 px-3 py-1.5 text-xs"
+            onClick={() => dispatchSafely({ type: 'newGame' })}
+          >
+            {de.common.newGame}
+          </button>
+        </div>
         <GameStatus state={localState.game} actionHint={actionHint} />
         <DifficultySelector
           value={localState.nextBotDifficulty}
           onChange={(difficulty) => dispatchSafely({ type: 'setBotDifficulty', difficulty })}
         />
       </div>
-      <GameTable
-        state={localState.game}
-        humanPlayer={humanPlayer}
-        sortedHumanTiles={sortedHumanTiles}
-        selectedTileId={localState.selectedTileId}
-        canDraw={canDraw}
-        canTakeDiscard={canTakeDiscard}
-        canDiscard={canDiscard}
-        canDropRackTile={canDropRackTile}
-        previousPlayerId={previousPlayerId}
-        onDraw={() => dispatchClickAlternative({ type: 'drawTile' })}
-        onTakeDiscard={() => dispatchClickAlternative({ type: 'takeDiscard' })}
-        onDiscardSelected={() => dispatchClickAlternative({ type: 'discardSelected' })}
-        onDeclareWin={() => dispatchClickAlternative({ type: 'declareWin' })}
-        onStartDrawDrag={startDrawPileDrag}
-        onStartDiscardDrag={startPreviousDiscardDrag}
-        activeDropTarget={dragTarget}
-        humanRack={
-          <TileRack
-            tiles={sortedHumanTiles}
-            selectedTileId={localState.selectedTileId}
-            disabled={localState.game.activePlayerId !== humanPlayer.id || localState.game.phase !== 'waitingForDiscard'}
-            invalidTileIds={localState.invalidMeldTileIds}
-            layout={localState.rackLayout}
-            onSelect={(tileId) => dispatchSafely({ type: 'selectTile', tileId })}
-            onLayoutChange={(layout) => dispatchSafely({ type: 'setRackLayout', layout })}
-            onStartTileDrag={startRackTileDrag}
-          />
-        }
-      />
-      <div className="grid gap-3">
+      <div className="okey-game-table-wrap">
+        <GameTable
+          state={localState.game}
+          humanPlayer={humanPlayer}
+          sortedHumanTiles={sortedHumanTiles}
+          selectedTileId={localState.selectedTileId}
+          canDraw={canDraw}
+          canTakeDiscard={canTakeDiscard}
+          canDropRackTile={canDropRackTile}
+          previousPlayerId={previousPlayerId}
+          onDraw={() => dispatchClickAlternative({ type: 'drawTile' })}
+          onTakeDiscard={() => dispatchClickAlternative({ type: 'takeDiscard' })}
+          onStartDrawDrag={startDrawPileDrag}
+          onStartDiscardDrag={startPreviousDiscardDrag}
+          activeDropTarget={dragTarget}
+          humanRack={
+            <TileRack
+              tiles={sortedHumanTiles}
+              selectedTileId={localState.selectedTileId}
+              disabled={localState.game.activePlayerId !== humanPlayer.id || localState.game.phase !== 'waitingForDiscard'}
+              invalidTileIds={localState.invalidMeldTileIds}
+              layout={localState.rackLayout}
+              onSelect={(tileId) => dispatchSafely({ type: 'selectTile', tileId })}
+              onLayoutChange={(layout) => dispatchSafely({ type: 'setRackLayout', layout })}
+              onStartTileDrag={startRackTileDrag}
+            />
+          }
+        />
+      </div>
+      <div className="okey-game-actionbar">
         <GameControls
           phase={localState.game.phase}
           isHumanTurn={isHumanTurn}
@@ -543,8 +554,10 @@ export function LocalGame() {
           onDevelopmentTurn={() => dispatchSafely({ type: 'developmentTurn' })}
           onNewGame={() => dispatchSafely({ type: 'newGame' })}
         />
-        <BotAnalysis decision={localState.botDecision} activePlayerName={activePlayer?.isBot ? activePlayer.name : null} />
-        <GameMessage message={localState.message} />
+        <div className="okey-game-feedback">
+          <BotAnalysis decision={localState.botDecision} activePlayerName={activePlayer?.isBot ? activePlayer.name : null} />
+          <GameMessage message={localState.message} />
+        </div>
       </div>
       {localState.game.result && localState.showWinDialog ? (
         <WinDialog
@@ -874,7 +887,7 @@ function DifficultySelector({
   const options: readonly BotDifficulty[] = ['easy', 'medium', 'hard'];
 
   return (
-    <section className="okey-card rounded-2xl p-3" aria-label={de.game.botDifficulty}>
+    <section className="okey-card okey-difficulty-card rounded-2xl p-3" aria-label={de.game.botDifficulty}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="okey-eyebrow">{de.game.botDifficulty}</div>

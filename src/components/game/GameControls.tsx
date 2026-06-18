@@ -40,14 +40,14 @@ export function GameControls({
   const canDiscard = isHumanTurn && phase === 'waitingForDiscard' && hasSelectedTile;
 
   return (
-    <section className="okey-card grid gap-3 rounded-[1.25rem] p-3 sm:p-4" aria-label="Spielsteuerung">
+    <section className="okey-card okey-controls-card grid gap-2 rounded-[1rem] p-2.5" aria-label="Spielsteuerung">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="okey-eyebrow">Aktionen</p>
           <p className="text-xs font-semibold text-[#72573d]">Aktuelle Phase: {de.game.phases[phase]}</p>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-1.5 md:grid-cols-4 xl:grid-cols-8">
         <ControlButton testId="draw-tile" onClick={onDraw} disabled={!canDraw} active={canDraw}>
           {de.game.drawTile}
         </ControlButton>
@@ -66,8 +66,6 @@ export function GameControls({
         <ControlButton testId="new-game" onClick={onNewGame}>
           {de.common.newGame}
         </ControlButton>
-      </div>
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
         <ControlButton testId="sort-color" onClick={onSortByColor}>
           {de.game.sortByColor}
         </ControlButton>
@@ -75,9 +73,9 @@ export function GameControls({
           {de.game.sortByNumber}
         </ControlButton>
       </div>
-      <div className="rounded-xl border border-[#7a4b25]/12 bg-[#4a2a19]/5 p-2.5">
-        <p className="mb-2 text-[10px] font-black uppercase tracking-[0.12em] text-[#72573d]">Lokale Testwerkzeuge</p>
-        <div className="grid gap-2 sm:grid-cols-2">
+      <details className="rounded-xl border border-[#7a4b25]/12 bg-[#4a2a19]/5 px-2.5 py-2">
+        <summary className="cursor-pointer text-[10px] font-black uppercase tracking-[0.12em] text-[#72573d]">Lokale Testwerkzeuge</summary>
+        <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
           <ControlButton testId="development-turn" onClick={onDevelopmentTurn} disabled={!isOpponentTurn || phase === 'finished'} muted>
             {de.game.developmentTurn}
           </ControlButton>
@@ -85,7 +83,7 @@ export function GameControls({
           {de.game.loadStandardWinHand}
           </ControlButton>
         </div>
-      </div>
+      </details>
     </section>
   );
 }
@@ -104,7 +102,7 @@ function ControlButton({
       data-testid={testId}
         className={[
         active ? 'okey-button' : muted ? 'okey-button-ghost' : 'okey-button-secondary',
-        'min-h-11 px-3 py-2 text-center text-xs leading-tight sm:text-sm',
+        'min-h-9 px-2.5 py-1.5 text-center text-[11px] leading-tight sm:text-xs',
       ].join(' ')}
       disabled={disabled}
       onClick={onClick}

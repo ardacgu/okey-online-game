@@ -15,13 +15,10 @@ type GameTableProps = Readonly<{
   humanRack: React.ReactNode;
   canDraw: boolean;
   canTakeDiscard: boolean;
-  canDiscard: boolean;
   canDropRackTile: boolean;
   previousPlayerId: string;
   onDraw: () => void;
   onTakeDiscard: () => void;
-  onDiscardSelected: () => void;
-  onDeclareWin: () => void;
   onStartDrawDrag: (event: React.PointerEvent<HTMLButtonElement>) => void;
   onStartDiscardDrag: (event: React.PointerEvent<HTMLButtonElement>, tile: Tile) => void;
   activeDropTarget: TableDropTarget;
@@ -35,13 +32,10 @@ export function GameTable({
   humanRack,
   canDraw,
   canTakeDiscard,
-  canDiscard,
   canDropRackTile,
   previousPlayerId,
   onDraw,
   onTakeDiscard,
-  onDiscardSelected,
-  onDeclareWin,
   onStartDrawDrag,
   onStartDiscardDrag,
   activeDropTarget = { type: 'none' },
@@ -80,43 +74,30 @@ export function GameTable({
             <div className="okey-felt-rail" aria-hidden="true" />
             <div className="okey-felt-inner" aria-hidden="true" />
             <div className="okey-center-layout">
-              <div className="okey-draw-station">
-                <DrawPile remaining={state.drawPile.length} enabled={canDraw} onDraw={onDraw} onPointerDown={onStartDrawDrag} />
-              </div>
               <div className="okey-indicator-station">
                 <span className="text-[10px] font-black uppercase tracking-[0.14em] text-[#fff8ea]/62">{de.game.indicatorTile}</span>
                 <TileView tile={state.indicatorTile} />
                 <span className="text-[10px] font-black uppercase tracking-[0.14em] text-[#fff8ea]/62">{de.game.okeyTile}</span>
                 <strong className="rounded-full bg-[#fff8ea]/12 px-3 py-1 text-sm text-[#fff8ea]">{getOkeyLabel(state.okeyTile)}</strong>
               </div>
-              <div className="okey-table-bank" data-drop-target="declareWin">
-                <span className="text-[10px] font-black uppercase tracking-[0.14em] text-[#fff8ea]/62">{de.game.selectedTile}</span>
-                <strong className="mt-1 min-h-5 max-w-40 truncate text-sm text-[#fff8ea]">
-                  {selectedTileId ? sortedHumanTiles.find((tile) => tile.id === selectedTileId)?.id : de.game.noSelectedTile}
-                </strong>
-                <div className="mt-3 grid w-full gap-2 sm:grid-cols-2">
-                  <button
-                    type="button"
-                    data-testid="table-discard-selected"
-                    className="okey-button-secondary px-3 py-2 text-xs disabled:cursor-not-allowed"
-                    disabled={!canDiscard}
-                    onClick={onDiscardSelected}
-                  >
-                    {de.game.discardShort}
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="table-declare-win"
-                    className={[
-                      'okey-button px-3 py-2 text-xs disabled:cursor-not-allowed',
-                      activeDropTarget.type === 'declareWin' ? 'ring-4 ring-[#20b9a7]/70' : '',
-                    ].join(' ')}
-                    disabled={!canDiscard}
-                    onClick={onDeclareWin}
-                  >
-                    {de.game.declareWinShort}
-                  </button>
+              <div className="okey-draw-station">
+                <DrawPile remaining={state.drawPile.length} enabled={canDraw} onDraw={onDraw} onPointerDown={onStartDrawDrag} />
+              </div>
+              <div
+                className={[
+                  'okey-win-drop',
+                  activeDropTarget.type === 'declareWin' ? 'okey-win-drop-active' : '',
+                  selectedTileId ? 'okey-win-drop-ready' : '',
+                ].join(' ')}
+                data-drop-target="declareWin"
+              >
+                <span className="text-[10px] font-black uppercase tracking-[0.14em] text-[#fff8ea]/62">Gewinnstein</span>
+                <div className="okey-win-slot" aria-hidden="true">
+                  <span />
                 </div>
+                <strong className="max-w-36 truncate text-xs text-[#fff8ea]/72">
+                  {selectedTileId ? sortedHumanTiles.find((tile) => tile.id === selectedTileId)?.id : 'frei'}
+                </strong>
               </div>
             </div>
           </div>

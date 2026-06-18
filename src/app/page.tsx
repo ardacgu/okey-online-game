@@ -7,16 +7,8 @@ export default function Home() {
     <main className="okey-page">
       <section className="okey-page-shell grid min-h-screen content-center gap-8 lg:grid-cols-[minmax(0,1fr)_460px] lg:items-center">
         <div className="okey-glass-card rounded-[1.5rem] p-5 sm:p-7">
-          <Image
-            src="/images/okey-logo.png"
-            alt="Okey Online Logo"
-            width={132}
-            height={132}
-            priority
-            className="okey-brand-logo h-24 w-24 sm:h-32 sm:w-32"
-          />
           <p className="okey-eyebrow">{de.common.developmentNotice}</p>
-          <h1 className="mt-4 text-5xl font-black tracking-tight text-[#23180f] sm:text-6xl">{de.common.appName}</h1>
+          <h1 className="mt-3 text-5xl font-black tracking-tight text-[#23180f] sm:text-6xl">{de.common.appName}</h1>
           <p className="mt-5 max-w-2xl text-lg leading-8 text-[#5f452e]">
             Klassisches türkisches Okey mit warmem Holz, grüner Tischfläche und klarer Bedienung fuer lokale und
             Online-Runden.

@@ -9,7 +9,7 @@ type GameStatusProps = Readonly<{
 
 export function GameStatus({ state, actionHint }: GameStatusProps) {
   return (
-    <aside className="okey-card grid gap-3 rounded-2xl p-4 lg:grid-cols-[180px_minmax(0,1fr)]">
+    <aside className="okey-card okey-status-card grid gap-3 rounded-2xl p-4 lg:grid-cols-[180px_minmax(0,1fr)]">
       <div className="lg:row-span-2">
         <p className="okey-eyebrow">{de.game.localTitle}</p>
         <h1 className="mt-1 text-2xl font-black tracking-tight">{de.common.appName}</h1>

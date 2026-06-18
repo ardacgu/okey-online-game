@@ -413,41 +413,41 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
 
   return (
     <main className="okey-page">
-      <section className="okey-page-shell max-w-6xl">
-        <div className="okey-glass-card flex flex-wrap items-center justify-between gap-4 rounded-[1.5rem] p-4 sm:p-5">
-          <div>
-            <p className="okey-eyebrow">Online-Spiel</p>
-            <h1 className="mt-1 text-3xl font-black tracking-tight text-[#23180f]">{game?.roomCode ?? gameId}</h1>
-            <p className="mt-2 text-xs font-black uppercase tracking-[0.12em] text-[#72573d]" aria-live="polite">
-              Verbindung: {realtime.status}
-            </p>
+      <section className="okey-page-shell okey-game-screen">
+        <div className="okey-game-topbar">
+          <div className="flex min-w-0 items-center gap-2">
+            <Link className="okey-button-ghost inline-flex min-h-9 items-center justify-center px-3 py-1.5 text-xs" href="/online">
+              Zur Lobby
+            </Link>
+            <Link className="okey-button-secondary inline-flex min-h-9 items-center justify-center px-3 py-1.5 text-xs" href="/">
+              Startseite
+            </Link>
           </div>
-          <Link className="okey-button-secondary inline-flex items-center justify-center px-4 py-2 text-sm" href="/online">
-            Online-Lobby
-          </Link>
-        </div>
-        <div className="mt-4 grid gap-3 md:grid-cols-4">
-          {game?.players.map((player) => (
-            <div
-              key={player.id}
-              className={[
-                'okey-card rounded-[1.1rem] p-3',
-                player.id === game.activePlayerId ? 'ring-2 ring-[#20b9a7]/70' : '',
-              ].join(' ')}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <p className="truncate text-sm font-black text-[#23180f]">{player.name}</p>
-                <span className={['rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wide', player.connected ? 'bg-[#0c7a62]/12 text-[#07523f]' : 'bg-[#b9312d]/10 text-[#8e2a25]'].join(' ')}>
-                  {player.connected ? 'online' : 'getrennt'}
-                </span>
+          <div className="okey-card okey-online-status rounded-2xl p-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-3">
+              <div className="min-w-0">
+                <p className="okey-eyebrow">Online-Spiel</p>
+                <h1 className="truncate text-xl font-black tracking-tight text-[#23180f]">{game?.roomCode ?? gameId}</h1>
               </div>
-              <p className="text-xs font-semibold text-[#72573d]">
-                Platz {player.seatIndex + 1} · {player.handCount} Steine
+              <p className="rounded-full bg-[#fffaf0] px-3 py-1 text-[10px] font-black uppercase tracking-[0.12em] text-[#72573d]" aria-live="polite">
+                Verbindung: {realtime.status}
               </p>
+              {game?.players.map((player) => (
+                <span
+                  key={player.id}
+                  className={[
+                    'rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wide',
+                    player.id === game.activePlayerId ? 'bg-[#20b9a7] text-[#04382f]' : 'bg-[#fffaf0] text-[#72573d]',
+                    player.connected ? '' : 'outline outline-1 outline-[#b9312d]/35',
+                  ].join(' ')}
+                >
+                  {player.name} · {player.handCount}
+                </span>
+              ))}
             </div>
-          ))}
+          </div>
         </div>
-        <div className="mt-4 grid gap-4">
+        <div className="okey-game-table-wrap">
           {tableState && tableHuman && self ? (
             <GameTable
               state={tableState}
@@ -456,13 +456,10 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
               selectedTileId={selectedTileId}
               canDraw={!busy && canDraw}
               canTakeDiscard={!busy && canTakeDiscard}
-              canDiscard={!busy && canDiscard}
               canDropRackTile={!busy && canDropRackTile}
               previousPlayerId={game?.takeableDiscard.playerId ?? ''}
               onDraw={() => runClickAlternative(drawFromPileAction)}
               onTakeDiscard={() => runClickAlternative(takePreviousDiscardAction)}
-              onDiscardSelected={() => runClickAlternative(discardSelectedAction)}
-              onDeclareWin={() => runClickAlternative(declareSelectedWinAction)}
               onStartDrawDrag={startDrawPileDrag}
               onStartDiscardDrag={startPreviousDiscardDrag}
               activeDropTarget={dragTarget}
@@ -490,23 +487,25 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
               <p className="px-1 text-sm font-black text-[#23180f]">Spielstand wird geladen.</p>
             </div>
           )}
-          <div className="okey-card rounded-[1.25rem] p-4">
+        </div>
+        <div className="okey-game-actionbar">
+          <div className="okey-card okey-controls-card rounded-[1rem] p-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="okey-eyebrow">Aktionen</p>
                 <p className="text-xs font-semibold text-[#72573d]">Version {game?.version ?? '-'} · {game?.phase ?? 'laden'}</p>
               </div>
             </div>
-            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
               <button
-                className="okey-button w-full px-4 py-3 text-sm"
+                className="okey-button w-full px-2.5 py-1.5 text-[11px] sm:text-xs"
                 disabled={!canDiscard}
                 onClick={discardSelectedAction}
               >
                 Ausgewaehlten Stein ablegen
               </button>
               <button
-                className="okey-button-secondary w-full px-4 py-3 text-sm"
+                className="okey-button-secondary w-full px-2.5 py-1.5 text-[11px] sm:text-xs"
                 disabled={!canDiscard}
                 onClick={declareSelectedWinAction}
               >
@@ -514,10 +513,10 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
               </button>
             </div>
           </div>
+          <p className="okey-game-message min-h-5 text-sm font-semibold text-[#b9312d]" aria-live="polite">
+            {message}
+          </p>
         </div>
-        <p className="mt-3 min-h-5 text-sm font-semibold text-[#b9312d]" aria-live="polite">
-          {message}
-        </p>
         {dragPreview ? <OnlineDragPreview preview={dragPreview} /> : null}
       </section>
     </main>
