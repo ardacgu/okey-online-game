@@ -81,22 +81,22 @@ export function OnlineLobby() {
   }
 
   return (
-    <main className="min-h-screen bg-[#e8f0ec] px-4 py-6 text-slate-950">
-      <section className="mx-auto grid min-h-[calc(100vh-3rem)] max-w-5xl content-center gap-6 md:grid-cols-[1fr_360px] md:items-center">
+    <main className="okey-page">
+      <section className="okey-page-shell grid min-h-screen content-center gap-6 md:grid-cols-[1fr_380px] md:items-center">
         <div>
-          <p className="text-sm font-semibold uppercase tracking-wide text-emerald-700">Lokaler Online-Prototyp</p>
-          <h1 className="mt-3 text-4xl font-black tracking-normal sm:text-5xl">Okey Online</h1>
-          <p className="mt-4 max-w-2xl text-base leading-7 text-slate-700">
+          <p className="okey-eyebrow">Lokaler Online-Prototyp</p>
+          <h1 className="mt-3 text-5xl font-black tracking-tight text-[#23180f] sm:text-6xl">Okey Online</h1>
+          <p className="mt-4 max-w-2xl text-base leading-7 text-[#5f452e]">
             Serverautoritatives Raumspiel mit Entwicklungsidentitaet, privaten Haenden und denselben Engine-Regeln wie das lokale Spiel.
           </p>
         </div>
-        <div className="rounded-lg border border-emerald-900/10 bg-white p-4 shadow-xl shadow-emerald-950/10">
-          <label className="block text-sm font-bold text-slate-800" htmlFor="displayName">
+        <div className="okey-card rounded-2xl p-4">
+          <label className="block text-sm font-black text-[#3b2415]" htmlFor="displayName">
             Anzeigename
           </label>
           <input
             id="displayName"
-            className="mt-2 w-full rounded-md border border-slate-300 px-3 py-3 text-base outline-none focus-visible:ring-4 focus-visible:ring-cyan-300"
+            className="okey-input mt-2 w-full px-3 py-3 text-base"
             maxLength={24}
             value={displayName}
             onChange={(event) => {
@@ -105,32 +105,32 @@ export function OnlineLobby() {
             }}
           />
           <button
-            className="mt-4 w-full rounded-md bg-slate-950 px-4 py-3 text-sm font-bold text-white outline-none hover:bg-slate-800 focus-visible:ring-4 focus-visible:ring-cyan-300 disabled:opacity-50"
+            className="okey-button mt-4 w-full px-4 py-3 text-sm"
             disabled={busy}
             onClick={createRoom}
           >
             Raum erstellen
           </button>
-          <div className="mt-5 border-t border-slate-200 pt-4">
-            <label className="block text-sm font-bold text-slate-800" htmlFor="roomCode">
+          <div className="mt-5 border-t border-[#7a4b25]/15 pt-4">
+            <label className="block text-sm font-black text-[#3b2415]" htmlFor="roomCode">
               Raumcode
             </label>
             <input
               id="roomCode"
-              className="mt-2 w-full rounded-md border border-slate-300 px-3 py-3 text-center text-lg font-black uppercase tracking-wide outline-none focus-visible:ring-4 focus-visible:ring-cyan-300"
+              className="okey-input mt-2 w-full px-3 py-3 text-center text-lg font-black uppercase tracking-wide"
               maxLength={8}
               value={roomCode}
               onChange={(event) => setRoomCode(event.target.value)}
             />
             <button
-              className="mt-3 w-full rounded-md border border-slate-300 bg-white px-4 py-3 text-sm font-bold text-slate-950 outline-none hover:bg-slate-50 focus-visible:ring-4 focus-visible:ring-cyan-300 disabled:opacity-50"
+              className="okey-button-secondary mt-3 w-full px-4 py-3 text-sm"
               disabled={busy}
               onClick={joinRoom}
             >
               Raum beitreten
             </button>
           </div>
-          <p className="mt-3 min-h-5 text-sm font-semibold text-rose-700" aria-live="polite">
+          <p className="mt-3 min-h-5 text-sm font-semibold text-[#b9312d]" aria-live="polite">
             {message}
           </p>
         </div>

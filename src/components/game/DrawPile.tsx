@@ -11,13 +11,13 @@ type DrawPileProps = Readonly<{
 export function DrawPile({ remaining, enabled = false, onDraw, onPointerDown }: DrawPileProps) {
   const content = (
     <>
-      <span className="text-xs font-semibold uppercase tracking-wide text-white/65">{de.game.drawPile}</span>
+      <span className="text-[10px] font-black uppercase tracking-[0.12em] text-[#fff8ea]/68">{de.game.drawPile}</span>
       <div className="flex -space-x-6" aria-hidden="true">
         <TileBack />
         <TileBack />
         <TileBack />
       </div>
-      <span className="text-2xl font-bold">{remaining}</span>
+      <span className="rounded-full bg-[#fff8ea]/12 px-3 py-1 text-2xl font-black leading-none text-[#fff8ea]">{remaining}</span>
     </>
   );
 
@@ -26,7 +26,7 @@ export function DrawPile({ remaining, enabled = false, onDraw, onPointerDown }: 
       <button
         type="button"
         data-testid="table-draw-pile"
-        className="flex touch-none flex-col items-center gap-2 rounded-lg border border-white/15 bg-black/15 px-4 py-3 text-white shadow-inner outline-none transition hover:bg-black/25 focus-visible:ring-4 focus-visible:ring-cyan-300 disabled:cursor-not-allowed disabled:opacity-55"
+        className="okey-panel flex touch-none flex-col items-center gap-2 rounded-xl px-4 py-3 outline-none transition hover:brightness-110 focus-visible:ring-4 focus-visible:ring-[#20b9a7]/35 disabled:cursor-not-allowed disabled:opacity-55"
         disabled={!enabled}
         onClick={onDraw}
         onPointerDown={onPointerDown}
@@ -37,7 +37,7 @@ export function DrawPile({ remaining, enabled = false, onDraw, onPointerDown }: 
   }
 
   return (
-    <div className="flex flex-col items-center gap-2 rounded-lg border border-white/15 bg-black/15 px-4 py-3 text-white shadow-inner">
+    <div className="okey-panel flex flex-col items-center gap-2 rounded-xl px-4 py-3">
       {content}
     </div>
   );

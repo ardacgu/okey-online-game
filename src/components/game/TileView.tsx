@@ -30,13 +30,13 @@ export function TileView({
 }: TileViewProps) {
   const colorClass = getTileColorClass(tile);
   const baseClass =
-    'relative flex h-16 w-11 shrink-0 flex-col items-center justify-center rounded-md border bg-stone-50 text-sm font-bold shadow-sm outline-none transition sm:h-20 sm:w-14';
+    'okey-tile relative flex h-16 w-11 shrink-0 flex-col items-center justify-center rounded-lg border text-sm font-black outline-none transition sm:h-20 sm:w-14';
   const stateClass = invalid
     ? 'border-rose-600 ring-4 ring-rose-200'
     : selected
-      ? 'border-cyan-500 ring-4 ring-cyan-300'
-      : 'border-stone-300 focus-visible:ring-4 focus-visible:ring-cyan-300';
-  const disabledClass = disabled ? 'opacity-50' : 'hover:-translate-y-1 hover:shadow-md';
+      ? 'border-[#16b5a3] ring-4 ring-[#20b9a7]/35'
+      : 'border-[#d3b98d] focus-visible:ring-4 focus-visible:ring-[#20b9a7]/35';
+  const disabledClass = disabled ? 'opacity-50' : 'hover:-translate-y-1 hover:shadow-[0_12px_18px_rgba(42,25,12,0.28)]';
 
   if (!interactive) {
     return (
@@ -70,16 +70,16 @@ function TileFace({ tile }: Readonly<{ tile: Tile }>) {
   if (tile.kind === 'false-joker') {
     return (
       <>
-        <span className="text-xl">J</span>
-        <span className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-violet-700">joker</span>
+        <span className="text-2xl leading-none drop-shadow-sm">J</span>
+        <span className="mt-1 text-[9px] font-black uppercase tracking-wide text-violet-700">joker</span>
       </>
     );
   }
 
   return (
     <>
-      <span className="text-xl sm:text-2xl">{tile.number}</span>
-      <span className="mt-1 text-[10px] font-semibold uppercase tracking-wide">{getTileShortLabel(tile).slice(0, 1)}</span>
+      <span className="text-2xl leading-none drop-shadow-sm sm:text-[1.7rem]">{tile.number}</span>
+      <span className="mt-1 rounded-full bg-current/10 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide">{getTileShortLabel(tile).slice(0, 1)}</span>
     </>
   );
 }
@@ -90,10 +90,10 @@ function getTileColorClass(tile: Tile): string {
   }
 
   const classes = {
-    red: 'text-red-700',
-    blue: 'text-blue-700',
+    red: 'text-[#b9312d]',
+    blue: 'text-[#1769b3]',
     black: 'text-slate-950',
-    yellow: 'text-amber-700',
+    yellow: 'text-[#bd7d16]',
   } satisfies Record<typeof tile.color, string>;
 
   return classes[tile.color];

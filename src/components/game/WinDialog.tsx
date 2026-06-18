@@ -29,34 +29,34 @@ export function WinDialog({ result, players, onClose, onNewGame }: WinDialogProp
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/70 p-4">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-[#1d120c]/75 p-4 backdrop-blur-sm">
       <section
-        className="max-h-[92vh] w-full max-w-5xl overflow-auto rounded-2xl bg-[#f7fbf9] p-5 text-slate-950 shadow-2xl"
+        className="okey-card max-h-[92vh] w-full max-w-5xl overflow-auto rounded-[1.5rem] p-5 shadow-2xl"
         role="dialog"
         aria-modal="true"
         aria-labelledby="win-dialog-title"
       >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-wide text-emerald-700">{de.game.winDialogTitle}</p>
-            <h2 id="win-dialog-title" className="mt-1 text-3xl font-black">
+            <p className="okey-eyebrow">{de.game.winDialogTitle}</p>
+            <h2 id="win-dialog-title" className="mt-1 text-4xl font-black tracking-tight">
               {winnerName}
             </h2>
-            <p className="mt-2 text-sm text-slate-600">
+            <p className="mt-2 text-sm font-semibold text-[#72573d]">
               {de.game.winner}: {winnerName} · {de.game.standardWin}
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-bold outline-none focus-visible:ring-4 focus-visible:ring-cyan-300"
+              className="okey-button-secondary px-4 py-2 text-sm"
               onClick={onClose}
             >
               {de.game.close}
             </button>
             <button
               type="button"
-              className="rounded-md bg-slate-950 px-4 py-2 text-sm font-bold text-white outline-none focus-visible:ring-4 focus-visible:ring-cyan-300"
+              className="okey-button px-4 py-2 text-sm"
               onClick={onNewGame}
             >
               {de.common.newGame}
@@ -64,8 +64,8 @@ export function WinDialog({ result, players, onClose, onNewGame }: WinDialogProp
           </div>
         </div>
 
-        <div className="mt-5 rounded-xl border border-slate-200 bg-white p-4">
-          <div className="text-sm font-bold">{de.game.finalDiscard}: {getTileLabel(result.finalDiscardTile)}</div>
+        <div className="mt-5 rounded-2xl border border-[#7a4b25]/12 bg-[#fffaf0] p-4 shadow-inner">
+          <div className="text-sm font-black text-[#3b2415]">{de.game.finalDiscard}: {getTileLabel(result.finalDiscardTile)}</div>
           <div className="mt-3 flex items-center gap-3">
             <TileView tile={result.finalDiscardTile} />
             {result.finalDiscardWasOkey ? <p className="text-sm font-semibold text-violet-700">{de.game.okeyDiscardNormalWinHint}</p> : null}

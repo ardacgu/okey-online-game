@@ -1,8 +1,23 @@
 @import "tailwindcss";
 
 :root {
-  --background: #eef4f1;
-  --foreground: #0f172a;
+  --background: #f3eadc;
+  --foreground: #23180f;
+  --okey-ink: #23180f;
+  --okey-muted: #72573d;
+  --okey-cream: #fff8ea;
+  --okey-cream-soft: #f8ecd7;
+  --okey-gold: #d9a04d;
+  --okey-copper: #a75f31;
+  --okey-wood: #8b512c;
+  --okey-wood-dark: #4a2a19;
+  --okey-felt: #0c7a62;
+  --okey-felt-dark: #07523f;
+  --okey-turquoise: #20b9a7;
+  --okey-red: #b9312d;
+  --okey-blue: #1769b3;
+  --okey-yellow: #bd7d16;
+  --okey-shadow: 0 24px 70px rgba(49, 28, 12, 0.22);
 }
 
 @theme inline {
@@ -17,7 +32,185 @@
 }
 
 body {
-  background: var(--background);
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(32, 185, 167, 0.18), transparent 28rem),
+    radial-gradient(circle at 82% 16%, rgba(217, 160, 77, 0.24), transparent 25rem),
+    linear-gradient(135deg, #fbf3e5 0%, #f4e1c3 42%, #e9d2ac 100%);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+.okey-page {
+  min-height: 100vh;
+  background:
+    linear-gradient(rgba(255, 248, 234, 0.68), rgba(255, 248, 234, 0.5)),
+    repeating-linear-gradient(90deg, rgba(88, 48, 24, 0.055) 0 1px, transparent 1px 24px),
+    repeating-linear-gradient(0deg, rgba(88, 48, 24, 0.035) 0 1px, transparent 1px 28px);
+  color: var(--okey-ink);
+}
+
+.okey-page-shell {
+  width: min(100%, 82rem);
+  margin-inline: auto;
+  padding: 1rem;
+}
+
+@media (min-width: 640px) {
+  .okey-page-shell {
+    padding: 1.5rem;
+  }
+}
+
+.okey-card {
+  border: 1px solid rgba(117, 75, 37, 0.18);
+  background:
+    linear-gradient(180deg, rgba(255, 251, 240, 0.96), rgba(248, 236, 215, 0.94));
+  box-shadow: 0 18px 45px rgba(68, 38, 17, 0.12), inset 0 1px rgba(255, 255, 255, 0.8);
+  color: var(--okey-ink);
+}
+
+.okey-panel {
+  border: 1px solid rgba(255, 248, 234, 0.18);
+  background:
+    linear-gradient(180deg, rgba(32, 22, 13, 0.42), rgba(14, 68, 54, 0.36));
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.16), 0 16px 35px rgba(0, 0, 0, 0.18);
+  color: #fff8ea;
+}
+
+.okey-eyebrow {
+  color: #0b6c5d;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.okey-button {
+  min-height: 2.75rem;
+  border: 1px solid rgba(72, 43, 22, 0.22);
+  border-radius: 0.5rem;
+  background:
+    linear-gradient(180deg, #2bbfaf 0%, #0c7a62 58%, #07523f 100%);
+  color: #fff8ea;
+  box-shadow: 0 10px 20px rgba(6, 82, 63, 0.22), inset 0 1px rgba(255, 255, 255, 0.32);
+  font-weight: 800;
+  outline: none;
+  transition: transform 160ms ease, box-shadow 160ms ease, filter 160ms ease, opacity 160ms ease;
+}
+
+.okey-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: saturate(1.06);
+  box-shadow: 0 14px 28px rgba(6, 82, 63, 0.28), inset 0 1px rgba(255, 255, 255, 0.36);
+}
+
+.okey-button:focus-visible,
+.okey-button-secondary:focus-visible,
+.okey-button-ghost:focus-visible,
+.okey-input:focus-visible {
+  box-shadow: 0 0 0 4px rgba(32, 185, 167, 0.28), 0 10px 22px rgba(54, 31, 15, 0.12);
+}
+
+.okey-button:disabled,
+.okey-button-secondary:disabled,
+.okey-button-ghost:disabled {
+  cursor: not-allowed;
+  filter: grayscale(0.2);
+  opacity: 0.48;
+  transform: none;
+}
+
+.okey-button-secondary {
+  min-height: 2.75rem;
+  border: 1px solid rgba(117, 75, 37, 0.22);
+  border-radius: 0.5rem;
+  background:
+    linear-gradient(180deg, #fffaf0 0%, #f4dfbd 100%);
+  color: #3b2415;
+  box-shadow: 0 8px 18px rgba(68, 38, 17, 0.1), inset 0 1px rgba(255, 255, 255, 0.9);
+  font-weight: 800;
+  outline: none;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.okey-button-secondary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 24px rgba(68, 38, 17, 0.14), inset 0 1px rgba(255, 255, 255, 0.95);
+}
+
+.okey-button-ghost {
+  min-height: 2.5rem;
+  border: 1px solid rgba(117, 75, 37, 0.18);
+  border-radius: 0.5rem;
+  background: rgba(255, 248, 234, 0.6);
+  color: #4b321f;
+  font-weight: 800;
+  outline: none;
+  transition: background 160ms ease, transform 160ms ease;
+}
+
+.okey-button-ghost:hover:not(:disabled) {
+  background: rgba(255, 248, 234, 0.92);
+  transform: translateY(-1px);
+}
+
+.okey-input {
+  border: 1px solid rgba(117, 75, 37, 0.24);
+  border-radius: 0.5rem;
+  background: rgba(255, 252, 244, 0.92);
+  color: var(--okey-ink);
+  box-shadow: inset 0 2px 5px rgba(68, 38, 17, 0.08);
+  outline: none;
+}
+
+.okey-table-shell {
+  border: 1px solid rgba(72, 43, 22, 0.34);
+  border-radius: 1.75rem;
+  background:
+    linear-gradient(135deg, rgba(255, 210, 122, 0.2), transparent 28%),
+    linear-gradient(180deg, #87512c 0%, #5c321f 100%);
+  box-shadow: var(--okey-shadow), inset 0 2px rgba(255, 224, 154, 0.28), inset 0 -12px 24px rgba(54, 27, 12, 0.24);
+}
+
+.okey-felt {
+  border: 1px solid rgba(255, 248, 234, 0.18);
+  background:
+    radial-gradient(circle at center, rgba(32, 185, 167, 0.22), transparent 44%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 10px),
+    linear-gradient(160deg, #0d8065 0%, #0b6d57 48%, #074935 100%);
+  box-shadow: inset 0 0 55px rgba(0, 0, 0, 0.28), inset 0 1px rgba(255, 255, 255, 0.18);
+}
+
+.okey-wood {
+  background:
+    linear-gradient(90deg, rgba(255, 224, 154, 0.16), transparent 20%, rgba(255, 224, 154, 0.14) 58%, transparent),
+    repeating-linear-gradient(105deg, rgba(70, 35, 15, 0.12) 0 2px, transparent 2px 12px),
+    linear-gradient(180deg, #b8753c 0%, #8f552d 58%, #62331d 100%);
+  box-shadow: inset 0 2px rgba(255, 238, 190, 0.34), inset 0 -8px 16px rgba(54, 27, 12, 0.3), 0 12px 28px rgba(54, 27, 12, 0.18);
+}
+
+.okey-tile {
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 252, 241, 0.98) 46%, rgba(230, 213, 186, 0.96) 100%);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.92),
+    inset 0 -5px 9px rgba(126, 96, 58, 0.18),
+    0 7px 12px rgba(42, 25, 12, 0.22);
+}
+
+.okey-tile-back {
+  background:
+    linear-gradient(145deg, rgba(255, 225, 158, 0.2), transparent 38%),
+    repeating-linear-gradient(135deg, rgba(255, 248, 234, 0.12) 0 2px, transparent 2px 8px),
+    linear-gradient(160deg, #0a735c 0%, #07523f 100%);
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, 0.26),
+    inset 0 -4px 8px rgba(0, 0, 0, 0.22),
+    0 6px 10px rgba(0, 0, 0, 0.2);
 }

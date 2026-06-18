@@ -40,25 +40,31 @@ export function GameControls({
   const canDiscard = isHumanTurn && phase === 'waitingForDiscard' && hasSelectedTile;
 
   return (
-    <section className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm" aria-label="Spielsteuerung">
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-6">
-        <ControlButton testId="draw-tile" onClick={onDraw} disabled={!canDraw}>
+    <section className="okey-card grid gap-3 rounded-2xl p-3" aria-label="Spielsteuerung">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="okey-eyebrow">Aktionen</p>
+          <p className="text-xs font-semibold text-[#72573d]">Aktuelle Phase: {de.game.phases[phase]}</p>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-6">
+        <ControlButton testId="draw-tile" onClick={onDraw} disabled={!canDraw} active={canDraw}>
           {de.game.drawTile}
         </ControlButton>
-        <ControlButton testId="take-discard" onClick={onTakeDiscard} disabled={!canDraw || !canTakeDiscard}>
+        <ControlButton testId="take-discard" onClick={onTakeDiscard} disabled={!canDraw || !canTakeDiscard} active={canDraw && canTakeDiscard}>
           {de.game.takeDiscard}
         </ControlButton>
-        <ControlButton testId="discard-selected" onClick={onDiscard} disabled={!canDiscard}>
+        <ControlButton testId="discard-selected" onClick={onDiscard} disabled={!canDiscard} active={canDiscard}>
           {de.game.discardSelected}
         </ControlButton>
-        <ControlButton testId="declare-win" onClick={onDeclareWin} disabled={!canDiscard}>
+        <ControlButton testId="declare-win" onClick={onDeclareWin} disabled={!canDiscard} active={canDiscard}>
           {de.game.declareWin}
-        </ControlButton>
-        <ControlButton testId="development-turn" onClick={onDevelopmentTurn} disabled={!isOpponentTurn || phase === 'finished'}>
-          {de.game.developmentTurn}
         </ControlButton>
         <ControlButton testId="check-hand" onClick={onCheckHand}>
           {de.game.checkCurrentHand}
+        </ControlButton>
+        <ControlButton testId="new-game" onClick={onNewGame}>
+          {de.common.newGame}
         </ControlButton>
       </div>
       <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
@@ -68,14 +74,17 @@ export function GameControls({
         <ControlButton testId="sort-number" onClick={onSortByNumber}>
           {de.game.sortByNumber}
         </ControlButton>
-        <ControlButton testId="new-game" onClick={onNewGame}>
-          {de.common.newGame}
-        </ControlButton>
       </div>
-      <div className="grid grid-cols-1 gap-2">
-        <ControlButton testId="load-standard-win" onClick={onLoadStandardWinHand}>
+      <div className="rounded-xl border border-[#7a4b25]/12 bg-[#4a2a19]/5 p-2">
+        <p className="mb-2 text-[10px] font-black uppercase tracking-[0.12em] text-[#72573d]">Lokale Testwerkzeuge</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <ControlButton testId="development-turn" onClick={onDevelopmentTurn} disabled={!isOpponentTurn || phase === 'finished'} muted>
+            {de.game.developmentTurn}
+          </ControlButton>
+          <ControlButton testId="load-standard-win" onClick={onLoadStandardWinHand} muted>
           {de.game.loadStandardWinHand}
-        </ControlButton>
+          </ControlButton>
+        </div>
       </div>
     </section>
   );
@@ -84,14 +93,19 @@ export function GameControls({
 function ControlButton({
   children,
   disabled,
+  active = false,
+  muted = false,
   onClick,
   testId,
-}: Readonly<{ children: React.ReactNode; disabled?: boolean; onClick: () => void; testId: string }>) {
+}: Readonly<{ children: React.ReactNode; disabled?: boolean; active?: boolean; muted?: boolean; onClick: () => void; testId: string }>) {
   return (
     <button
       type="button"
       data-testid={testId}
-      className="min-h-11 rounded-md border border-slate-300 bg-slate-950 px-3 py-2 text-sm font-semibold text-white outline-none transition hover:bg-slate-800 focus-visible:ring-4 focus-visible:ring-cyan-300 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
+      className={[
+        active ? 'okey-button' : muted ? 'okey-button-ghost' : 'okey-button-secondary',
+        'min-h-11 px-3 py-2 text-center text-xs leading-tight sm:text-sm',
+      ].join(' ')}
       disabled={disabled}
       onClick={onClick}
     >

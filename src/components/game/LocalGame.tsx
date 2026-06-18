@@ -487,7 +487,7 @@ export function LocalGame() {
   }
 
   return (
-    <div className="mx-auto grid w-full min-w-0 max-w-7xl gap-4 px-3 py-4 sm:px-5 lg:py-6">
+    <div className="okey-page-shell grid w-full min-w-0 gap-4 lg:py-6">
       <div className="grid gap-3 xl:grid-cols-[1fr_auto] xl:items-start">
         <GameStatus state={localState.game} actionHint={actionHint} />
         <DifficultySelector
@@ -874,20 +874,20 @@ function DifficultySelector({
   const options: readonly BotDifficulty[] = ['easy', 'medium', 'hard'];
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-3 text-slate-950 shadow-sm" aria-label={de.game.botDifficulty}>
+    <section className="okey-card rounded-2xl p-3" aria-label={de.game.botDifficulty}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="text-xs font-semibold uppercase tracking-wide text-emerald-700">{de.game.botDifficulty}</div>
-          <div className="text-xs text-slate-500">{de.game.nextGameDifficulty}</div>
+          <div className="okey-eyebrow">{de.game.botDifficulty}</div>
+          <div className="text-xs font-semibold text-[#72573d]">{de.game.nextGameDifficulty}</div>
         </div>
-        <div className="inline-grid grid-cols-3 rounded-md border border-slate-200 bg-slate-50 p-1">
+        <div className="inline-grid grid-cols-3 rounded-xl border border-[#7a4b25]/15 bg-[#fffaf0] p-1 shadow-inner">
           {options.map((difficulty) => (
             <button
               key={difficulty}
               type="button"
               className={[
-                'rounded px-3 py-2 text-xs font-bold outline-none transition focus-visible:ring-4 focus-visible:ring-cyan-300',
-                value === difficulty ? 'bg-slate-950 text-white' : 'text-slate-700 hover:bg-white',
+                'rounded-lg px-3 py-2 text-xs font-black outline-none transition focus-visible:ring-4 focus-visible:ring-[#20b9a7]/35',
+                value === difficulty ? 'bg-[#07523f] text-[#fff8ea] shadow-sm' : 'text-[#72573d] hover:bg-white',
               ].join(' ')}
               onClick={() => onChange(difficulty)}
             >
@@ -908,9 +908,9 @@ function BotAnalysis({
   activePlayerName: string | null;
 }>) {
   return (
-    <details className="rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-950 shadow-sm">
-      <summary className="cursor-pointer font-bold">{de.game.botAnalysis}</summary>
-      <div className="mt-3 grid gap-2 text-slate-700">
+    <details className="okey-card rounded-2xl p-3 text-sm">
+      <summary className="cursor-pointer font-black text-[#3b2415]">{de.game.botAnalysis}</summary>
+      <div className="mt-3 grid gap-2 font-semibold text-[#72573d]">
         {activePlayerName ? <p>{activePlayerName}: {de.game.botThinking}</p> : null}
         {decision ? (
           <>

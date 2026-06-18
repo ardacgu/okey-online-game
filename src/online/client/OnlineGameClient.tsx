@@ -412,25 +412,31 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   }, []);
 
   return (
-    <main className="min-h-screen bg-[#e8f0ec] px-3 py-4 text-slate-950">
-      <section className="mx-auto max-w-6xl">
+    <main className="okey-page">
+      <section className="okey-page-shell max-w-6xl">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-wide text-emerald-700">Online-Spiel</p>
-            <h1 className="text-3xl font-black tracking-normal">{game?.roomCode ?? gameId}</h1>
+            <p className="okey-eyebrow">Online-Spiel</p>
+            <h1 className="text-3xl font-black tracking-tight text-[#23180f]">{game?.roomCode ?? gameId}</h1>
           </div>
-          <Link className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-bold" href="/online">
+          <Link className="okey-button-secondary inline-flex items-center justify-center px-4 py-2 text-sm" href="/online">
             Online-Lobby
           </Link>
         </div>
-        <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-600" aria-live="polite">
+        <p className="mt-3 text-xs font-black uppercase tracking-[0.12em] text-[#72573d]" aria-live="polite">
           Verbindung: {realtime.status}
         </p>
         <div className="mt-4 grid gap-3 md:grid-cols-4">
           {game?.players.map((player) => (
-            <div key={player.id} className={player.id === game.activePlayerId ? 'rounded-lg border-2 border-cyan-500 bg-white p-3' : 'rounded-lg border border-slate-200 bg-white p-3'}>
-              <p className="text-sm font-black">{player.name}</p>
-              <p className="text-xs font-semibold text-slate-600">
+            <div
+              key={player.id}
+              className={[
+                'okey-card rounded-2xl p-3',
+                player.id === game.activePlayerId ? 'ring-2 ring-[#20b9a7]/70' : '',
+              ].join(' ')}
+            >
+              <p className="text-sm font-black text-[#23180f]">{player.name}</p>
+              <p className="text-xs font-semibold text-[#72573d]">
                 Platz {player.seatIndex + 1} · {player.handCount} Steine · {player.connected ? 'online' : 'getrennt'}
               </p>
             </div>
@@ -475,32 +481,36 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
               }
             />
           ) : (
-            <div className="rounded-lg border border-slate-200 bg-white p-3">
-              <p className="px-1 text-sm font-black">Spielstand wird geladen.</p>
+            <div className="okey-card rounded-2xl p-3">
+              <p className="px-1 text-sm font-black text-[#23180f]">Spielstand wird geladen.</p>
             </div>
           )}
-          <div className="rounded-lg border border-slate-200 bg-white p-4">
-            <p className="text-sm font-black">Aktionen</p>
+          <div className="okey-card rounded-2xl p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="okey-eyebrow">Aktionen</p>
+                <p className="text-xs font-semibold text-[#72573d]">Version {game?.version ?? '-'} · {game?.phase ?? 'laden'}</p>
+              </div>
+            </div>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
             <button
-              className="mt-3 w-full rounded-md bg-slate-950 px-4 py-3 text-sm font-bold text-white disabled:opacity-40"
+              className="okey-button w-full px-4 py-3 text-sm"
               disabled={!canDiscard}
               onClick={discardSelectedAction}
             >
               Ausgewaehlten Stein ablegen
             </button>
             <button
-              className="mt-2 w-full rounded-md border border-slate-300 px-4 py-3 text-sm font-bold disabled:opacity-40"
+              className="okey-button-secondary w-full px-4 py-3 text-sm"
               disabled={!canDiscard}
               onClick={declareSelectedWinAction}
             >
               Ablegen und Okey melden
             </button>
-            <p className="mt-3 text-sm text-slate-600" aria-live="polite">
-              Version {game?.version ?? '-'} · {game?.phase ?? 'laden'}
-            </p>
+            </div>
           </div>
         </div>
-        <p className="mt-3 min-h-5 text-sm font-semibold text-rose-700" aria-live="polite">
+        <p className="mt-3 min-h-5 text-sm font-semibold text-[#b9312d]" aria-live="polite">
           {message}
         </p>
         {dragPreview ? <OnlineDragPreview preview={dragPreview} /> : null}

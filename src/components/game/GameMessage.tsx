@@ -8,8 +8,8 @@ export function GameMessage({ message }: GameMessageProps) {
   return (
     <div
       className={[
-        'min-h-12 rounded-lg border px-4 py-3 text-sm',
-        message ? 'border-amber-300 bg-amber-50 text-amber-950' : 'border-slate-200 bg-white text-slate-500',
+        'min-h-12 rounded-2xl border px-4 py-3 text-sm shadow-sm',
+        message ? 'border-[#d9a04d]/45 bg-[#fff3cf] text-[#563313]' : 'border-[#7a4b25]/12 bg-[#fffaf0] text-[#72573d]',
       ].join(' ')}
       aria-live="polite"
     >

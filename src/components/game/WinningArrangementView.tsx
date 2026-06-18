@@ -9,7 +9,7 @@ type WinningArrangementViewProps = Readonly<{
 export function WinningArrangementView({ arrangement }: WinningArrangementViewProps) {
   return (
     <div className="grid gap-3">
-      <h3 className="text-base font-bold text-slate-950">{de.game.standardWin}</h3>
+      <h3 className="text-base font-black text-[#23180f]">{de.game.standardWin}</h3>
       <div className="grid gap-3 sm:grid-cols-2">
         {arrangement.melds.map((meld) => (
           <MeldView key={meld.tiles.map((tile) => tile.id).join('|')} meld={meld} />

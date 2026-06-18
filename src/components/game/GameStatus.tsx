@@ -9,24 +9,26 @@ type GameStatusProps = Readonly<{
 
 export function GameStatus({ state, actionHint }: GameStatusProps) {
   return (
-    <aside className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 text-slate-950 shadow-sm">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">{de.game.localTitle}</p>
-        <h1 className="mt-1 text-2xl font-bold">{de.common.appName}</h1>
+    <aside className="okey-card grid gap-3 rounded-2xl p-4 lg:grid-cols-[180px_minmax(0,1fr)]">
+      <div className="lg:row-span-2">
+        <p className="okey-eyebrow">{de.game.localTitle}</p>
+        <h1 className="mt-1 text-2xl font-black tracking-tight">{de.common.appName}</h1>
       </div>
-      <dl className="grid grid-cols-2 gap-2 text-sm">
+      <dl className="grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
         <StatusItem label={de.game.turn} value={String(state.turnNumber)} />
         <StatusItem label={de.game.phase} value={de.game.phases[state.phase]} />
         <StatusItem label={de.game.indicatorTile} value={getTileLabel(state.indicatorTile)} />
         <StatusItem label={de.game.okeyTile} value={getOkeyLabel(state.okeyTile)} />
       </dl>
-      <div className="rounded-lg bg-slate-950 p-3 text-sm text-white">
-        <div className="text-xs font-semibold uppercase tracking-wide text-white/60">{de.game.lastMove}</div>
-        <p className="mt-1">{state.lastAction.message}</p>
-      </div>
-      <div className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-950">
-        <div className="text-xs font-semibold uppercase tracking-wide text-emerald-700">{de.game.actionHint}</div>
-        <p className="mt-1">{actionHint}</p>
+      <div className="grid gap-2 md:grid-cols-2 lg:col-start-2">
+        <div className="rounded-xl bg-[#2c1c12] p-3 text-sm text-[#fff8ea] shadow-inner">
+          <div className="text-[10px] font-black uppercase tracking-[0.12em] text-[#fff8ea]/58">{de.game.lastMove}</div>
+          <p className="mt-1 leading-6">{state.lastAction.message}</p>
+        </div>
+        <div className="rounded-xl border border-[#20b9a7]/20 bg-[#e6fbf5] p-3 text-sm text-[#053c33]">
+          <div className="text-[10px] font-black uppercase tracking-[0.12em] text-[#0b6c5d]">{de.game.actionHint}</div>
+          <p className="mt-1 leading-6">{actionHint}</p>
+        </div>
       </div>
     </aside>
   );
@@ -34,9 +36,9 @@ export function GameStatus({ state, actionHint }: GameStatusProps) {
 
 function StatusItem({ label, value }: Readonly<{ label: string; value: string }>) {
   return (
-    <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
-      <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</dt>
-      <dd className="mt-1 font-semibold">{value}</dd>
+    <div className="rounded-xl border border-[#7a4b25]/15 bg-[#fffaf0] px-3 py-2 shadow-inner">
+      <dt className="text-[10px] font-black uppercase tracking-[0.12em] text-[#72573d]">{label}</dt>
+      <dd className="mt-1 font-black text-[#23180f]">{value}</dd>
     </div>
   );
 }

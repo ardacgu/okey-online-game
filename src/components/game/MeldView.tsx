@@ -13,8 +13,8 @@ export function MeldView({ meld, pair }: MeldViewProps) {
   const assignments = pair?.jokerAssignments ?? meld?.jokerAssignments ?? [];
 
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-3">
-      <h3 className="text-sm font-bold text-slate-950">{title}</h3>
+    <section className="rounded-2xl border border-[#7a4b25]/12 bg-[#fffaf0] p-3 shadow-sm">
+      <h3 className="text-sm font-black text-[#3b2415]">{title}</h3>
       <div className="mt-2 flex flex-wrap gap-2">
         {resolvedTiles.map((resolved) => (
           <div key={resolved.tile.id} className="grid gap-1">
@@ -28,7 +28,7 @@ export function MeldView({ meld, pair }: MeldViewProps) {
         ))}
       </div>
       {assignments.length > 0 ? (
-        <ul className="mt-2 grid gap-1 text-xs text-slate-600">
+        <ul className="mt-2 grid gap-1 text-xs font-semibold text-[#72573d]">
           {assignments.map((assignment) => (
             <li key={assignment.tileId}>
               {assignment.tileId}: {assignment.represents.color} {assignment.represents.number}

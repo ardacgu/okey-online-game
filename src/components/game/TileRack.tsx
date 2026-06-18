@@ -81,17 +81,17 @@ export function TileRack({ tiles, selectedTileId, disabled, invalidTileIds = [],
   };
 
   return (
-    <section className="rounded-xl border border-[#8f5f2c] bg-[#b98746] p-3 shadow-xl" aria-label={de.game.yourRack}>
-      <div className="mb-2 flex items-center justify-between gap-3 text-white">
-        <h2 className="text-sm font-bold">{de.game.yourRack}</h2>
-        <span className="text-xs text-white/80">{tiles.length} Steine</span>
+    <section className="okey-wood rounded-2xl border border-[#4a2a19]/30 p-3 shadow-xl" aria-label={de.game.yourRack}>
+      <div className="mb-2 flex items-center justify-between gap-3 text-[#fff8ea]">
+        <h2 className="text-sm font-black tracking-wide">{de.game.yourRack}</h2>
+        <span className="rounded-full bg-[#fff8ea]/16 px-2.5 py-1 text-xs font-bold text-[#fff8ea]/90">{tiles.length} Steine</span>
       </div>
-      <div className="overflow-x-auto pb-1">
+      <div className="overflow-x-auto rounded-xl border border-[#3e2112]/25 bg-[#3a1d0f]/[0.18] p-2 pb-1 shadow-inner">
         <div className="grid min-w-max gap-2">
           {rows.map((row, rowIndex) => (
             <div
               key={rowIndex}
-              className="flex min-h-16 gap-2 sm:min-h-20"
+              className="flex min-h-16 gap-2 rounded-lg bg-[#fff8ea]/8 p-1 sm:min-h-20"
               data-drop-target="rack"
               data-rack-row={rowIndex}
               onPointerUp={handlePointerUp}
@@ -115,10 +115,10 @@ export function TileRack({ tiles, selectedTileId, disabled, invalidTileIds = [],
                     <button
                       type="button"
                       className={[
-                        'my-1 w-3 shrink-0 rounded-full border outline-none transition focus-visible:ring-4 focus-visible:ring-cyan-300',
+                        'my-1 w-3 shrink-0 rounded-full border outline-none transition focus-visible:ring-4 focus-visible:ring-[#20b9a7]/35',
                         rackLayout.groupBoundaries?.[rowIndex as RackRow]?.includes(index + 1)
-                          ? 'border-emerald-950 bg-emerald-100'
-                          : 'border-[#8f5f2c] bg-[#8f5f2c]/30 hover:bg-white/30',
+                          ? 'border-[#073d33] bg-[#20b9a7]'
+                          : 'border-[#3e2112]/30 bg-[#3e2112]/20 hover:bg-[#fff8ea]/[0.36]',
                       ].join(' ')}
                       aria-label={'Gruppengrenze nach Stein ' + (index + 1) + ' in Reihe ' + (rowIndex + 1)}
                       disabled={disabled}
