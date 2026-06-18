@@ -81,17 +81,17 @@ export function TileRack({ tiles, selectedTileId, disabled, invalidTileIds = [],
   };
 
   return (
-    <section className="okey-wood rounded-[1.35rem] border border-[#4a2a19]/35 p-3 shadow-xl" aria-label={de.game.yourRack}>
+    <section className="okey-player-rack okey-wood rounded-[1.35rem] border border-[#4a2a19]/35 p-3 shadow-xl" aria-label={de.game.yourRack}>
       <div className="mb-2 flex items-center justify-between gap-3 text-[#fff8ea]">
         <h2 className="text-sm font-black tracking-wide">{de.game.yourRack}</h2>
         <span className="rounded-full bg-[#fff8ea]/16 px-2.5 py-1 text-xs font-bold text-[#fff8ea]/90">{tiles.length} Steine</span>
       </div>
-      <div className="overflow-x-auto rounded-[1rem] border border-[#3e2112]/25 bg-[#3a1d0f]/[0.2] p-2 pb-1 shadow-inner">
+      <div className="okey-rack-bed overflow-x-auto rounded-[1rem] border border-[#3e2112]/25 p-2 pb-1 shadow-inner">
         <div className="grid min-w-max gap-2">
           {rows.map((row, rowIndex) => (
             <div
               key={rowIndex}
-              className="flex min-h-16 gap-2 rounded-lg bg-[#fff8ea]/8 p-1 sm:min-h-20"
+              className="okey-rack-row flex min-h-16 gap-2 rounded-lg p-1 sm:min-h-20"
               data-drop-target="rack"
               data-rack-row={rowIndex}
               onPointerUp={handlePointerUp}

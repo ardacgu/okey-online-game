@@ -49,9 +49,21 @@ export function GameTable({
   const { left: leftPlayer, top: topPlayer, right: rightPlayer } = getRelativeTablePositions(state.players, humanPlayer.id);
 
   return (
-    <section className="okey-table-shell grid w-full min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-4 overflow-hidden p-3 sm:p-5">
-      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[190px_minmax(0,1fr)_190px]">
-        <div className="order-2 min-w-0 lg:order-1">
+    <section className="okey-table-shell w-full min-w-0 max-w-full overflow-hidden p-3 sm:p-5">
+      <div className="okey-table-grid">
+        <div className="okey-table-area-top">
+          <PlayerSeat
+            player={topPlayer}
+            discardPile={state.discardPiles[topPlayer.id] ?? []}
+            active={state.activePlayerId === topPlayer.id}
+            position="top"
+            discardInteractive={canTakeDiscard && topPlayer.id === previousPlayerId}
+            onTakeDiscard={onTakeDiscard}
+            onStartDiscardDrag={onStartDiscardDrag}
+          />
+        </div>
+
+        <div className="okey-table-area-left">
           <PlayerSeat
             player={leftPlayer}
             discardPile={state.discardPiles[leftPlayer.id] ?? []}
@@ -63,41 +75,30 @@ export function GameTable({
           />
         </div>
 
-        <div className="order-1 grid min-w-0 gap-3 lg:order-2">
-          <PlayerSeat
-            player={topPlayer}
-            discardPile={state.discardPiles[topPlayer.id] ?? []}
-            active={state.activePlayerId === topPlayer.id}
-            position="top"
-            discardInteractive={canTakeDiscard && topPlayer.id === previousPlayerId}
-            onTakeDiscard={onTakeDiscard}
-            onStartDiscardDrag={onStartDiscardDrag}
-          />
-          <div className="okey-felt relative min-h-[320px] overflow-hidden rounded-[1.5rem] p-4 sm:min-h-[390px] sm:p-5">
-            <div className="pointer-events-none absolute inset-4 rounded-[2rem] border-[14px] border-[#b8753c]/85 shadow-[inset_0_0_0_2px_rgba(74,42,25,0.35),0_12px_30px_rgba(0,0,0,0.2)] sm:inset-5 sm:border-[18px]" aria-hidden="true" />
-            <div className="pointer-events-none absolute inset-12 rounded-[2rem] border border-[#fff8ea]/12" aria-hidden="true" />
-            <div className="relative z-10 grid min-h-[290px] place-items-center gap-4 sm:min-h-[345px] sm:grid-cols-[minmax(0,0.9fr)_auto_minmax(0,0.9fr)]">
-              <div className="justify-self-center">
+        <div className="okey-table-area-center">
+          <div className="okey-felt okey-center-felt relative overflow-hidden rounded-[2rem] p-4 sm:p-6">
+            <div className="okey-felt-rail" aria-hidden="true" />
+            <div className="okey-felt-inner" aria-hidden="true" />
+            <div className="okey-center-layout">
+              <div className="okey-draw-station">
                 <DrawPile remaining={state.drawPile.length} enabled={canDraw} onDraw={onDraw} onPointerDown={onStartDrawDrag} />
               </div>
-              <div className="okey-panel flex min-w-40 flex-col items-center gap-3 rounded-[1.35rem] px-6 py-5 text-center">
-                <span className="text-[10px] font-black uppercase tracking-[0.14em] text-[#fff8ea]/60">{de.game.indicatorTile}</span>
+              <div className="okey-indicator-station">
+                <span className="text-[10px] font-black uppercase tracking-[0.14em] text-[#fff8ea]/62">{de.game.indicatorTile}</span>
                 <TileView tile={state.indicatorTile} />
-                <span className="text-[10px] font-black uppercase tracking-[0.14em] text-[#fff8ea]/60">{de.game.okeyTile}</span>
+                <span className="text-[10px] font-black uppercase tracking-[0.14em] text-[#fff8ea]/62">{de.game.okeyTile}</span>
                 <strong className="rounded-full bg-[#fff8ea]/12 px-3 py-1 text-sm text-[#fff8ea]">{getOkeyLabel(state.okeyTile)}</strong>
               </div>
-              <div className="okey-panel w-full max-w-52 justify-self-center rounded-[1.25rem] p-3 text-center text-sm">
-                <div className="text-[10px] font-black uppercase tracking-[0.14em] text-[#fff8ea]/60">{de.game.selectedTile}</div>
-                <div className="mt-1 min-h-5 truncate font-bold text-[#fff8ea]">{selectedTileId ? sortedHumanTiles.find((tile) => tile.id === selectedTileId)?.id : de.game.noSelectedTile}</div>
-                <div className="mt-3 grid gap-2">
+              <div className="okey-table-bank" data-drop-target="declareWin">
+                <span className="text-[10px] font-black uppercase tracking-[0.14em] text-[#fff8ea]/62">{de.game.selectedTile}</span>
+                <strong className="mt-1 min-h-5 max-w-40 truncate text-sm text-[#fff8ea]">
+                  {selectedTileId ? sortedHumanTiles.find((tile) => tile.id === selectedTileId)?.id : de.game.noSelectedTile}
+                </strong>
+                <div className="mt-3 grid w-full gap-2 sm:grid-cols-2">
                   <button
                     type="button"
                     data-testid="table-discard-selected"
-                    data-drop-target="discard"
-                    className={[
-                      'okey-button px-3 py-2 text-xs disabled:cursor-not-allowed',
-                      activeDropTarget.type === 'discard' ? 'ring-4 ring-[#f6c66b]' : '',
-                    ].join(' ')}
+                    className="okey-button-secondary px-3 py-2 text-xs disabled:cursor-not-allowed"
                     disabled={!canDiscard}
                     onClick={onDiscardSelected}
                   >
@@ -106,9 +107,8 @@ export function GameTable({
                   <button
                     type="button"
                     data-testid="table-declare-win"
-                    data-drop-target="declareWin"
                     className={[
-                      'okey-button-secondary px-3 py-2 text-xs disabled:cursor-not-allowed',
+                      'okey-button px-3 py-2 text-xs disabled:cursor-not-allowed',
                       activeDropTarget.type === 'declareWin' ? 'ring-4 ring-[#20b9a7]/70' : '',
                     ].join(' ')}
                     disabled={!canDiscard}
@@ -122,7 +122,7 @@ export function GameTable({
           </div>
         </div>
 
-        <div className="order-3 min-w-0">
+        <div className="okey-table-area-right">
           <PlayerSeat
             player={rightPlayer}
             discardPile={state.discardPiles[rightPlayer.id] ?? []}
@@ -133,21 +133,24 @@ export function GameTable({
             onStartDiscardDrag={onStartDiscardDrag}
           />
         </div>
-      </div>
 
-      <div className="min-w-0">
-        <PlayerSeat
-          player={humanPlayer}
-          discardPile={state.discardPiles[humanPlayer.id] ?? []}
-          active={state.activePlayerId === humanPlayer.id}
-          position="bottom"
-          discardInteractive={canTakeDiscard && humanPlayer.id === previousPlayerId}
-          discardDropEnabled={canDropRackTile}
-          discardDropTarget={activeDropTarget.type === 'discard'}
-          onTakeDiscard={onTakeDiscard}
-          onStartDiscardDrag={onStartDiscardDrag}
-        />
-        <div className="mt-3">{humanRack}</div>
+        <div className="okey-table-area-bottom">
+          <PlayerSeat
+            player={humanPlayer}
+            discardPile={state.discardPiles[humanPlayer.id] ?? []}
+            active={state.activePlayerId === humanPlayer.id}
+            position="bottom"
+            discardInteractive={canTakeDiscard && humanPlayer.id === previousPlayerId}
+            discardDropEnabled={canDropRackTile}
+            discardDropTarget={activeDropTarget.type === 'discard'}
+            onTakeDiscard={onTakeDiscard}
+            onStartDiscardDrag={onStartDiscardDrag}
+          />
+        </div>
+
+        <div className="okey-table-area-rack">
+          {humanRack}
+        </div>
       </div>
     </section>
   );

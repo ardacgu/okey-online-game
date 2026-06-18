@@ -78,7 +78,7 @@ function TileFace({ tile }: Readonly<{ tile: Tile }>) {
 
   return (
     <>
-      <span className="text-2xl leading-none drop-shadow-sm sm:text-[1.7rem]">{tile.number}</span>
+      <span className="text-[1.65rem] leading-none drop-shadow-sm sm:text-[1.95rem]">{tile.number}</span>
       <span className="mt-1 rounded-full bg-current/10 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide">{getTileShortLabel(tile).slice(0, 1)}</span>
     </>
   );

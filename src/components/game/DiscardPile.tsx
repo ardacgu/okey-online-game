@@ -22,7 +22,7 @@ export function DiscardPile({ tiles, compact = false, interactive = false, disab
   );
 
   return (
-    <div className={compact ? 'flex items-center gap-2' : 'flex flex-col items-center gap-2'}>
+    <div className={['okey-discard-pad', compact ? 'flex items-center gap-2' : 'flex flex-col items-center gap-2'].join(' ')}>
       <span className="text-[10px] font-black uppercase tracking-[0.12em] text-[#fff8ea]/68">{de.game.discardPile}</span>
       {interactive && topTile ? (
         <button

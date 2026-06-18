@@ -31,21 +31,47 @@
   box-sizing: border-box;
 }
 
+html {
+  min-height: 100%;
+  background: #241207;
+}
+
 body {
+  position: relative;
+  isolation: isolate;
   min-height: 100vh;
-  background-color: #f3eadc;
-  background-image:
-    linear-gradient(rgba(41, 22, 9, 0.18), rgba(255, 248, 234, 0.24)),
-    url('/images/okey-background.png'),
-    radial-gradient(circle at 18% 12%, rgba(32, 185, 167, 0.22), transparent 28rem),
-    radial-gradient(circle at 82% 16%, rgba(217, 160, 77, 0.28), transparent 25rem),
-    linear-gradient(135deg, #fbf3e5 0%, #f4e1c3 42%, #e9d2ac 100%);
-  background-position: center center, center center, 18% 12%, 82% 16%, center center;
-  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
-  background-size: auto, cover, auto, auto, cover;
-  background-attachment: scroll, fixed, scroll, scroll, scroll;
+  background: #f3eadc;
   color: var(--foreground);
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+body::before,
+body::after {
+  position: fixed;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+}
+
+body::before {
+  z-index: 0;
+  background-image: url('/images/okey-background.png');
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
+body::after {
+  z-index: 0;
+  background:
+    linear-gradient(120deg, rgba(255, 248, 234, 0.62), rgba(255, 248, 234, 0.38) 48%, rgba(26, 92, 75, 0.18)),
+    radial-gradient(circle at 18% 12%, rgba(32, 185, 167, 0.2), transparent 28rem),
+    radial-gradient(circle at 82% 16%, rgba(217, 160, 77, 0.24), transparent 25rem);
+}
+
+body > *:not(script) {
+  position: relative;
+  z-index: 1;
 }
 
 button,
@@ -55,16 +81,9 @@ input {
 
 .okey-page {
   min-height: 100vh;
-  background-color: rgba(255, 248, 234, 0.5);
-  background-image:
-    linear-gradient(120deg, rgba(255, 248, 234, 0.68), rgba(255, 248, 234, 0.44) 48%, rgba(26, 92, 75, 0.2)),
-    url('/images/okey-background.png'),
-    repeating-linear-gradient(90deg, rgba(88, 48, 24, 0.055) 0 1px, transparent 1px 24px),
-    repeating-linear-gradient(0deg, rgba(88, 48, 24, 0.035) 0 1px, transparent 1px 28px);
-  background-position: center center, center center, left top, left top;
-  background-repeat: no-repeat, no-repeat, repeat, repeat;
-  background-size: auto, cover, auto, auto;
-  background-attachment: scroll, fixed, scroll, scroll;
+  background:
+    repeating-linear-gradient(90deg, rgba(88, 48, 24, 0.045) 0 1px, transparent 1px 24px),
+    repeating-linear-gradient(0deg, rgba(88, 48, 24, 0.03) 0 1px, transparent 1px 28px);
   color: var(--okey-ink);
 }
 
@@ -193,12 +212,16 @@ input {
 
 .okey-table-shell {
   border: 1px solid rgba(72, 43, 22, 0.34);
-  border-radius: 1.75rem;
+  border-radius: 2.25rem;
   background:
     radial-gradient(circle at 50% 0%, rgba(255, 216, 133, 0.2), transparent 30%),
+    radial-gradient(ellipse at center, rgba(84, 39, 16, 0.16), transparent 62%),
     linear-gradient(135deg, rgba(255, 210, 122, 0.2), transparent 28%),
-    linear-gradient(180deg, #87512c 0%, #5c321f 100%);
-  box-shadow: var(--okey-shadow), inset 0 3px rgba(255, 224, 154, 0.34), inset 0 -18px 30px rgba(54, 27, 12, 0.3);
+    linear-gradient(180deg, #9d6234 0%, #6b3b22 48%, #472314 100%);
+  box-shadow:
+    var(--okey-shadow),
+    inset 0 4px rgba(255, 224, 154, 0.38),
+    inset 0 -24px 34px rgba(54, 27, 12, 0.34);
 }
 
 .okey-felt {
@@ -211,6 +234,150 @@ input {
   box-shadow: inset 0 0 65px rgba(0, 0, 0, 0.32), inset 0 1px rgba(255, 255, 255, 0.18), 0 16px 38px rgba(47, 25, 9, 0.2);
 }
 
+.okey-table-grid {
+  display: grid;
+  min-width: 0;
+  gap: 0.85rem;
+  grid-template-areas:
+    "top"
+    "left"
+    "center"
+    "right"
+    "bottom"
+    "rack";
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.okey-table-area-top,
+.okey-table-area-left,
+.okey-table-area-right,
+.okey-table-area-bottom,
+.okey-table-area-rack {
+  min-width: 0;
+}
+
+.okey-table-area-top {
+  grid-area: top;
+  justify-self: stretch;
+}
+
+.okey-table-area-left {
+  grid-area: left;
+}
+
+.okey-table-area-center {
+  grid-area: center;
+  min-width: 0;
+}
+
+.okey-table-area-right {
+  grid-area: right;
+}
+
+.okey-table-area-bottom {
+  grid-area: bottom;
+  justify-self: stretch;
+}
+
+.okey-table-area-rack {
+  grid-area: rack;
+}
+
+@media (min-width: 1024px) {
+  .okey-table-grid {
+    align-items: center;
+    grid-template-areas:
+      ". top ."
+      "left center right"
+      ". bottom ."
+      ". rack .";
+    grid-template-columns: minmax(180px, 220px) minmax(0, 1fr) minmax(180px, 220px);
+    grid-template-rows: auto minmax(410px, auto) auto auto;
+  }
+
+  .okey-table-area-top,
+  .okey-table-area-bottom,
+  .okey-table-area-rack {
+    justify-self: center;
+    width: min(100%, 42rem);
+  }
+}
+
+.okey-center-felt {
+  min-height: 22rem;
+}
+
+@media (min-width: 640px) {
+  .okey-center-felt {
+    min-height: 28rem;
+  }
+}
+
+.okey-felt-rail {
+  position: absolute;
+  inset: 1rem;
+  border: 1rem solid rgba(184, 117, 60, 0.88);
+  border-radius: 2.25rem;
+  box-shadow:
+    inset 0 0 0 2px rgba(74, 42, 25, 0.34),
+    inset 0 16px 24px rgba(255, 230, 171, 0.14),
+    0 14px 28px rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+}
+
+.okey-felt-inner {
+  position: absolute;
+  inset: 3.9rem;
+  border: 1px solid rgba(255, 248, 234, 0.16);
+  border-radius: 1.7rem;
+  box-shadow: inset 0 0 42px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+}
+
+.okey-center-layout {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  min-height: 19rem;
+  place-items: center;
+  gap: 1rem;
+}
+
+@media (min-width: 760px) {
+  .okey-center-layout {
+    grid-template-columns: minmax(0, 0.85fr) auto minmax(0, 0.85fr);
+    min-height: 24rem;
+  }
+}
+
+.okey-draw-station,
+.okey-indicator-station,
+.okey-table-bank {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.okey-indicator-station,
+.okey-table-bank {
+  min-width: 10.5rem;
+  flex-direction: column;
+  gap: 0.65rem;
+  border: 1px solid rgba(255, 248, 234, 0.18);
+  border-radius: 1.35rem;
+  background:
+    linear-gradient(180deg, rgba(24, 31, 18, 0.34), rgba(6, 66, 52, 0.28)),
+    radial-gradient(circle at 50% 0%, rgba(255, 248, 234, 0.1), transparent 60%);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.16), 0 18px 34px rgba(0, 0, 0, 0.16);
+  color: #fff8ea;
+  padding: 1rem;
+  text-align: center;
+}
+
+.okey-table-bank {
+  width: min(100%, 18rem);
+}
+
 .okey-wood {
   background:
     linear-gradient(90deg, rgba(255, 224, 154, 0.16), transparent 20%, rgba(255, 224, 154, 0.14) 58%, transparent),
@@ -219,19 +386,114 @@ input {
   box-shadow: inset 0 2px rgba(255, 238, 190, 0.34), inset 0 -8px 16px rgba(54, 27, 12, 0.3), 0 12px 28px rgba(54, 27, 12, 0.18);
 }
 
+.okey-seat {
+  border: 1px solid rgba(255, 248, 234, 0.16);
+  border-radius: 1.15rem;
+  background:
+    linear-gradient(180deg, rgba(41, 23, 13, 0.44), rgba(6, 58, 48, 0.34)),
+    radial-gradient(circle at 50% 0%, rgba(255, 248, 234, 0.09), transparent 58%);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.12), 0 14px 28px rgba(0, 0, 0, 0.14);
+}
+
+.okey-seat-opponent {
+  justify-self: stretch;
+}
+
+.okey-seat-human {
+  background:
+    linear-gradient(180deg, rgba(73, 39, 21, 0.5), rgba(8, 66, 54, 0.34)),
+    radial-gradient(circle at 50% 0%, rgba(255, 224, 154, 0.1), transparent 58%);
+}
+
+.okey-seat-active {
+  border-color: rgba(72, 217, 201, 0.72);
+  background:
+    linear-gradient(180deg, rgba(6, 68, 56, 0.74), rgba(5, 49, 41, 0.62)),
+    radial-gradient(circle at 50% 0%, rgba(72, 217, 201, 0.18), transparent 62%);
+}
+
+.okey-seat-drop-target {
+  border-color: rgba(246, 198, 107, 0.9);
+  background:
+    linear-gradient(180deg, rgba(134, 83, 30, 0.58), rgba(7, 66, 53, 0.38)),
+    radial-gradient(circle at 50% 0%, rgba(246, 198, 107, 0.22), transparent 62%);
+}
+
+.okey-opponent-rack,
+.okey-player-rack {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.2rem;
+}
+
+.okey-opponent-rack::before,
+.okey-player-rack::before {
+  position: absolute;
+  inset: 0.45rem 0.65rem auto;
+  height: 0.22rem;
+  border-radius: 999px;
+  background: rgba(255, 231, 174, 0.22);
+  content: "";
+  pointer-events: none;
+}
+
+.okey-player-rack {
+  box-shadow:
+    inset 0 3px rgba(255, 238, 190, 0.36),
+    inset 0 -14px 22px rgba(54, 27, 12, 0.38),
+    0 18px 34px rgba(54, 27, 12, 0.24);
+}
+
+.okey-rack-bed {
+  background:
+    linear-gradient(180deg, rgba(42, 21, 10, 0.32), rgba(255, 248, 234, 0.08)),
+    repeating-linear-gradient(90deg, rgba(255, 248, 234, 0.06) 0 3.35rem, rgba(42, 21, 10, 0.12) 3.35rem 3.55rem);
+}
+
+.okey-rack-row {
+  background:
+    linear-gradient(180deg, rgba(46, 23, 11, 0.3), rgba(255, 248, 234, 0.08)),
+    repeating-linear-gradient(90deg, rgba(255, 248, 234, 0.1) 0 3.25rem, rgba(40, 20, 10, 0.16) 3.25rem 3.45rem);
+  box-shadow: inset 0 2px 6px rgba(27, 14, 7, 0.22), inset 0 -1px rgba(255, 238, 190, 0.13);
+}
+
+.okey-discard-pad {
+  min-width: 5.1rem;
+  justify-content: center;
+  border-radius: 0.9rem;
+  padding: 0.45rem;
+  background: rgba(8, 46, 38, 0.18);
+  box-shadow: inset 0 1px rgba(255, 248, 234, 0.08);
+}
+
 .okey-tile {
+  overflow: hidden;
   background:
     radial-gradient(circle at 32% 18%, rgba(255, 255, 255, 0.9), transparent 32%),
     linear-gradient(145deg, rgba(255, 255, 255, 0.96) 0%, rgba(255, 252, 241, 0.99) 46%, rgba(229, 211, 181, 0.98) 100%);
   box-shadow:
     inset 0 2px 3px rgba(255, 255, 255, 0.92),
-    inset 0 -6px 10px rgba(126, 96, 58, 0.22),
-    0 8px 14px rgba(42, 25, 12, 0.24);
+    inset 0 -7px 11px rgba(126, 96, 58, 0.24),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.42),
+    0 9px 15px rgba(42, 25, 12, 0.24);
+}
+
+.okey-tile::before {
+  position: absolute;
+  inset: 0.25rem 0.25rem auto;
+  height: 0.2rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.58);
+  content: "";
+  pointer-events: none;
 }
 
 .okey-tile-back {
+  position: relative;
+  overflow: hidden;
   background:
     radial-gradient(circle at 30% 18%, rgba(255, 225, 158, 0.34), transparent 30%),
+    radial-gradient(circle at center, rgba(255, 248, 234, 0.16), transparent 32%),
     linear-gradient(145deg, rgba(255, 225, 158, 0.2), transparent 38%),
     repeating-linear-gradient(135deg, rgba(255, 248, 234, 0.12) 0 2px, transparent 2px 8px),
     linear-gradient(160deg, #0a735c 0%, #07523f 100%);
@@ -239,6 +501,14 @@ input {
     inset 0 1px rgba(255, 255, 255, 0.26),
     inset 0 -4px 8px rgba(0, 0, 0, 0.22),
     0 6px 10px rgba(0, 0, 0, 0.2);
+}
+
+.okey-tile-back::after {
+  position: absolute;
+  inset: 0.45rem;
+  border: 1px solid rgba(255, 248, 234, 0.2);
+  border-radius: 0.35rem;
+  content: "";
 }
 
 .okey-brand-logo {

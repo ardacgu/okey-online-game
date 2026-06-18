@@ -33,13 +33,14 @@ export function PlayerSeat({
   return (
     <section
       className={[
-        'min-w-0 rounded-[1rem] px-3 py-3 text-[#fff8ea] transition',
+        'okey-seat min-w-0 px-3 py-3 text-[#fff8ea] transition',
+        'okey-seat-' + position,
         discardDropTarget
-          ? 'border border-[#f6c66b] bg-[#d9a04d]/25 ring-2 ring-[#f6c66b]/85'
+          ? 'okey-seat-drop-target ring-2 ring-[#f6c66b]/85'
           : active
-            ? 'border border-[#48d9c9] bg-[#063e34]/70 ring-2 ring-[#20b9a7]/70'
-            : 'border border-[#fff8ea]/14 bg-black/[0.18]',
-        isHumanSeat ? 'shadow-[inset_0_1px_rgba(255,255,255,0.16),0_10px_22px_rgba(0,0,0,0.18)]' : 'shadow-[inset_0_1px_rgba(255,255,255,0.12)]',
+            ? 'okey-seat-active ring-2 ring-[#20b9a7]/70'
+            : 'okey-seat-idle',
+        isHumanSeat ? 'okey-seat-human' : 'okey-seat-opponent',
       ].join(' ')}
       aria-label={player.name}
       data-player-seat={player.id}
@@ -78,8 +79,8 @@ function OpponentRack({ count, compact }: Readonly<{ count: number; compact: boo
   return (
     <div
       className={[
-        'okey-wood relative shrink-0 rounded-[1rem] border border-[#3e2112]/35 p-2',
-        compact ? 'min-h-36 w-16' : 'w-36 sm:w-48',
+        'okey-opponent-rack okey-wood relative shrink-0 border border-[#3e2112]/35 p-2',
+        compact ? 'min-h-36 w-16' : 'w-40 sm:w-52',
       ].join(' ')}
       aria-label={String(count) + ' verdeckte Steine'}
     >
