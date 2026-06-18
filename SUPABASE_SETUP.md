@@ -49,6 +49,8 @@ supabase gen types typescript --local > src/types/supabase.ts
 
 In this environment, Supabase CLI was not available and Docker was not running, so local SQL/RLS execution was not performed. The current `src/types/supabase.ts` file is a temporary hand-written contract, not generated output.
 
+Existing projects that already applied the first online migration must also apply `20260617202000_service_role_online_storage_privileges.sql`. The profile route writes through the authenticated session, while the authoritative room/game repository writes through the trusted server key. The second migration grants only the app tables and RPCs needed by that server role; it does not change RLS policies and does not grant browser roles broader access.
+
 ## Realtime
 
 Clients subscribe only to private topics:

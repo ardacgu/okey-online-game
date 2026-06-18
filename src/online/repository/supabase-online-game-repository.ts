@@ -3,6 +3,7 @@ import { OnlineGameError } from '../domain/errors';
 import type { OnlineGameEvent, OnlineGameSession, OnlineRoom, OnlineCommandResult, RoomMember, RoomSeat } from '../domain/types';
 import type { OnlineGameRepository, PersistCommandInput } from './online-game-repository';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { logSafeSupabaseError } from '@/lib/supabase/safe-error';
 import { createPersistedGameState, GAME_STATE_SCHEMA_VERSION, parsePersistedGameState } from '../persistence/persisted-game-state';
 import type { Database } from '@/types/supabase';
 import type { Json } from '@/types/supabase-json';
@@ -25,7 +26,7 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
     const { error: roomError } = await this.client.from('online_rooms').insert(toRoomInsert(room));
 
     if (roomError) {
-      throw toOnlineStorageError(roomError.message);
+      throw toOnlineStorageError(roomError);
     }
 
     const members = room.members.map((member) => toMemberInsert(room.roomId, member, findSeatForMember(room, member.memberId)));
@@ -34,7 +35,7 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
       const { error: memberError } = await this.client.from('online_room_members').insert(members);
 
       if (memberError) {
-        throw toOnlineStorageError(memberError.message);
+        throw toOnlineStorageError(memberError);
       }
     }
   }
@@ -43,7 +44,7 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
     const { data, error } = await this.client.from('online_rooms').select('*').eq('room_code', roomCode).maybeSingle();
 
     if (error) {
-      throw toOnlineStorageError(error.message);
+      throw toOnlineStorageError(error);
     }
 
     return data ? this.loadRoom(data.room_id) : null;
@@ -56,7 +57,7 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
     ]);
 
     if (roomError || membersError) {
-      throw toOnlineStorageError(roomError?.message ?? membersError?.message ?? 'Room load failed.');
+      throw toOnlineStorageError(roomError ?? membersError ?? 'Room load failed.');
     }
 
     return room ? fromRoomRows(room, members ?? []) : null;
@@ -66,13 +67,13 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
     const { error: roomError } = await this.client.from('online_rooms').upsert(toRoomInsert(room), { onConflict: 'room_id' });
 
     if (roomError) {
-      throw toOnlineStorageError(roomError.message);
+      throw toOnlineStorageError(roomError);
     }
 
     const { error: deleteError } = await this.client.from('online_room_members').delete().eq('room_id', room.roomId);
 
     if (deleteError) {
-      throw toOnlineStorageError(deleteError.message);
+      throw toOnlineStorageError(deleteError);
     }
 
     const members = room.members.map((member) => toMemberInsert(room.roomId, member, findSeatForMember(room, member.memberId)));
@@ -81,7 +82,7 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
       const { error: memberError } = await this.client.from('online_room_members').insert(members);
 
       if (memberError) {
-        throw toOnlineStorageError(memberError.message);
+        throw toOnlineStorageError(memberError);
       }
     }
   }
@@ -93,7 +94,7 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
     ]);
 
     if (gameError || privateError) {
-      throw toOnlineStorageError(gameError?.message ?? privateError?.message ?? 'Game load failed.');
+      throw toOnlineStorageError(gameError ?? privateError ?? 'Game load failed.');
     }
 
     return game && privateState ? fromGameRows(game, privateState) : null;
@@ -109,7 +110,7 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
     const { error: gameError } = await this.client.from('online_games').upsert(toGameInsert(game), { onConflict: 'game_id' });
 
     if (gameError) {
-      throw toOnlineStorageError(gameError.message);
+      throw toOnlineStorageError(gameError);
     }
 
     const { error: stateError } = await this.client
@@ -117,7 +118,7 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
       .upsert(toPrivateStateInsert(game), { onConflict: 'game_id' });
 
     if (stateError) {
-      throw toOnlineStorageError(stateError.message);
+      throw toOnlineStorageError(stateError);
     }
   }
 
@@ -129,7 +130,7 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
     const { error } = await this.client.from('online_game_events').insert(events.map(toEventInsert));
 
     if (error) {
-      throw toOnlineStorageError(error.message);
+      throw toOnlineStorageError(error);
     }
   }
 
@@ -141,7 +142,7 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
       .order('version', { ascending: true });
 
     if (error) {
-      throw toOnlineStorageError(error.message);
+      throw toOnlineStorageError(error);
     }
 
     return (data ?? []).map(fromEventRow);
@@ -151,7 +152,7 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
     const { data, error } = await this.client.from('online_game_commands').select('*').eq('command_id', commandId).maybeSingle();
 
     if (error) {
-      throw toOnlineStorageError(error.message);
+      throw toOnlineStorageError(error);
     }
 
     return data?.sanitized_result ? (data.sanitized_result as unknown as OnlineCommandResult) : null;
@@ -177,7 +178,7 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
     });
 
     if (error) {
-      throw toOnlineStorageError(error.message);
+      throw toOnlineStorageError(error);
     }
   }
 
@@ -198,7 +199,7 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
     });
 
     if (error) {
-      throw toOnlineStorageError(error.message);
+      throw toOnlineStorageError(error);
     }
 
     return data ? (data as unknown as OnlineCommandResult) : input.result;
@@ -353,7 +354,8 @@ function fromIso(value: string): number {
   return new Date(value).getTime();
 }
 
-function toOnlineStorageError(message: string): OnlineGameError {
-  void message;
+function toOnlineStorageError(error: unknown): OnlineGameError {
+  logSafeSupabaseError('Supabase online storage operation failed', error);
+
   return new OnlineGameError('VALIDATION_ERROR', 'Der persistente Online-Speicher konnte die Aktion nicht ausführen.');
 }

@@ -25,6 +25,12 @@ export function DiscardPile({ tiles, compact = false, interactive = false, disab
           className="rounded-md touch-none outline-none transition hover:-translate-y-1 focus-visible:ring-4 focus-visible:ring-cyan-300 disabled:cursor-not-allowed disabled:opacity-55"
           disabled={disabled}
           onClick={onTakeTop}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              onTakeTop?.();
+            }
+          }}
           onPointerDown={(event) => onPointerDownTop?.(event, topTile)}
         >
           {tile}

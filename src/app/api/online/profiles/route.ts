@@ -1,6 +1,8 @@
 import { shouldUseSupabaseRepository } from '@/lib/supabase/config';
-import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { createCookieSupabaseServerClient } from '@/lib/supabase/server';
+import { logSafeSupabaseError } from '@/lib/supabase/safe-error';
 import { errorJson, getIdentityFromRequest, okJson, readJson } from '@/online/server/http';
+import { OnlineGameError } from '@/online/domain/errors';
 import { assertRecord, parseDisplayName } from '@/online/server/validation';
 
 export async function POST(request: Request) {
@@ -10,7 +12,7 @@ export async function POST(request: Request) {
     const displayName = parseDisplayName(body.displayName);
 
     if (shouldUseSupabaseRepository()) {
-      const supabase = createSupabaseAdminClient();
+      const supabase = await createCookieSupabaseServerClient();
       const { error } = await supabase.from('profiles').upsert(
         {
           user_id: identity.playerId,
@@ -21,7 +23,11 @@ export async function POST(request: Request) {
       );
 
       if (error) {
-        throw new Error('Profil konnte nicht gespeichert werden.');
+        const safeError = logSafeSupabaseError('Supabase profile save failed', error);
+
+        return errorJson(new OnlineGameError('VALIDATION_ERROR', 'Profil konnte nicht gespeichert werden.'), {
+          developmentDetails: safeError,
+        });
       }
     }
 

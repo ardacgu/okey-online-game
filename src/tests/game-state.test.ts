@@ -157,6 +157,34 @@ describe('takePreviousDiscard', () => {
     expect(nextState.discardPiles[previousPlayerId]).toHaveLength(0);
   });
 
+  it('lets the bottom human take exactly the top discard from the left player', () => {
+    const state = createInitialGameState({ random: createSeededRandom() });
+    const previousPlayerId = getPreviousPlayerId(state.players, 'human');
+    const [leftTopDiscard, buriedLeftDiscard, ...drawPile] = state.drawPile;
+    const controlledState = {
+      ...state,
+      activePlayerId: 'human',
+      phase: 'waitingForDraw' as const,
+      drawPile,
+      discardPiles: {
+        ...state.discardPiles,
+        [previousPlayerId]: [buriedLeftDiscard, leftTopDiscard],
+      },
+      players: state.players.map((player) => (player.id === 'human' ? { ...player, hand: player.hand.slice(0, 14) } : player)),
+    };
+
+    expect(previousPlayerId).toBe('opponent-left');
+
+    const nextState = takePreviousDiscard(controlledState, 'human');
+    const nextHuman = nextState.players.find((player) => player.id === 'human');
+
+    expect(nextHuman?.hand).toHaveLength(15);
+    expect(nextHuman?.hand.filter((tile) => tile.id === leftTopDiscard.id)).toHaveLength(1);
+    expect(nextState.discardPiles[previousPlayerId].map((tile) => tile.id)).toEqual([buriedLeftDiscard.id]);
+    expect(nextState.phase).toBe('waitingForDiscard');
+    expect(() => drawTileFromPile(nextState, 'human')).toThrow(InvalidGameActionError);
+  });
+
   it('rejects an empty previous discard pile', () => {
     const state = createStateAfterFirstDiscard();
     const previousPlayerId = getPreviousPlayerId(state.players, state.activePlayerId);

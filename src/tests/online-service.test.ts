@@ -164,9 +164,31 @@ describe('online game commands', () => {
     expect(p2View.takeableDiscard.topTile?.id).toBe(tile.id);
 
     const afterTake = await service.submitGameCommand(command(p2View, 'takePreviousDiscard', 'cmd-2'), players[1]);
+    const afterTakeView = afterTake.game as PlayerGameViewResponse;
 
-    expect(privateHand(afterTake.game as PlayerGameViewResponse, 'p2').at(-1)?.id).toBe(tile.id);
-    expect((afterTake.game as PlayerGameViewResponse).discardPiles.find((pile) => pile.playerId === 'p1')?.topTile).toBeNull();
+    expect(privateHand(afterTakeView, 'p2')).toHaveLength(15);
+    expect(privateHand(afterTakeView, 'p2').filter((candidate) => candidate.id === tile.id)).toHaveLength(1);
+    expect(afterTakeView.discardPiles.find((pile) => pile.playerId === 'p1')?.topTile).toBeNull();
+    expect(afterTakeView.phase).toBe('waitingForDiscard');
+    expect(afterTakeView.version).toBe(p2View.version + 1);
+    await expect(service.submitGameCommand(command(afterTakeView, 'drawFromPile', 'cmd-3'), players[1])).rejects.toMatchObject({
+      code: 'INVALID_COMMAND',
+    });
+    expect((await service.getPlayerGameView(game.gameId, players[1])).version).toBe(afterTakeView.version);
+  });
+
+  it('returns takeableDiscard without foreign hand IDs', async () => {
+    const { service, game } = await createHumanGame();
+    const tile = privateHand(game, 'p1')[0];
+
+    await service.submitGameCommand(command(game, 'discardTile', 'cmd-1', tile.id), players[0]);
+
+    const p2View = await service.getPlayerGameView(game.gameId, players[1]);
+    const opponentViews = p2View.players.filter((player) => player.id !== 'p2');
+
+    expect(p2View.takeableDiscard.topTile?.id).toBe(tile.id);
+    expect(p2View.discardPiles.find((pile) => pile.playerId === 'p1')?.topTile?.id).toBe(tile.id);
+    expect(opponentViews.every((player) => !('hand' in player))).toBe(true);
   });
 
   it('rejects invalid win declarations without changing the version', async () => {
@@ -190,6 +212,26 @@ describe('online game commands', () => {
     expect(first.duplicate).toBe(false);
     expect(second.duplicate).toBe(true);
     expect(second.game?.version).toBe(first.game?.version);
+  });
+
+  it('does not apply a duplicate takePreviousDiscard command twice', async () => {
+    const { service, game } = await createHumanGame();
+    const tile = privateHand(game, 'p1')[0];
+
+    await service.submitGameCommand(command(game, 'discardTile', 'cmd-1', tile.id), players[0]);
+
+    const p2View = await service.getPlayerGameView(game.gameId, players[1]);
+    const takeCommand = command(p2View, 'takePreviousDiscard', 'cmd-take');
+    const first = await service.submitGameCommand(takeCommand, players[1]);
+    const duplicate = await service.submitGameCommand(takeCommand, players[1]);
+    const firstView = first.game as PlayerGameViewResponse;
+    const duplicateView = duplicate.game as PlayerGameViewResponse;
+
+    expect(first.duplicate).toBe(false);
+    expect(duplicate.duplicate).toBe(true);
+    expect(duplicateView.version).toBe(firstView.version);
+    expect(privateHand(duplicateView, 'p2').filter((candidate) => candidate.id === tile.id)).toHaveLength(1);
+    expect(duplicateView.discardPiles.find((pile) => pile.playerId === 'p1')?.topTile).toBeNull();
   });
 
   it('rejects stale expected versions', async () => {

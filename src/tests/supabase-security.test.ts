@@ -62,4 +62,30 @@ describe('Supabase persistence and realtime safety', () => {
     expect(migration).toContain('using (false)');
     expect(migration).not.toContain('online_game_private_states for select\n  to authenticated\n  using (true)');
   });
+
+  it('grants the service role only the app storage privileges needed by server routes', () => {
+    const migration = readFileSync(join(projectRoot, 'supabase/migrations/20260617202000_service_role_online_storage_privileges.sql'), 'utf8');
+
+    expect(migration).toContain('grant select, insert, update on table public.profiles to service_role');
+    expect(migration).toContain('grant select, insert, update, delete on table public.online_rooms to service_role');
+    expect(migration).toContain('grant execute on function public.persist_online_game_command');
+    expect(migration).not.toMatch(/to authenticated/i);
+    expect(migration).not.toMatch(/create policy|alter table .*row level security/i);
+  });
+
+  it('replaces realtime broadcast trigger functions with private signal-only sends', () => {
+    const migration = readFileSync(join(projectRoot, 'supabase/migrations/20260617210000_fix_realtime_broadcast_signal.sql'), 'utf8');
+
+    expect(migration).toContain('create or replace function public.broadcast_room_signal()');
+    expect(migration).toContain('create or replace function public.broadcast_game_signal()');
+    expect(migration).toContain('create or replace function public.broadcast_game_event_signal()');
+    expect(migration).toContain('perform realtime.send');
+    expect(migration).toContain("'room:' ||");
+    expect(migration).toContain("'game:' ||");
+    expect(migration).toContain("'online_update'");
+    expect(migration).toContain('true');
+    expect(migration).not.toContain('realtime.broadcast_changes');
+    expect(migration).not.toMatch(/grant|create policy|row level security/i);
+    expect(migration).not.toMatch(/hand|draw_pile|drawpile|private_state/i);
+  });
 });

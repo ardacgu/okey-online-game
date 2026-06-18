@@ -44,10 +44,15 @@ export function okJson<T>(data: T, status = 200): NextResponse<T> {
   return NextResponse.json(data, { status });
 }
 
-export function errorJson(error: unknown): NextResponse {
+type ErrorJsonOptions = Readonly<{
+  developmentDetails?: unknown;
+}>;
+
+export function errorJson(error: unknown, options: ErrorJsonOptions = {}): NextResponse {
   const onlineError = isOnlineGameError(error)
     ? error
     : new OnlineGameError('VALIDATION_ERROR', error instanceof Error ? error.message : 'Die Aktion konnte nicht ausgefuehrt werden.');
+  const includeDevelopmentDetails = process.env.NODE_ENV !== 'production' && options.developmentDetails !== undefined;
 
   return NextResponse.json(
     {
@@ -56,6 +61,7 @@ export function errorJson(error: unknown): NextResponse {
         code: onlineError.code,
         message: onlineError.message,
       },
+      ...(includeDevelopmentDetails ? { developmentDetails: options.developmentDetails } : {}),
     },
     { status: statusForError(onlineError.code) },
   );

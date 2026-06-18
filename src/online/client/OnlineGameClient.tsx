@@ -1,15 +1,24 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { getTileShortLabel } from '@/lib/tile-format';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRackLayout, removeTileFromRack, type RackLayout } from '@/lib/rack-layout';
+import { hasPassedDragThreshold, type DraggedTile, type PointerPosition, type TableDropTarget } from '@/lib/table-interaction';
+import { GameTable } from '@/components/game/GameTable';
 import { TileRack } from '@/components/game/TileRack';
+import type { GameState, Player, Tile } from '@/types/game';
 import type { PlayerGameView, PlayerGameViewResponse, PrivatePlayerView } from '../domain/types';
 import { onlineAuthHeaders, readOnlineIdentity, type OnlineClientIdentity } from './online-auth-client';
 import { useOnlineRealtime } from './useOnlineRealtime';
 
 type CommandType = 'drawFromPile' | 'takePreviousDiscard' | 'discardTile' | 'discardAndDeclareWin';
+
+type DragSession = Readonly<{
+  pointerId: number;
+  source: DraggedTile;
+  start: PointerPosition;
+  isActive: boolean;
+}>;
 
 export function OnlineGameClient({ gameId }: { gameId: string }) {
   const [identity, setIdentity] = useState<OnlineClientIdentity | null>(null);
@@ -19,6 +28,17 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   const [invalidTileIds, setInvalidTileIds] = useState<readonly string[]>([]);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [dragTarget, setDragTarget] = useState<TableDropTarget>({ type: 'none' });
+  const dragSession = useRef<DragSession | null>(null);
+  const suppressClickRef = useRef(false);
+
+  const syncRackLayoutFromGame = useCallback((nextGame: PlayerGameViewResponse) => {
+    const selfPlayer = nextGame.players.find((player) => player.id === nextGame.selfPlayerId);
+
+    if (selfPlayer && hasHand(selfPlayer)) {
+      setRackLayout((current) => createRackLayout(selfPlayer.hand, current));
+    }
+  }, []);
 
   const loadGame = useCallback(async () => {
     const stored = await readOnlineIdentity();
@@ -35,12 +55,8 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
     });
     const data = await readApiResponse<{ game: PlayerGameViewResponse }>(response);
     setGame(data.game);
-    const selfPlayer = data.game.players.find((player) => player.id === data.game.selfPlayerId);
-
-    if (selfPlayer && hasHand(selfPlayer)) {
-      setRackLayout((current) => createRackLayout(selfPlayer.hand, current));
-    }
-  }, [gameId]);
+    syncRackLayoutFromGame(data.game);
+  }, [gameId, syncRackLayoutFromGame]);
   const realtime = useOnlineRealtime({
     gameId,
     currentVersion: game?.version ?? null,
@@ -68,6 +84,11 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   }, [game]);
   const selectedTile = self?.hand.find((tile) => tile.id === selectedTileId) ?? null;
   const isOwnTurn = Boolean(game && game.activePlayerId === game.selfPlayerId && game.status === 'active');
+  const canDraw = isOwnTurn && game?.phase === 'waitingForDraw';
+  const canTakeDiscard = Boolean(canDraw && game?.takeableDiscard.canTake && game.takeableDiscard.topTile);
+  const canDiscard = Boolean(isOwnTurn && game?.phase === 'waitingForDiscard' && selectedTile);
+  const tableState = useMemo(() => (game ? createOnlineTableState(game) : null), [game]);
+  const tableHuman = tableState?.players.find((player) => player.id === game?.selfPlayerId) ?? null;
 
   async function sendCommand(type: CommandType, tileId?: string) {
     if (!identity || !game) {
@@ -91,6 +112,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
       });
       const data = await readApiResponse<{ game: PlayerGameViewResponse }>(response);
       setGame(data.game);
+      syncRackLayoutFromGame(data.game);
       setSelectedTileId(null);
       setInvalidTileIds([]);
     } catch (error) {
@@ -102,6 +124,190 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
       setBusy(false);
     }
   }
+
+  function runClickAlternative(action: () => void) {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
+
+    action();
+  }
+
+  function drawFromPileAction() {
+    void sendCommand('drawFromPile');
+  }
+
+  function takePreviousDiscardAction() {
+    void sendCommand('takePreviousDiscard');
+  }
+
+  function discardSelectedAction() {
+    if (selectedTile) {
+      void sendCommand('discardTile', selectedTile.id);
+    }
+  }
+
+  function declareWinAction() {
+    if (selectedTile) {
+      void sendCommand('discardAndDeclareWin', selectedTile.id);
+    }
+  }
+
+  function startDrawPileDrag(event: React.PointerEvent<HTMLButtonElement>) {
+    if (!canDraw || busy) {
+      return;
+    }
+
+    startTableDrag(event, {
+      sourceType: 'drawPile',
+      tileId: null,
+      tile: null,
+      originRackPosition: null,
+      isFaceDown: true,
+    });
+  }
+
+  function startPreviousDiscardDrag(event: React.PointerEvent<HTMLButtonElement>, tile: Tile) {
+    if (!canTakeDiscard || busy || tile.id !== game?.takeableDiscard.topTile?.id) {
+      return;
+    }
+
+    startTableDrag(event, {
+      sourceType: 'previousDiscard',
+      tileId: tile.id,
+      tile,
+      originRackPosition: null,
+      isFaceDown: false,
+    });
+  }
+
+  function startTableDrag(event: React.PointerEvent<HTMLButtonElement>, source: DraggedTile) {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragSession.current = {
+      pointerId: event.pointerId,
+      source,
+      start: { x: event.clientX, y: event.clientY },
+      isActive: false,
+    };
+    window.addEventListener('pointermove', handlePointerMove, { passive: false });
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerCancel);
+  }
+
+  function handlePointerMove(event: PointerEvent) {
+    const session = dragSession.current;
+
+    if (!session || session.pointerId !== event.pointerId) {
+      return;
+    }
+
+    const current = { x: event.clientX, y: event.clientY };
+
+    if (!session.isActive && !hasPassedDragThreshold(session.start, current)) {
+      return;
+    }
+
+    if (!session.isActive) {
+      dragSession.current = { ...session, isActive: true };
+      suppressClickRef.current = true;
+    }
+
+    event.preventDefault();
+    setDragTarget(getDropTargetFromPoint(current));
+  }
+
+  function handlePointerUp(event: PointerEvent) {
+    const session = dragSession.current;
+
+    if (!session || session.pointerId !== event.pointerId) {
+      return;
+    }
+
+    cleanupPointerListeners();
+    dragSession.current = null;
+    setDragTarget({ type: 'none' });
+
+    if (!session.isActive) {
+      return;
+    }
+
+    event.preventDefault();
+    suppressClickRef.current = true;
+    window.setTimeout(() => {
+      suppressClickRef.current = false;
+    }, 0);
+
+    const target = getDropTargetFromPoint({ x: event.clientX, y: event.clientY });
+
+    if (target.type !== 'rack') {
+      setMessage('Lege den Stein auf deinem Brett ab.');
+      return;
+    }
+
+    if (session.source.sourceType === 'drawPile') {
+      drawFromPileAction();
+      return;
+    }
+
+    if (session.source.sourceType === 'previousDiscard' && session.source.tileId === game?.takeableDiscard.topTile?.id) {
+      takePreviousDiscardAction();
+      return;
+    }
+
+    setMessage('Nur der oberste Stein des linken Ablagestapels darf aufgenommen werden.');
+  }
+
+  function handlePointerCancel() {
+    cleanupPointerListeners();
+    dragSession.current = null;
+    setDragTarget({ type: 'none' });
+  }
+
+  function cleanupPointerListeners() {
+    window.removeEventListener('pointermove', handlePointerMove);
+    window.removeEventListener('pointerup', handlePointerUp);
+    window.removeEventListener('pointercancel', handlePointerCancel);
+  }
+
+  function getDropTargetFromPoint(position: PointerPosition): TableDropTarget {
+    const elements = document.elementsFromPoint(position.x, position.y) as HTMLElement[];
+    const explicitTarget = elements
+      .map((element) => element.closest<HTMLElement>('[data-drop-target]'))
+      .find((element): element is HTMLElement => Boolean(element));
+
+    if (explicitTarget?.dataset.dropTarget === 'discard') {
+      return { type: 'discard' };
+    }
+
+    if (explicitTarget?.dataset.dropTarget === 'declareWin') {
+      return { type: 'declareWin' };
+    }
+
+    const row = elements
+      .map((element) => element.closest<HTMLElement>('[data-rack-row]'))
+      .find((element): element is HTMLElement => Boolean(element));
+
+    if (row) {
+      return {
+        type: 'rack',
+        position: {
+          row: Number(row.dataset.rackRow) === 0 ? 0 : 1,
+          index: getRackIndexFromPoint(row, position.x),
+        },
+      };
+    }
+
+    return { type: 'none' };
+  }
+
+  useEffect(() => {
+    return () => {
+      cleanupPointerListeners();
+    };
+  // Pointer cleanup must run on unmount for whichever drag handler instance registered listeners.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <main className="min-h-screen bg-[#e8f0ec] px-3 py-4 text-slate-950">
@@ -128,54 +334,60 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
             </div>
           ))}
         </div>
-        <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_260px]">
-          <div className="rounded-lg border border-emerald-900/20 bg-[#0f6a49] p-4 text-white shadow-xl shadow-emerald-950/10">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <button
-                className="min-h-24 rounded-md border border-white/20 bg-white/10 px-3 py-3 text-sm font-black outline-none focus-visible:ring-4 focus-visible:ring-cyan-300 disabled:opacity-40"
-                disabled={busy || !isOwnTurn || game?.phase !== 'waitingForDraw'}
-                onClick={() => sendCommand('drawFromPile')}
-              >
-                Ziehstapel
-                <span className="block text-2xl">{game?.drawPileCount ?? 0}</span>
-              </button>
-              <button
-                className="min-h-24 rounded-md border border-white/20 bg-white/10 px-3 py-3 text-sm font-black outline-none focus-visible:ring-4 focus-visible:ring-cyan-300 disabled:opacity-40"
-                disabled={busy || !isOwnTurn || game?.phase !== 'waitingForDraw' || !(game?.takeableDiscard?.canTake ?? false)}
-                onClick={() => sendCommand('takePreviousDiscard')}
-              >
-                Vorherige Ablage
-                <span className="block text-2xl">{findPreviousDiscardLabel(game)}</span>
-                <span className="mt-1 block text-xs text-white/65">{findPreviousDiscardOwner(game)}</span>
-              </button>
-              <div className="min-h-24 rounded-md border border-white/20 bg-white/10 px-3 py-3">
-                <p className="text-sm font-black">Letzte Aktion</p>
-                <p className="mt-2 text-sm text-white/80">{game?.lastAction.message ?? 'Warte auf Spielstand.'}</p>
-              </div>
+        <div className="mt-4 grid gap-4">
+          {tableState && tableHuman && self ? (
+            <GameTable
+              state={tableState}
+              humanPlayer={tableHuman}
+              sortedHumanTiles={self.hand}
+              selectedTileId={selectedTileId}
+              canDraw={!busy && canDraw}
+              canTakeDiscard={!busy && canTakeDiscard}
+              canDiscard={!busy && canDiscard}
+              previousPlayerId={game?.takeableDiscard.playerId ?? ''}
+              onDraw={() => runClickAlternative(drawFromPileAction)}
+              onTakeDiscard={() => runClickAlternative(takePreviousDiscardAction)}
+              onDiscardSelected={() => runClickAlternative(discardSelectedAction)}
+              onDeclareWin={() => runClickAlternative(declareWinAction)}
+              onStartDrawDrag={startDrawPileDrag}
+              onStartDiscardDrag={startPreviousDiscardDrag}
+              activeDropTarget={dragTarget}
+              humanRack={
+                <TileRack
+                  tiles={self.hand}
+                  selectedTileId={selectedTileId}
+                  disabled={busy || !isOwnTurn || game?.phase !== 'waitingForDiscard'}
+                  invalidTileIds={invalidTileIds}
+                  layout={rackLayout}
+                  onSelect={(tileId) => {
+                    setSelectedTileId((current) => (current === tileId ? null : tileId));
+                    setInvalidTileIds([]);
+                  }}
+                  onLayoutChange={(layout) => {
+                    setRackLayout(layout);
+                    setInvalidTileIds([]);
+                  }}
+                />
+              }
+            />
+          ) : (
+            <div className="rounded-lg border border-slate-200 bg-white p-3">
+              <p className="px-1 text-sm font-black">Spielstand wird geladen.</p>
             </div>
-            <div className="mt-4 grid gap-2 sm:grid-cols-4">
-              {game?.discardPiles.map((pile) => (
-                <div key={pile.playerId} className="rounded-md bg-black/15 p-3">
-                  <p className="text-xs font-bold uppercase text-white/65">Ablage</p>
-                  <p className="mt-1 text-xl font-black">{pile.topTile ? getTileShortLabel(pile.topTile) : '-'}</p>
-                  <p className="text-xs text-white/65">{pile.count} Steine</p>
-                </div>
-              ))}
-            </div>
-          </div>
+          )}
           <div className="rounded-lg border border-slate-200 bg-white p-4">
             <p className="text-sm font-black">Aktionen</p>
             <button
               className="mt-3 w-full rounded-md bg-slate-950 px-4 py-3 text-sm font-bold text-white disabled:opacity-40"
-              disabled={busy || !isOwnTurn || game?.phase !== 'waitingForDiscard' || !selectedTile}
-              onClick={() => selectedTile && sendCommand('discardTile', selectedTile.id)}
+              disabled={!canDiscard}
+              onClick={discardSelectedAction}
             >
               Ausgewaehlten Stein ablegen
             </button>
             <button
               className="mt-2 w-full rounded-md border border-slate-300 px-4 py-3 text-sm font-bold disabled:opacity-40"
-              disabled={busy || !isOwnTurn || game?.phase !== 'waitingForDiscard' || !selectedTile}
-              onClick={() => selectedTile && sendCommand('discardAndDeclareWin', selectedTile.id)}
+              disabled={!canDiscard}
+              onClick={declareWinAction}
             >
               Ablegen und Okey melden
             </button>
@@ -183,27 +395,6 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
               Version {game?.version ?? '-'} · {game?.phase ?? 'laden'}
             </p>
           </div>
-        </div>
-        <div className="mt-4 rounded-lg border border-slate-200 bg-white p-3">
-          {self ? (
-            <TileRack
-              tiles={self.hand}
-              selectedTileId={selectedTileId}
-              disabled={busy || !isOwnTurn || game?.phase !== 'waitingForDiscard'}
-              invalidTileIds={invalidTileIds}
-              layout={rackLayout}
-              onSelect={(tileId) => {
-                setSelectedTileId((current) => (current === tileId ? null : tileId));
-                setInvalidTileIds([]);
-              }}
-              onLayoutChange={(layout) => {
-                setRackLayout(layout);
-                setInvalidTileIds([]);
-              }}
-            />
-          ) : (
-            <p className="px-1 text-sm font-black">Meine Hand</p>
-          )}
         </div>
         <p className="mt-3 min-h-5 text-sm font-semibold text-rose-700" aria-live="polite">
           {message}
@@ -217,14 +408,72 @@ function hasHand(player: PlayerGameView): player is PrivatePlayerView {
   return 'hand' in player;
 }
 
-function findPreviousDiscardLabel(game: PlayerGameViewResponse | null): string {
-  return game?.takeableDiscard?.topTile ? getTileShortLabel(game.takeableDiscard.topTile) : '-';
+export function createOnlineTableState(game: PlayerGameViewResponse): GameState {
+  return {
+    phase: game.phase,
+    status: game.status,
+    players: game.players.map(toTablePlayer),
+    drawPile: createHiddenTiles('draw-pile', game.drawPileCount),
+    discardPiles: Object.fromEntries(game.discardPiles.map((pile) => [pile.playerId, pile.topTile ? [pile.topTile] : []])),
+    indicatorTile: game.indicatorTile,
+    okeyTile: game.okeyTile,
+    activePlayerId: game.activePlayerId,
+    startingPlayerId: game.players[0]?.id ?? game.activePlayerId,
+    turnNumber: game.turnNumber,
+    revision: game.version,
+    finishReason: game.result ? 'declaredWin' : null,
+    result: game.result,
+    lastAction: game.lastAction,
+  };
 }
 
-function findPreviousDiscardOwner(game: PlayerGameViewResponse | null): string {
-  const previousPlayer = game?.players.find((player) => player.id === game.takeableDiscard?.playerId);
+function toTablePlayer(player: PlayerGameView): Player {
+  const hand = hasHand(player) ? player.hand : createHiddenTiles('hidden-hand-' + player.id, player.handCount);
 
-  return previousPlayer ? previousPlayer.name : 'links';
+  if (player.memberType === 'bot') {
+    return {
+      id: player.id,
+      name: player.name,
+      seatIndex: player.seatIndex,
+      playerType: 'bot',
+      isBot: true,
+      botDifficulty: player.botDifficulty ?? 'medium',
+      hand,
+    };
+  }
+
+  return {
+    id: player.id,
+    name: player.name,
+    seatIndex: player.seatIndex,
+    playerType: 'human',
+    isBot: false,
+    hand,
+  };
+}
+
+function createHiddenTiles(prefix: string, count: number): readonly Tile[] {
+  return Array.from({ length: count }, (_, index): Tile => ({
+    id: prefix + '-' + index,
+    kind: 'number',
+    color: 'black',
+    number: 1,
+    copy: 1,
+  }));
+}
+
+function getRackIndexFromPoint(row: HTMLElement, x: number): number {
+  const tileElements = [...row.querySelectorAll<HTMLElement>('[data-tile-id]')];
+
+  for (const [index, tileElement] of tileElements.entries()) {
+    const rect = tileElement.getBoundingClientRect();
+
+    if (x < rect.left + rect.width / 2) {
+      return index;
+    }
+  }
+
+  return tileElements.length;
 }
 
 async function readApiResponse<T = unknown>(response: Response): Promise<T> {
