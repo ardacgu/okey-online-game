@@ -29,6 +29,27 @@ export function PlayerSeat({
   const isHorizontal = position === 'top' || position === 'bottom';
   const isSideSeat = position === 'left' || position === 'right';
   const isHumanSeat = !player.isBot;
+  const info = (
+    <div className="okey-seat-info">
+      <div className="truncate text-sm font-black">{player.name}</div>
+      <div className={['mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wide', active ? 'bg-[#20b9a7] text-[#04382f]' : 'bg-[#fff8ea]/12 text-[#fff8ea]/72'].join(' ')}>
+        {active ? de.game.active : de.game.waiting}
+      </div>
+      <div className="mt-1 text-xs font-semibold text-[#fff8ea]/70">
+        {player.hand.length} {de.game.handTiles}
+      </div>
+    </div>
+  );
+  const discard = (
+    <DiscardPile
+      tiles={discardPile}
+      compact={isHorizontal}
+      interactive={discardInteractive}
+      disabled={!discardInteractive}
+      onTakeTop={onTakeDiscard}
+      onPointerDownTop={onStartDiscardDrag}
+    />
+  );
 
   return (
     <section
@@ -47,28 +68,18 @@ export function PlayerSeat({
       data-table-position={position}
       data-drop-target={discardDropEnabled ? 'discard' : undefined}
     >
-      <div className={isSideSeat ? 'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2' : 'flex min-w-0 items-center justify-between gap-3'}>
-        <div className={isSideSeat ? 'grid min-w-0 justify-items-center gap-2 text-center' : 'flex min-w-0 items-center gap-3'}>
-          <div className="min-w-16">
-            <div className="truncate text-sm font-black">{player.name}</div>
-            <div className={['mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wide', active ? 'bg-[#20b9a7] text-[#04382f]' : 'bg-[#fff8ea]/12 text-[#fff8ea]/72'].join(' ')}>
-              {active ? de.game.active : de.game.waiting}
-            </div>
-            <div className="mt-1 text-xs font-semibold text-[#fff8ea]/70">
-              {player.hand.length} {de.game.handTiles}
-            </div>
-          </div>
-          {player.isBot ? <OpponentRack count={player.hand.length} compact={!isHorizontal} /> : null}
+      {player.isBot ? (
+        <div className={isSideSeat ? 'okey-bot-seat-layout okey-bot-seat-side' : 'okey-bot-seat-layout okey-bot-seat-horizontal'}>
+          <div className="okey-bot-discard">{discard}</div>
+          <OpponentRack count={player.hand.length} compact={!isHorizontal} />
+          <div className="okey-bot-info">{info}</div>
         </div>
-        <DiscardPile
-          tiles={discardPile}
-          compact={isHorizontal}
-          interactive={discardInteractive}
-          disabled={!discardInteractive}
-          onTakeTop={onTakeDiscard}
-          onPointerDownTop={onStartDiscardDrag}
-        />
-      </div>
+      ) : (
+        <div className="flex min-w-0 items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">{info}</div>
+          {discard}
+        </div>
+      )}
     </section>
   );
 }

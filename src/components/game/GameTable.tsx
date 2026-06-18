@@ -74,14 +74,14 @@ export function GameTable({
             <div className="okey-felt-rail" aria-hidden="true" />
             <div className="okey-felt-inner" aria-hidden="true" />
             <div className="okey-center-layout">
+              <div className="okey-draw-station">
+                <DrawPile remaining={state.drawPile.length} enabled={canDraw} onDraw={onDraw} onPointerDown={onStartDrawDrag} />
+              </div>
               <div className="okey-indicator-station">
                 <span className="text-[10px] font-black uppercase tracking-[0.14em] text-[#fff8ea]/62">{de.game.indicatorTile}</span>
                 <TileView tile={state.indicatorTile} />
                 <span className="text-[10px] font-black uppercase tracking-[0.14em] text-[#fff8ea]/62">{de.game.okeyTile}</span>
                 <strong className="rounded-full bg-[#fff8ea]/12 px-3 py-1 text-sm text-[#fff8ea]">{getOkeyLabel(state.okeyTile)}</strong>
-              </div>
-              <div className="okey-draw-station">
-                <DrawPile remaining={state.drawPile.length} enabled={canDraw} onDraw={onDraw} onPointerDown={onStartDrawDrag} />
               </div>
               <div
                 className={[

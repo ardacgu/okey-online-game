@@ -456,7 +456,7 @@ input {
 
 @media (min-width: 760px) {
   .okey-center-layout {
-    grid-template-columns: minmax(9rem, 0.9fr) minmax(8rem, auto) minmax(9rem, 0.9fr);
+    grid-template-columns: minmax(8.8rem, 0.86fr) minmax(10rem, 1fr) minmax(8.8rem, 0.86fr);
     min-height: 20rem;
   }
 }
@@ -469,9 +469,9 @@ input {
   justify-content: center;
 }
 
+.okey-draw-station,
 .okey-indicator-station,
 .okey-win-drop {
-  min-width: 10.5rem;
   flex-direction: column;
   gap: 0.65rem;
   border: 1px solid rgba(255, 248, 234, 0.15);
@@ -486,10 +486,12 @@ input {
 }
 
 .okey-draw-station {
-  transform: translateX(0.7rem);
+  justify-self: end;
+  width: min(100%, 10.8rem);
 }
 
 .okey-draw-pile {
+  width: 100%;
   border: 1px solid rgba(255, 248, 234, 0.16);
   background:
     radial-gradient(circle at 50% 0%, rgba(255, 248, 234, 0.1), transparent 58%),
@@ -498,9 +500,17 @@ input {
   color: #fff8ea;
 }
 
+.okey-indicator-station {
+  justify-self: center;
+  width: min(100%, 12.8rem);
+  min-height: 13.2rem;
+  transform: translateY(-0.1rem);
+}
+
 .okey-win-drop {
-  width: min(100%, 14rem);
-  min-height: 12rem;
+  justify-self: start;
+  width: min(100%, 10.8rem);
+  min-height: 11.2rem;
   border-style: dashed;
   background:
     radial-gradient(circle at 50% 50%, rgba(255, 248, 234, 0.06), transparent 54%),
@@ -589,6 +599,57 @@ input {
   position: relative;
   overflow: hidden;
   border-radius: 1.2rem;
+}
+
+.okey-seat-info {
+  min-width: 4.4rem;
+}
+
+.okey-bot-seat-layout {
+  display: grid;
+  min-width: 0;
+  gap: 0.45rem;
+}
+
+.okey-bot-seat-horizontal {
+  align-items: center;
+  grid-template-columns: minmax(7.2rem, 1fr) auto minmax(7.2rem, 1fr);
+}
+
+.okey-bot-seat-horizontal .okey-bot-discard {
+  justify-self: start;
+}
+
+.okey-bot-seat-horizontal .okey-opponent-rack {
+  justify-self: center;
+}
+
+.okey-bot-seat-horizontal .okey-bot-info {
+  justify-self: end;
+  max-width: 8.4rem;
+  text-align: right;
+}
+
+.okey-bot-seat-side {
+  justify-items: center;
+  text-align: center;
+}
+
+.okey-bot-seat-side .okey-bot-discard {
+  width: 100%;
+}
+
+.okey-bot-info .okey-seat-info {
+  min-width: 0;
+}
+
+.okey-bot-info .okey-seat-info > div:first-child {
+  font-size: 0.78rem;
+}
+
+.okey-bot-info .okey-seat-info > div:nth-child(2),
+.okey-bot-info .okey-seat-info > div:nth-child(3) {
+  font-size: 0.63rem;
 }
 
 .okey-opponent-rack::before,
@@ -760,14 +821,24 @@ input {
     gap: 0.7rem;
   }
 
+  .okey-game-screen .okey-draw-station,
   .okey-game-screen .okey-indicator-station,
   .okey-game-screen .okey-win-drop {
-    min-width: 8.6rem;
     padding: 0.7rem;
   }
 
+  .okey-game-screen .okey-draw-station,
   .okey-game-screen .okey-win-drop {
-    min-height: 9.5rem;
+    width: min(100%, 9.8rem);
+  }
+
+  .okey-game-screen .okey-indicator-station {
+    width: min(100%, 11.8rem);
+    min-height: 11.6rem;
+  }
+
+  .okey-game-screen .okey-win-drop {
+    min-height: 9.8rem;
   }
 
   .okey-game-screen .okey-win-slot {
