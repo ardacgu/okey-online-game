@@ -635,6 +635,25 @@ input {
   text-align: center;
 }
 
+.okey-bot-seat-left {
+  grid-template-areas:
+    "info"
+    "rack"
+    "discard";
+}
+
+.okey-bot-seat-left .okey-bot-info {
+  grid-area: info;
+}
+
+.okey-bot-seat-left .okey-opponent-rack {
+  grid-area: rack;
+}
+
+.okey-bot-seat-left .okey-bot-discard {
+  grid-area: discard;
+}
+
 .okey-bot-seat-side .okey-bot-discard {
   width: 100%;
 }

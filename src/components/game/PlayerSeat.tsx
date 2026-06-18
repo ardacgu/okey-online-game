@@ -69,7 +69,13 @@ export function PlayerSeat({
       data-drop-target={discardDropEnabled ? 'discard' : undefined}
     >
       {player.isBot ? (
-        <div className={isSideSeat ? 'okey-bot-seat-layout okey-bot-seat-side' : 'okey-bot-seat-layout okey-bot-seat-horizontal'}>
+        <div
+          className={[
+            'okey-bot-seat-layout',
+            isSideSeat ? 'okey-bot-seat-side' : 'okey-bot-seat-horizontal',
+            'okey-bot-seat-' + position,
+          ].join(' ')}
+        >
           <div className="okey-bot-discard">{discard}</div>
           <OpponentRack count={player.hand.length} compact={!isHorizontal} />
           <div className="okey-bot-info">{info}</div>

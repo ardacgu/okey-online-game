@@ -1,6 +1,5 @@
 'use client';
 
-import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ensureOnlineIdentity, onlineAuthHeaders, readOnlineIdentity } from './online-auth-client';
@@ -85,14 +84,6 @@ export function OnlineLobby() {
     <main className="okey-page">
       <section className="okey-page-shell grid min-h-screen content-center gap-6 md:grid-cols-[minmax(0,1fr)_400px] md:items-center">
         <div className="okey-glass-card rounded-[1.5rem] p-5 sm:p-7">
-          <Image
-            src="/images/okey-logo.png"
-            alt="Okey Online Logo"
-            width={112}
-            height={112}
-            priority
-            className="okey-brand-logo h-24 w-24"
-          />
           <p className="okey-eyebrow">Lokaler Online-Prototyp</p>
           <h1 className="mt-3 text-5xl font-black tracking-tight text-[#23180f] sm:text-6xl">Okey Online</h1>
           <p className="mt-4 max-w-2xl text-base leading-7 text-[#5f452e]">
