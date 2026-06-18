@@ -40,7 +40,7 @@ export function GameControls({
   const canDiscard = isHumanTurn && phase === 'waitingForDiscard' && hasSelectedTile;
 
   return (
-    <section className="okey-card grid gap-3 rounded-2xl p-3" aria-label="Spielsteuerung">
+    <section className="okey-card grid gap-3 rounded-[1.25rem] p-3 sm:p-4" aria-label="Spielsteuerung">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="okey-eyebrow">Aktionen</p>
@@ -75,7 +75,7 @@ export function GameControls({
           {de.game.sortByNumber}
         </ControlButton>
       </div>
-      <div className="rounded-xl border border-[#7a4b25]/12 bg-[#4a2a19]/5 p-2">
+      <div className="rounded-xl border border-[#7a4b25]/12 bg-[#4a2a19]/5 p-2.5">
         <p className="mb-2 text-[10px] font-black uppercase tracking-[0.12em] text-[#72573d]">Lokale Testwerkzeuge</p>
         <div className="grid gap-2 sm:grid-cols-2">
           <ControlButton testId="development-turn" onClick={onDevelopmentTurn} disabled={!isOpponentTurn || phase === 'finished'} muted>
@@ -102,7 +102,7 @@ function ControlButton({
     <button
       type="button"
       data-testid={testId}
-      className={[
+        className={[
         active ? 'okey-button' : muted ? 'okey-button-ghost' : 'okey-button-secondary',
         'min-h-11 px-3 py-2 text-center text-xs leading-tight sm:text-sm',
       ].join(' ')}

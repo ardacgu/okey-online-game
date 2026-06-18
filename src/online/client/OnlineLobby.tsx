@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ensureOnlineIdentity, onlineAuthHeaders, readOnlineIdentity } from './online-auth-client';
@@ -82,15 +83,24 @@ export function OnlineLobby() {
 
   return (
     <main className="okey-page">
-      <section className="okey-page-shell grid min-h-screen content-center gap-6 md:grid-cols-[1fr_380px] md:items-center">
-        <div>
+      <section className="okey-page-shell grid min-h-screen content-center gap-6 md:grid-cols-[minmax(0,1fr)_400px] md:items-center">
+        <div className="okey-glass-card rounded-[1.5rem] p-5 sm:p-7">
+          <Image
+            src="/images/okey-logo.png"
+            alt="Okey Online Logo"
+            width={112}
+            height={112}
+            priority
+            className="okey-brand-logo h-24 w-24"
+          />
           <p className="okey-eyebrow">Lokaler Online-Prototyp</p>
           <h1 className="mt-3 text-5xl font-black tracking-tight text-[#23180f] sm:text-6xl">Okey Online</h1>
           <p className="mt-4 max-w-2xl text-base leading-7 text-[#5f452e]">
-            Serverautoritatives Raumspiel mit Entwicklungsidentitaet, privaten Haenden und denselben Engine-Regeln wie das lokale Spiel.
+            Erstelle einen Raum, lade Mitspieler ein oder fuelle freie Plaetze mit Bots. Der Look bleibt derselbe
+            wie im lokalen Spiel.
           </p>
         </div>
-        <div className="okey-card rounded-2xl p-4">
+        <div className="okey-card rounded-[1.25rem] p-5">
           <label className="block text-sm font-black text-[#3b2415]" htmlFor="displayName">
             Anzeigename
           </label>
@@ -111,7 +121,7 @@ export function OnlineLobby() {
           >
             Raum erstellen
           </button>
-          <div className="mt-5 border-t border-[#7a4b25]/15 pt-4">
+          <div className="mt-5 rounded-2xl border border-[#7a4b25]/12 bg-[#fff8ea]/45 p-3">
             <label className="block text-sm font-black text-[#3b2415]" htmlFor="roomCode">
               Raumcode
             </label>

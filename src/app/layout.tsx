@@ -15,6 +15,15 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: 'Okey Online',
   description: 'Klassisches türkisches Okey als kostenlos spielbare Web-App.',
+  icons: {
+    icon: '/images/okey-logo.png',
+    apple: '/images/okey-logo.png',
+  },
+  openGraph: {
+    title: 'Okey Online',
+    description: 'Klassisches türkisches Okey als kostenlos spielbare Web-App.',
+    images: ['/images/okey-logo.png'],
+  },
 };
 
 export default function RootLayout({

@@ -50,7 +50,7 @@ export function GameTable({
 
   return (
     <section className="okey-table-shell grid w-full min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-4 overflow-hidden p-3 sm:p-5">
-      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[172px_minmax(0,1fr)_172px]">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[190px_minmax(0,1fr)_190px]">
         <div className="order-2 min-w-0 lg:order-1">
           <PlayerSeat
             player={leftPlayer}
@@ -74,9 +74,9 @@ export function GameTable({
             onStartDiscardDrag={onStartDiscardDrag}
           />
           <div className="okey-felt relative min-h-[320px] overflow-hidden rounded-[1.5rem] p-4 sm:min-h-[390px] sm:p-5">
-            <div className="pointer-events-none absolute inset-5 rounded-[2rem] border-[14px] border-[#b8753c]/80 shadow-[inset_0_0_0_2px_rgba(74,42,25,0.35),0_12px_30px_rgba(0,0,0,0.18)] sm:border-[18px]" aria-hidden="true" />
+            <div className="pointer-events-none absolute inset-4 rounded-[2rem] border-[14px] border-[#b8753c]/85 shadow-[inset_0_0_0_2px_rgba(74,42,25,0.35),0_12px_30px_rgba(0,0,0,0.2)] sm:inset-5 sm:border-[18px]" aria-hidden="true" />
             <div className="pointer-events-none absolute inset-12 rounded-[2rem] border border-[#fff8ea]/12" aria-hidden="true" />
-            <div className="relative z-10 grid min-h-[290px] place-items-center gap-4 sm:min-h-[345px] sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+            <div className="relative z-10 grid min-h-[290px] place-items-center gap-4 sm:min-h-[345px] sm:grid-cols-[minmax(0,0.9fr)_auto_minmax(0,0.9fr)]">
               <div className="justify-self-center">
                 <DrawPile remaining={state.drawPile.length} enabled={canDraw} onDraw={onDraw} onPointerDown={onStartDrawDrag} />
               </div>
@@ -86,7 +86,7 @@ export function GameTable({
                 <span className="text-[10px] font-black uppercase tracking-[0.14em] text-[#fff8ea]/60">{de.game.okeyTile}</span>
                 <strong className="rounded-full bg-[#fff8ea]/12 px-3 py-1 text-sm text-[#fff8ea]">{getOkeyLabel(state.okeyTile)}</strong>
               </div>
-              <div className="okey-panel w-full max-w-48 justify-self-center rounded-2xl p-3 text-center text-sm">
+              <div className="okey-panel w-full max-w-52 justify-self-center rounded-[1.25rem] p-3 text-center text-sm">
                 <div className="text-[10px] font-black uppercase tracking-[0.14em] text-[#fff8ea]/60">{de.game.selectedTile}</div>
                 <div className="mt-1 min-h-5 truncate font-bold text-[#fff8ea]">{selectedTileId ? sortedHumanTiles.find((tile) => tile.id === selectedTileId)?.id : de.game.noSelectedTile}</div>
                 <div className="mt-3 grid gap-2">

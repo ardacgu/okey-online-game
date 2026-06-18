@@ -70,7 +70,7 @@ function TileFace({ tile }: Readonly<{ tile: Tile }>) {
   if (tile.kind === 'false-joker') {
     return (
       <>
-        <span className="text-2xl leading-none drop-shadow-sm">J</span>
+        <span className="text-3xl leading-none drop-shadow-sm">★</span>
         <span className="mt-1 text-[9px] font-black uppercase tracking-wide text-violet-700">joker</span>
       </>
     );

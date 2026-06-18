@@ -26,7 +26,7 @@ export function DrawPile({ remaining, enabled = false, onDraw, onPointerDown }: 
       <button
         type="button"
         data-testid="table-draw-pile"
-        className="okey-panel flex touch-none flex-col items-center gap-2 rounded-xl px-4 py-3 outline-none transition hover:brightness-110 focus-visible:ring-4 focus-visible:ring-[#20b9a7]/35 disabled:cursor-not-allowed disabled:opacity-55"
+        className="okey-panel flex touch-none flex-col items-center gap-2 rounded-[1rem] px-4 py-3 outline-none transition hover:brightness-110 focus-visible:ring-4 focus-visible:ring-[#20b9a7]/35 disabled:cursor-not-allowed disabled:opacity-55"
         disabled={!enabled}
         onClick={onDraw}
         onPointerDown={onPointerDown}
@@ -37,7 +37,7 @@ export function DrawPile({ remaining, enabled = false, onDraw, onPointerDown }: 
   }
 
   return (
-    <div className="okey-panel flex flex-col items-center gap-2 rounded-xl px-4 py-3">
+    <div className="okey-panel flex flex-col items-center gap-2 rounded-[1rem] px-4 py-3">
       {content}
     </div>
   );

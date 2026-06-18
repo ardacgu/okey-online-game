@@ -29,7 +29,7 @@ export function WinDialog({ result, players, onClose, onNewGame }: WinDialogProp
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-[#1d120c]/75 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-[#1d120c]/78 p-4">
       <section
         className="okey-card max-h-[92vh] w-full max-w-5xl overflow-auto rounded-[1.5rem] p-5 shadow-2xl"
         role="dialog"
@@ -64,7 +64,7 @@ export function WinDialog({ result, players, onClose, onNewGame }: WinDialogProp
           </div>
         </div>
 
-        <div className="mt-5 rounded-2xl border border-[#7a4b25]/12 bg-[#fffaf0] p-4 shadow-inner">
+        <div className="mt-5 rounded-[1.25rem] border border-[#7a4b25]/12 bg-[#fffaf0] p-4 shadow-inner">
           <div className="text-sm font-black text-[#3b2415]">{de.game.finalDiscard}: {getTileLabel(result.finalDiscardTile)}</div>
           <div className="mt-3 flex items-center gap-3">
             <TileView tile={result.finalDiscardTile} />

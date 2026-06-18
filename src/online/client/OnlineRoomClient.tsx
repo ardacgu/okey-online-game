@@ -92,23 +92,28 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
   return (
     <main className="okey-page">
       <section className="okey-page-shell">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="okey-glass-card flex flex-wrap items-center justify-between gap-4 rounded-[1.5rem] p-4 sm:p-5">
           <div>
             <p className="okey-eyebrow">Online-Raum</p>
-            <h1 className="text-4xl font-black tracking-tight text-[#23180f]">{roomCode}</h1>
+            <h1 className="okey-room-code mt-2 inline-flex rounded-2xl px-4 py-2 text-4xl font-black tracking-[0.12em] text-[#23180f]">{roomCode}</h1>
+            <p className="mt-3 text-xs font-black uppercase tracking-[0.12em] text-[#72573d]" aria-live="polite">
+              Verbindung: {realtime.status}
+            </p>
           </div>
           <Link className="okey-button-secondary inline-flex items-center justify-center px-4 py-2 text-sm" href="/online">
             Zur Lobby
           </Link>
         </div>
-        <p className="mt-3 text-xs font-black uppercase tracking-[0.12em] text-[#72573d]" aria-live="polite">
-          Verbindung: {realtime.status}
-        </p>
         <div className="mt-6 grid gap-4 md:grid-cols-4">
           {room?.seats.map((seat) => (
-            <div key={seat.seatIndex} className="okey-card rounded-2xl p-4">
-              <p className="text-xs font-black uppercase tracking-[0.12em] text-[#72573d]">Platz {seat.seatIndex + 1}</p>
-              <p className="mt-2 min-h-7 text-lg font-black text-[#23180f]">{seat.member?.displayName ?? 'Frei'}</p>
+            <div key={seat.seatIndex} className="okey-card rounded-[1.25rem] p-4">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-black uppercase tracking-[0.12em] text-[#72573d]">Platz {seat.seatIndex + 1}</p>
+                <span className={['rounded-full px-2 py-1 text-[10px] font-black uppercase tracking-wide', seat.member ? 'bg-[#0c7a62]/12 text-[#07523f]' : 'bg-[#b9312d]/10 text-[#8e2a25]'].join(' ')}>
+                  {seat.member ? 'besetzt' : 'frei'}
+                </span>
+              </div>
+              <p className="mt-3 min-h-8 text-xl font-black text-[#23180f]">{seat.member?.displayName ?? 'Frei'}</p>
               <p className="text-sm font-semibold text-[#72573d]">{seat.member?.type === 'bot' ? 'Bot ' + (seat.member.botDifficulty ?? 'medium') : seat.member ? 'Mensch' : 'Offen'}</p>
               <button
                 className="okey-button-secondary mt-3 w-full px-3 py-2 text-sm"
@@ -129,7 +134,7 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
             </div>
           ))}
         </div>
-        <div className="mt-5 flex flex-wrap gap-3">
+        <div className="okey-card mt-5 flex flex-wrap gap-3 rounded-[1.25rem] p-3">
           {(['easy', 'medium', 'hard'] as const).map((difficulty: BotDifficulty) => (
             <button
               key={difficulty}
@@ -141,7 +146,7 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
             </button>
           ))}
           <button
-            className="okey-button px-5 py-3 text-sm"
+            className="okey-button px-5 py-3 text-sm sm:ml-auto"
             disabled={busy || !isHost || room?.seats.some((seat) => !seat.member)}
             onClick={() => run(() => post('/api/online/rooms/' + roomCode + '/start'))}
           >

@@ -27,12 +27,13 @@ export function PlayerSeat({
   onStartDiscardDrag,
 }: PlayerSeatProps) {
   const isHorizontal = position === 'top' || position === 'bottom';
+  const isSideSeat = position === 'left' || position === 'right';
   const isHumanSeat = !player.isBot;
 
   return (
     <section
       className={[
-        'min-w-0 rounded-xl px-3 py-3 text-[#fff8ea] transition',
+        'min-w-0 rounded-[1rem] px-3 py-3 text-[#fff8ea] transition',
         discardDropTarget
           ? 'border border-[#f6c66b] bg-[#d9a04d]/25 ring-2 ring-[#f6c66b]/85'
           : active
@@ -45,17 +46,19 @@ export function PlayerSeat({
       data-table-position={position}
       data-drop-target={discardDropEnabled ? 'discard' : undefined}
     >
-      <div className={isHorizontal ? 'flex min-w-0 items-center justify-between gap-3' : 'flex min-w-0 flex-col items-center gap-2 text-center'}>
-        <div className="min-w-16">
-          <div className="truncate text-sm font-black">{player.name}</div>
-          <div className={['mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wide', active ? 'bg-[#20b9a7] text-[#04382f]' : 'bg-[#fff8ea]/12 text-[#fff8ea]/72'].join(' ')}>
-            {active ? de.game.active : de.game.waiting}
+      <div className={isSideSeat ? 'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2' : 'flex min-w-0 items-center justify-between gap-3'}>
+        <div className={isSideSeat ? 'grid min-w-0 justify-items-center gap-2 text-center' : 'flex min-w-0 items-center gap-3'}>
+          <div className="min-w-16">
+            <div className="truncate text-sm font-black">{player.name}</div>
+            <div className={['mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wide', active ? 'bg-[#20b9a7] text-[#04382f]' : 'bg-[#fff8ea]/12 text-[#fff8ea]/72'].join(' ')}>
+              {active ? de.game.active : de.game.waiting}
+            </div>
+            <div className="mt-1 text-xs font-semibold text-[#fff8ea]/70">
+              {player.hand.length} {de.game.handTiles}
+            </div>
           </div>
-          <div className="mt-1 text-xs font-semibold text-[#fff8ea]/70">
-            {player.hand.length} {de.game.handTiles}
-          </div>
+          {player.isBot ? <OpponentRack count={player.hand.length} compact={!isHorizontal} /> : null}
         </div>
-        {player.isBot ? <OpponentRack count={player.hand.length} compact={!isHorizontal} /> : null}
         <DiscardPile
           tiles={discardPile}
           compact={isHorizontal}
@@ -75,8 +78,8 @@ function OpponentRack({ count, compact }: Readonly<{ count: number; compact: boo
   return (
     <div
       className={[
-        'okey-wood relative shrink-0 rounded-xl border border-[#3e2112]/30 p-2',
-        compact ? 'min-h-36 w-14' : 'w-32 sm:w-44',
+        'okey-wood relative shrink-0 rounded-[1rem] border border-[#3e2112]/35 p-2',
+        compact ? 'min-h-36 w-16' : 'w-36 sm:w-48',
       ].join(' ')}
       aria-label={String(count) + ' verdeckte Steine'}
     >
@@ -85,7 +88,8 @@ function OpponentRack({ count, compact }: Readonly<{ count: number; compact: boo
           <TileBack key={index} />
         ))}
       </div>
-      <div className="pointer-events-none absolute inset-x-3 bottom-1 h-1 rounded-full bg-[#3a1d0f]/25" aria-hidden="true" />
+      <div className="pointer-events-none absolute inset-x-3 bottom-1 h-1 rounded-full bg-[#3a1d0f]/30" aria-hidden="true" />
+      <div className="pointer-events-none absolute inset-x-2 top-1 h-1 rounded-full bg-[#ffe2a0]/18" aria-hidden="true" />
     </div>
   );
 }

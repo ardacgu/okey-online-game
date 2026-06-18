@@ -414,30 +414,35 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   return (
     <main className="okey-page">
       <section className="okey-page-shell max-w-6xl">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="okey-glass-card flex flex-wrap items-center justify-between gap-4 rounded-[1.5rem] p-4 sm:p-5">
           <div>
             <p className="okey-eyebrow">Online-Spiel</p>
-            <h1 className="text-3xl font-black tracking-tight text-[#23180f]">{game?.roomCode ?? gameId}</h1>
+            <h1 className="mt-1 text-3xl font-black tracking-tight text-[#23180f]">{game?.roomCode ?? gameId}</h1>
+            <p className="mt-2 text-xs font-black uppercase tracking-[0.12em] text-[#72573d]" aria-live="polite">
+              Verbindung: {realtime.status}
+            </p>
           </div>
           <Link className="okey-button-secondary inline-flex items-center justify-center px-4 py-2 text-sm" href="/online">
             Online-Lobby
           </Link>
         </div>
-        <p className="mt-3 text-xs font-black uppercase tracking-[0.12em] text-[#72573d]" aria-live="polite">
-          Verbindung: {realtime.status}
-        </p>
         <div className="mt-4 grid gap-3 md:grid-cols-4">
           {game?.players.map((player) => (
             <div
               key={player.id}
               className={[
-                'okey-card rounded-2xl p-3',
+                'okey-card rounded-[1.1rem] p-3',
                 player.id === game.activePlayerId ? 'ring-2 ring-[#20b9a7]/70' : '',
               ].join(' ')}
             >
-              <p className="text-sm font-black text-[#23180f]">{player.name}</p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="truncate text-sm font-black text-[#23180f]">{player.name}</p>
+                <span className={['rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wide', player.connected ? 'bg-[#0c7a62]/12 text-[#07523f]' : 'bg-[#b9312d]/10 text-[#8e2a25]'].join(' ')}>
+                  {player.connected ? 'online' : 'getrennt'}
+                </span>
+              </div>
               <p className="text-xs font-semibold text-[#72573d]">
-                Platz {player.seatIndex + 1} · {player.handCount} Steine · {player.connected ? 'online' : 'getrennt'}
+                Platz {player.seatIndex + 1} · {player.handCount} Steine
               </p>
             </div>
           ))}
@@ -485,7 +490,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
               <p className="px-1 text-sm font-black text-[#23180f]">Spielstand wird geladen.</p>
             </div>
           )}
-          <div className="okey-card rounded-2xl p-4">
+          <div className="okey-card rounded-[1.25rem] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="okey-eyebrow">Aktionen</p>
@@ -493,20 +498,20 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
               </div>
             </div>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            <button
-              className="okey-button w-full px-4 py-3 text-sm"
-              disabled={!canDiscard}
-              onClick={discardSelectedAction}
-            >
-              Ausgewaehlten Stein ablegen
-            </button>
-            <button
-              className="okey-button-secondary w-full px-4 py-3 text-sm"
-              disabled={!canDiscard}
-              onClick={declareSelectedWinAction}
-            >
-              Ablegen und Okey melden
-            </button>
+              <button
+                className="okey-button w-full px-4 py-3 text-sm"
+                disabled={!canDiscard}
+                onClick={discardSelectedAction}
+              >
+                Ausgewaehlten Stein ablegen
+              </button>
+              <button
+                className="okey-button-secondary w-full px-4 py-3 text-sm"
+                disabled={!canDiscard}
+                onClick={declareSelectedWinAction}
+              >
+                Ablegen und Okey melden
+              </button>
             </div>
           </div>
         </div>
