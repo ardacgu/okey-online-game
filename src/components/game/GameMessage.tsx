@@ -5,16 +5,17 @@ type GameMessageProps = Readonly<{
 }>;
 
 export function GameMessage({ message }: GameMessageProps) {
+  if (!message) {
+    return null;
+  }
+
   return (
     <div
-      className={[
-        'min-h-12 rounded-2xl border px-4 py-3 text-sm shadow-sm',
-        message ? 'border-[#d9a04d]/45 bg-[#fff3cf] text-[#563313]' : 'border-[#7a4b25]/12 bg-[#fffaf0] text-[#72573d]',
-      ].join(' ')}
+      className="okey-toast rounded-2xl border border-[#d9a04d]/45 bg-[#fff3cf] px-4 py-3 text-sm text-[#563313] shadow-xl"
       aria-live="polite"
     >
       <span className="font-semibold">{de.game.error}: </span>
-      {message ?? de.game.noError}
+      {message}
     </div>
   );
 }

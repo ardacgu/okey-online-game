@@ -20,6 +20,7 @@ import {
 } from '@/game-engine';
 import type { BotDifficulty, GameState, IndicatorTile, Player, Tile, TileColor, TileNumber } from '@/types/game';
 import { createRackLayout, getRackTiles, removeTileFromRack, type RackLayout, type RackPosition } from '@/lib/rack-layout';
+import { getOkeyLabel } from '@/lib/tile-format';
 import {
   createBotMovementSequence,
   hasPassedDragThreshold,
@@ -31,7 +32,6 @@ import {
 } from '@/lib/table-interaction';
 import { GameControls } from './GameControls';
 import { GameMessage } from './GameMessage';
-import { GameStatus } from './GameStatus';
 import { GameTable } from './GameTable';
 import { TileBack } from './TileBack';
 import { TileRack } from './TileRack';
@@ -501,7 +501,7 @@ export function LocalGame() {
             {de.common.newGame}
           </button>
         </div>
-        <GameStatus state={localState.game} actionHint={actionHint} />
+        <CompactLocalStatus state={localState.game} actionHint={actionHint} />
         <DifficultySelector
           value={localState.nextBotDifficulty}
           onChange={(difficulty) => dispatchSafely({ type: 'setBotDifficulty', difficulty })}
@@ -556,9 +556,9 @@ export function LocalGame() {
         />
         <div className="okey-game-feedback">
           <BotAnalysis decision={localState.botDecision} activePlayerName={activePlayer?.isBot ? activePlayer.name : null} />
-          <GameMessage message={localState.message} />
         </div>
       </div>
+      <GameMessage message={localState.message} />
       {localState.game.result && localState.showWinDialog ? (
         <WinDialog
           result={localState.game.result}
@@ -875,6 +875,20 @@ function t(color: TileColor, number: TileNumber, copy = 1, id = 'test-' + color 
     number,
     copy: copy as 1 | 2,
   };
+}
+
+function CompactLocalStatus({ state, actionHint }: Readonly<{ state: GameState; actionHint: string }>) {
+  return (
+    <section className="okey-compact-status" aria-label="Spielstatus">
+      <div className="min-w-0">
+        <p className="okey-eyebrow">Lokales Spiel</p>
+        <p className="truncate text-sm font-black text-[#23180f]">{de.game.phases[state.phase]}</p>
+      </div>
+      <span>Zug {state.turnNumber}</span>
+      <span>Joker {getOkeyLabel(state.okeyTile)}</span>
+      <p className="min-w-0 truncate text-xs font-semibold text-[#72573d]">{actionHint}</p>
+    </section>
+  );
 }
 
 function DifficultySelector({

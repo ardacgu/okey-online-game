@@ -489,8 +489,11 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
           )}
         </div>
         <div className="okey-game-actionbar">
-          <div className="okey-card okey-controls-card rounded-[1rem] p-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <details className="okey-card okey-controls-card rounded-[1rem] p-2">
+            <summary className="cursor-pointer select-none text-xs font-black uppercase tracking-[0.12em] text-[#72573d]">
+              Fallback-Aktionen
+            </summary>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="okey-eyebrow">Aktionen</p>
                 <p className="text-xs font-semibold text-[#72573d]">Version {game?.version ?? '-'} · {game?.phase ?? 'laden'}</p>
@@ -512,8 +515,8 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
                 Ablegen und Okey melden
               </button>
             </div>
-          </div>
-          <p className="okey-game-message min-h-5 text-sm font-semibold text-[#b9312d]" aria-live="polite">
+          </details>
+          <p className={['okey-toast rounded-2xl border border-[#d9a04d]/45 bg-[#fff3cf] px-4 py-3 text-sm font-semibold text-[#563313] shadow-xl', message ? '' : 'hidden'].join(' ')} aria-live="polite">
             {message}
           </p>
         </div>

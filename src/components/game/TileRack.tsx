@@ -1,8 +1,10 @@
-import { Fragment, useRef } from 'react';
+import { useRef } from 'react';
 import type { Tile } from '@/types/game';
 import { de } from '@/i18n/de';
 import { TileView } from './TileView';
 import { createRackLayout, getRackTiles, moveTileInRack, toggleRackGroupBoundary, type RackLayout, type RackPosition, type RackRow } from '@/lib/rack-layout';
+
+const RACK_SLOTS_PER_ROW = 14;
 
 type TileRackProps = Readonly<{
   tiles: readonly Tile[];
@@ -86,47 +88,57 @@ export function TileRack({ tiles, selectedTileId, disabled, invalidTileIds = [],
         <h2 className="text-sm font-black tracking-wide">{de.game.yourRack}</h2>
         <span className="rounded-full bg-[#fff8ea]/16 px-2.5 py-1 text-xs font-bold text-[#fff8ea]/90">{tiles.length} Steine</span>
       </div>
-      <div className="okey-rack-bed overflow-x-auto rounded-[1rem] border border-[#3e2112]/25 p-2 pb-1 shadow-inner">
-        <div className="grid min-w-max gap-2">
+      <div className="okey-rack-bed rounded-[1rem] border border-[#3e2112]/25 p-2 pb-1 shadow-inner">
+        <div className="okey-rack-rows grid gap-2">
           {rows.map((row, rowIndex) => (
             <div
               key={rowIndex}
-              className="okey-rack-row flex min-h-16 gap-2 rounded-lg p-1 sm:min-h-20"
+              className="okey-rack-row grid rounded-lg p-1"
               data-drop-target="rack"
               data-rack-row={rowIndex}
               onPointerUp={handlePointerUp}
             >
-              {row.map((tile, index) => (
-                <Fragment key={tile.id}>
-                  <TileView
-                    tile={tile}
-                    selected={tile.id === selectedTileId}
-                    invalid={invalidTileIds.includes(tile.id)}
-                    disabled={disabled}
-                    interactive
-                    draggable={!disabled}
-                    onSelect={onSelect}
-                    onPointerDown={handlePointerDown}
-                    onPointerEnter={handlePointerEnter}
-                    onPointerUp={handlePointerUp}
-                    onKeyDown={handleKeyDown}
-                  />
-                  {index < row.length - 1 ? (
-                    <button
-                      type="button"
-                      className={[
-                        'my-1 w-3 shrink-0 rounded-full border outline-none transition focus-visible:ring-4 focus-visible:ring-[#20b9a7]/35',
-                        rackLayout.groupBoundaries?.[rowIndex as RackRow]?.includes(index + 1)
-                          ? 'border-[#073d33] bg-[#20b9a7]'
-                          : 'border-[#3e2112]/30 bg-[#3e2112]/20 hover:bg-[#fff8ea]/[0.36]',
-                      ].join(' ')}
-                      aria-label={'Gruppengrenze nach Stein ' + (index + 1) + ' in Reihe ' + (rowIndex + 1)}
-                      disabled={disabled}
-                      onClick={() => onLayoutChange?.(toggleRackGroupBoundary(rackLayout, rowIndex as RackRow, index + 1))}
-                    />
-                  ) : null}
-                </Fragment>
-              ))}
+              {Array.from({ length: RACK_SLOTS_PER_ROW }, (_, index) => {
+                const tile = row[index] ?? null;
+
+                return (
+                  <div key={tile?.id ?? 'empty-' + rowIndex + '-' + index} className="okey-rack-slot">
+                    {tile ? (
+                      <>
+                        <TileView
+                          tile={tile}
+                          selected={tile.id === selectedTileId}
+                          invalid={invalidTileIds.includes(tile.id)}
+                          disabled={disabled}
+                          interactive
+                          draggable={!disabled}
+                          onSelect={onSelect}
+                          onPointerDown={handlePointerDown}
+                          onPointerEnter={handlePointerEnter}
+                          onPointerUp={handlePointerUp}
+                          onKeyDown={handleKeyDown}
+                        />
+                        {index < row.length - 1 ? (
+                          <button
+                            type="button"
+                            className={[
+                              'okey-rack-boundary',
+                              rackLayout.groupBoundaries?.[rowIndex as RackRow]?.includes(index + 1)
+                                ? 'okey-rack-boundary-active'
+                                : '',
+                            ].join(' ')}
+                            aria-label={'Gruppengrenze nach Stein ' + (index + 1) + ' in Reihe ' + (rowIndex + 1)}
+                            disabled={disabled}
+                            onClick={() => onLayoutChange?.(toggleRackGroupBoundary(rackLayout, rowIndex as RackRow, index + 1))}
+                          />
+                        ) : null}
+                      </>
+                    ) : (
+                      <span className="okey-rack-empty-slot" aria-hidden="true" />
+                    )}
+                  </div>
+                );
+              })}
             </div>
           ))}
         </div>
