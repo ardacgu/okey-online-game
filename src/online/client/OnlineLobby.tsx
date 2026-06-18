@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ensureOnlineIdentity, onlineAuthHeaders } from './online-auth-client';
+import { ensureOnlineIdentity, onlineAuthHeaders, readOnlineIdentity } from './online-auth-client';
 
 export function OnlineLobby() {
   const router = useRouter();
@@ -10,10 +10,40 @@ export function OnlineLobby() {
   const [roomCode, setRoomCode] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const displayNameDirtyRef = useRef(false);
+
+  useEffect(() => {
+    let disposed = false;
+
+    async function loadStoredProfileName() {
+      const identity = await readOnlineIdentity();
+
+      if (!identity) {
+        return;
+      }
+
+      const response = await fetch('/api/online/profiles', {
+        headers: onlineAuthHeaders(identity),
+        cache: 'no-store',
+      });
+      const data = await readApiResponse<{ profile: { displayName: string } }>(response);
+
+      if (!disposed && !displayNameDirtyRef.current) {
+        setDisplayName(data.profile.displayName);
+      }
+    }
+
+    void loadStoredProfileName().catch(() => undefined);
+
+    return () => {
+      disposed = true;
+    };
+  }, []);
 
   async function createRoom() {
     await run(async () => {
-      const identity = await ensureOnlineIdentity(displayName);
+      const currentDisplayName = displayName;
+      const identity = await ensureOnlineIdentity(currentDisplayName);
       const response = await fetch('/api/online/rooms', {
         method: 'POST',
         headers: onlineAuthHeaders(identity),
@@ -25,7 +55,8 @@ export function OnlineLobby() {
 
   async function joinRoom() {
     await run(async () => {
-      const identity = await ensureOnlineIdentity(displayName);
+      const currentDisplayName = displayName;
+      const identity = await ensureOnlineIdentity(currentDisplayName);
       const response = await fetch('/api/online/rooms/join', {
         method: 'POST',
         headers: onlineAuthHeaders(identity),
@@ -68,7 +99,10 @@ export function OnlineLobby() {
             className="mt-2 w-full rounded-md border border-slate-300 px-3 py-3 text-base outline-none focus-visible:ring-4 focus-visible:ring-cyan-300"
             maxLength={24}
             value={displayName}
-            onChange={(event) => setDisplayName(event.target.value)}
+            onChange={(event) => {
+              displayNameDirtyRef.current = true;
+              setDisplayName(event.target.value);
+            }}
           />
           <button
             className="mt-4 w-full rounded-md bg-slate-950 px-4 py-3 text-sm font-bold text-white outline-none hover:bg-slate-800 focus-visible:ring-4 focus-visible:ring-cyan-300 disabled:opacity-50"

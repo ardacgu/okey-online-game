@@ -60,6 +60,14 @@ describe('online room service', () => {
     expect(room.status).toBe('waiting');
   });
 
+  it('uses the current identity display name when creating a new room', async () => {
+    const { service } = createService();
+    const room = await service.createRoom({ playerId: 'p1', displayName: 'Testspieler' });
+
+    expect(room.members.find((member) => member.memberId === 'p1')?.displayName).toBe('Testspieler');
+    expect(room.seats[0].member?.displayName).toBe('Testspieler');
+  });
+
   it('joins humans into the next free seats', async () => {
     const { service } = createService();
     const room = await service.createRoom(players[0]);
@@ -67,6 +75,15 @@ describe('online room service', () => {
 
     expect(joined.seats[1].member?.memberId).toBe('p2');
     expect(joined.members).toHaveLength(2);
+  });
+
+  it('updates an existing waiting-room membership with the current display name on reconnect', async () => {
+    const { service } = createService();
+    const room = await service.createRoom({ playerId: 'p1', displayName: 'Arda' });
+    const rejoined = await service.joinRoom(room.roomCode, { playerId: 'p1', displayName: 'Testspieler' });
+
+    expect(rejoined.members.find((member) => member.memberId === 'p1')?.displayName).toBe('Testspieler');
+    expect(rejoined.seats[0].member?.displayName).toBe('Testspieler');
   });
 
   it('rejects a fifth member', async () => {

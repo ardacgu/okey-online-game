@@ -23,9 +23,11 @@ export async function getIdentityFromRequest(request: Request): Promise<OnlinePl
       throw new OnlineGameError('UNAUTHORIZED', 'Bitte melde dich anonym an, bevor du online spielst.');
     }
 
+    const profileDisplayName = await readProfileDisplayName(supabase, user.id);
+
     return {
       playerId: user.id,
-      displayName: typeof user.user_metadata.display_name === 'string' ? user.user_metadata.display_name : 'Gast',
+      displayName: profileDisplayName ?? (typeof user.user_metadata.display_name === 'string' ? user.user_metadata.display_name : 'Gast'),
     };
   }
 
@@ -38,6 +40,19 @@ export async function getIdentityFromRequest(request: Request): Promise<OnlinePl
   }
 
   return verifyDevelopmentToken(token);
+}
+
+async function readProfileDisplayName(
+  supabase: Awaited<ReturnType<typeof createCookieSupabaseServerClient>>,
+  userId: string,
+): Promise<string | null> {
+  const { data, error } = await supabase.from('profiles').select('display_name').eq('user_id', userId).maybeSingle();
+
+  if (error) {
+    throw new OnlineGameError('VALIDATION_ERROR', 'Profil konnte nicht gelesen werden.');
+  }
+
+  return typeof data?.display_name === 'string' ? data.display_name : null;
 }
 
 export function okJson<T>(data: T, status = 200): NextResponse<T> {

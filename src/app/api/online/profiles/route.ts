@@ -5,6 +5,16 @@ import { errorJson, getIdentityFromRequest, okJson, readJson } from '@/online/se
 import { OnlineGameError } from '@/online/domain/errors';
 import { assertRecord, parseDisplayName } from '@/online/server/validation';
 
+export async function GET(request: Request) {
+  try {
+    const identity = await getIdentityFromRequest(request);
+
+    return okJson({ ok: true, profile: { userId: identity.playerId, displayName: identity.displayName } });
+  } catch (error) {
+    return errorJson(error);
+  }
+}
+
 export async function POST(request: Request) {
   try {
     const identity = await getIdentityFromRequest(request);

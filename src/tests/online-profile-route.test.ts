@@ -22,7 +22,7 @@ vi.mock('@/online/server/http', async () => {
   };
 });
 
-const { POST } = await import('@/app/api/online/profiles/route');
+const { GET, POST } = await import('@/app/api/online/profiles/route');
 
 type ProfileRow = {
   user_id: string;
@@ -38,6 +38,14 @@ beforeEach(() => {
 });
 
 describe('online profile route', () => {
+  it('returns the current session profile name', async () => {
+    const response = await GET(new Request('http://localhost/api/online/profiles'));
+    const data = (await response.json()) as { profile: { userId: string; displayName: string } };
+
+    expect(response.status).toBe(200);
+    expect(data.profile).toEqual({ userId: 'session-user-id', displayName: 'Session User' });
+  });
+
   it('accepts a valid displayName request body', async () => {
     const rows = new Map<string, ProfileRow>();
     mockCreateCookieSupabaseServerClient.mockResolvedValue(createProfileClient(rows));

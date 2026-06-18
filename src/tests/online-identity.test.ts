@@ -1,0 +1,87 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mockShouldUseSupabaseRepository = vi.hoisted(() => vi.fn());
+const mockCreateCookieSupabaseServerClient = vi.hoisted(() => vi.fn());
+
+vi.mock('@/lib/supabase/config', () => ({
+  shouldUseSupabaseRepository: mockShouldUseSupabaseRepository,
+}));
+
+vi.mock('@/lib/supabase/server', () => ({
+  createCookieSupabaseServerClient: mockCreateCookieSupabaseServerClient,
+}));
+
+const { getIdentityFromRequest } = await import('@/online/server/http');
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+  mockShouldUseSupabaseRepository.mockReturnValue(true);
+});
+
+describe('online request identity', () => {
+  it('uses the current profile display name instead of stale auth metadata', async () => {
+    mockCreateCookieSupabaseServerClient.mockResolvedValue(createIdentityClient('Testspieler', 'Arda'));
+
+    const identity = await getIdentityFromRequest(jsonRequest({ playerId: 'browser-user-id', displayName: 'Browser Name' }));
+
+    expect(identity).toEqual({ playerId: 'session-user-id', displayName: 'Testspieler' });
+  });
+
+  it('falls back to auth metadata when no profile exists', async () => {
+    mockCreateCookieSupabaseServerClient.mockResolvedValue(createIdentityClient(null, 'Arda'));
+
+    const identity = await getIdentityFromRequest(jsonRequest({}));
+
+    expect(identity).toEqual({ playerId: 'session-user-id', displayName: 'Arda' });
+  });
+});
+
+function createIdentityClient(profileDisplayName: string | null, metadataDisplayName: string) {
+  return {
+    auth: {
+      getUser: vi.fn(async () => ({
+        data: {
+          user: {
+            id: 'session-user-id',
+            user_metadata: {
+              display_name: metadataDisplayName,
+            },
+          },
+        },
+        error: null,
+      })),
+    },
+    from(table: string) {
+      expect(table).toBe('profiles');
+
+      return {
+        select(columns: string) {
+          expect(columns).toBe('display_name');
+
+          return {
+            eq(column: string, userId: string) {
+              expect(column).toBe('user_id');
+              expect(userId).toBe('session-user-id');
+
+              return {
+                maybeSingle: vi.fn(async () => ({
+                  data: profileDisplayName ? { display_name: profileDisplayName } : null,
+                  error: null,
+                })),
+              };
+            },
+          };
+        },
+      };
+    },
+  };
+}
+
+function jsonRequest(body: unknown): Request {
+  return new Request('http://localhost/api/online/rooms', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}

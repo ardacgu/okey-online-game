@@ -6,9 +6,11 @@ import { createRackLayout, removeTileFromRack, type RackLayout } from '@/lib/rac
 import { hasPassedDragThreshold, type DraggedTile, type PointerPosition, type TableDropTarget } from '@/lib/table-interaction';
 import { GameTable } from '@/components/game/GameTable';
 import { TileRack } from '@/components/game/TileRack';
+import { TileView } from '@/components/game/TileView';
 import type { GameState, Player, Tile } from '@/types/game';
 import type { PlayerGameView, PlayerGameViewResponse, PrivatePlayerView } from '../domain/types';
 import { onlineAuthHeaders, readOnlineIdentity, type OnlineClientIdentity } from './online-auth-client';
+import { resolveOnlineDragCommand, shouldDeferOnlineRefetchDuringDrag, shouldSuppressClickAfterOnlineDrag } from './online-table-drag';
 import { useOnlineRealtime } from './useOnlineRealtime';
 
 type CommandType = 'drawFromPile' | 'takePreviousDiscard' | 'discardTile' | 'discardAndDeclareWin';
@@ -20,6 +22,11 @@ type DragSession = Readonly<{
   isActive: boolean;
 }>;
 
+type DragPreviewState = Readonly<{
+  source: DraggedTile;
+  position: PointerPosition;
+}>;
+
 export function OnlineGameClient({ gameId }: { gameId: string }) {
   const [identity, setIdentity] = useState<OnlineClientIdentity | null>(null);
   const [game, setGame] = useState<PlayerGameViewResponse | null>(null);
@@ -29,10 +36,14 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [dragTarget, setDragTarget] = useState<TableDropTarget>({ type: 'none' });
+  const [dragPreview, setDragPreview] = useState<DragPreviewState | null>(null);
   const dragSession = useRef<DragSession | null>(null);
+  const deferredGameRef = useRef<PlayerGameViewResponse | null>(null);
+  const commandInFlightRef = useRef(false);
   const suppressClickRef = useRef(false);
 
-  const syncRackLayoutFromGame = useCallback((nextGame: PlayerGameViewResponse) => {
+  const applyGameView = useCallback((nextGame: PlayerGameViewResponse) => {
+    setGame(nextGame);
     const selfPlayer = nextGame.players.find((player) => player.id === nextGame.selfPlayerId);
 
     if (selfPlayer && hasHand(selfPlayer)) {
@@ -54,9 +65,14 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
       cache: 'no-store',
     });
     const data = await readApiResponse<{ game: PlayerGameViewResponse }>(response);
-    setGame(data.game);
-    syncRackLayoutFromGame(data.game);
-  }, [gameId, syncRackLayoutFromGame]);
+
+    if (shouldDeferOnlineRefetchDuringDrag(Boolean(dragSession.current?.isActive))) {
+      deferredGameRef.current = data.game;
+      return;
+    }
+
+    applyGameView(data.game);
+  }, [applyGameView, gameId]);
   const realtime = useOnlineRealtime({
     gameId,
     currentVersion: game?.version ?? null,
@@ -91,10 +107,11 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   const tableHuman = tableState?.players.find((player) => player.id === game?.selfPlayerId) ?? null;
 
   async function sendCommand(type: CommandType, tileId?: string) {
-    if (!identity || !game) {
+    if (!identity || !game || commandInFlightRef.current) {
       return;
     }
 
+    commandInFlightRef.current = true;
     setBusy(true);
     setMessage('');
 
@@ -111,8 +128,8 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
         }),
       });
       const data = await readApiResponse<{ game: PlayerGameViewResponse }>(response);
-      setGame(data.game);
-      syncRackLayoutFromGame(data.game);
+      deferredGameRef.current = null;
+      applyGameView(data.game);
       setSelectedTileId(null);
       setInvalidTileIds([]);
     } catch (error) {
@@ -121,6 +138,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
         setInvalidTileIds(removeTileFromRack(rackLayout, tileId).rows.flat());
       }
     } finally {
+      commandInFlightRef.current = false;
       setBusy(false);
     }
   }
@@ -155,7 +173,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   }
 
   function startDrawPileDrag(event: React.PointerEvent<HTMLButtonElement>) {
-    if (!canDraw || busy) {
+    if (!canDraw || busy || commandInFlightRef.current) {
       return;
     }
 
@@ -169,7 +187,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   }
 
   function startPreviousDiscardDrag(event: React.PointerEvent<HTMLButtonElement>, tile: Tile) {
-    if (!canTakeDiscard || busy || tile.id !== game?.takeableDiscard.topTile?.id) {
+    if (!canTakeDiscard || busy || commandInFlightRef.current || tile.id !== game?.takeableDiscard.topTile?.id) {
       return;
     }
 
@@ -183,7 +201,12 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   }
 
   function startTableDrag(event: React.PointerEvent<HTMLButtonElement>, source: DraggedTile) {
-    event.currentTarget.setPointerCapture(event.pointerId);
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Some browsers may reject pointer capture after touch cancellation; window listeners still handle the drag.
+    }
+
     dragSession.current = {
       pointerId: event.pointerId,
       source,
@@ -210,10 +233,13 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
 
     if (!session.isActive) {
       dragSession.current = { ...session, isActive: true };
+      setDragPreview({ source: session.source, position: current });
       suppressClickRef.current = true;
     }
 
     event.preventDefault();
+    scrollWindowForDrag(current);
+    setDragPreview({ source: session.source, position: current });
     setDragTarget(getDropTargetFromPoint(current));
   }
 
@@ -226,42 +252,47 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
 
     cleanupPointerListeners();
     dragSession.current = null;
+    setDragPreview(null);
     setDragTarget({ type: 'none' });
 
     if (!session.isActive) {
+      flushDeferredGame();
       return;
     }
 
     event.preventDefault();
-    suppressClickRef.current = true;
+    suppressClickRef.current = shouldSuppressClickAfterOnlineDrag(true);
     window.setTimeout(() => {
       suppressClickRef.current = false;
-    }, 0);
+    }, 350);
 
     const target = getDropTargetFromPoint({ x: event.clientX, y: event.clientY });
 
-    if (target.type !== 'rack') {
+    const dragCommand = resolveOnlineDragCommand(session.source, target, game?.takeableDiscard.topTile?.id ?? null);
+
+    if (!dragCommand) {
       setMessage('Lege den Stein auf deinem Brett ab.');
+      flushDeferredGame();
       return;
     }
 
-    if (session.source.sourceType === 'drawPile') {
+    if (dragCommand === 'drawFromPile') {
       drawFromPileAction();
       return;
     }
 
-    if (session.source.sourceType === 'previousDiscard' && session.source.tileId === game?.takeableDiscard.topTile?.id) {
+    if (dragCommand === 'takePreviousDiscard') {
       takePreviousDiscardAction();
       return;
     }
-
-    setMessage('Nur der oberste Stein des linken Ablagestapels darf aufgenommen werden.');
   }
 
   function handlePointerCancel() {
     cleanupPointerListeners();
     dragSession.current = null;
+    setDragPreview(null);
     setDragTarget({ type: 'none' });
+    flushDeferredGame();
   }
 
   function cleanupPointerListeners() {
@@ -284,6 +315,12 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
       return { type: 'declareWin' };
     }
 
+    const nearbyRackTarget = getNearbyRackDropTarget(position);
+
+    if (nearbyRackTarget) {
+      return nearbyRackTarget;
+    }
+
     const row = elements
       .map((element) => element.closest<HTMLElement>('[data-rack-row]'))
       .find((element): element is HTMLElement => Boolean(element));
@@ -299,6 +336,17 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
     }
 
     return { type: 'none' };
+  }
+
+  function flushDeferredGame() {
+    const deferredGame = deferredGameRef.current;
+
+    if (!deferredGame) {
+      return;
+    }
+
+    deferredGameRef.current = null;
+    applyGameView(deferredGame);
   }
 
   useEffect(() => {
@@ -399,6 +447,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
         <p className="mt-3 min-h-5 text-sm font-semibold text-rose-700" aria-live="polite">
           {message}
         </p>
+        {dragPreview ? <OnlineDragPreview preview={dragPreview} /> : null}
       </section>
     </main>
   );
@@ -474,6 +523,76 @@ function getRackIndexFromPoint(row: HTMLElement, x: number): number {
   }
 
   return tileElements.length;
+}
+
+function getNearbyRackDropTarget(position: PointerPosition): TableDropTarget | null {
+  const tolerancePx = 44;
+  const rows = [...document.querySelectorAll<HTMLElement>('[data-rack-row]')];
+
+  for (const row of rows) {
+    const rect = row.getBoundingClientRect();
+    const isInsideExpandedRack =
+      position.x >= rect.left - tolerancePx &&
+      position.x <= rect.right + tolerancePx &&
+      position.y >= rect.top - tolerancePx &&
+      position.y <= rect.bottom + tolerancePx;
+
+    if (isInsideExpandedRack) {
+      return {
+        type: 'rack',
+        position: {
+          row: Number(row.dataset.rackRow) === 0 ? 0 : 1,
+          index: getRackIndexFromPoint(row, position.x),
+        },
+      };
+    }
+  }
+
+  return null;
+}
+
+function scrollWindowForDrag(position: PointerPosition): void {
+  const edgeSize = 96;
+  const maxStep = 180;
+  const rackRow = document.querySelector<HTMLElement>('[data-rack-row]');
+
+  if (position.y > window.innerHeight - edgeSize) {
+    const rackRect = rackRow?.getBoundingClientRect();
+    const step = rackRect && rackRect.top > position.y - rackRect.height / 2
+      ? Math.min(maxStep, Math.max(24, rackRect.top - position.y + rackRect.height / 2))
+      : 24;
+
+    window.scrollBy({ top: step, behavior: 'auto' });
+    return;
+  }
+
+  if (position.y < edgeSize) {
+    const rackRect = rackRow?.getBoundingClientRect();
+    const step = rackRect && rackRect.bottom < position.y + rackRect.height / 2
+      ? Math.min(maxStep, Math.max(24, position.y - rackRect.bottom + rackRect.height / 2))
+      : 24;
+
+    window.scrollBy({ top: -step, behavior: 'auto' });
+  }
+}
+
+function OnlineDragPreview({ preview }: Readonly<{ preview: DragPreviewState }>) {
+  if (!preview.source.tile) {
+    return null;
+  }
+
+  return (
+    <div
+      className="pointer-events-none fixed z-50 opacity-90 drop-shadow-2xl"
+      style={{
+        left: preview.position.x + 12,
+        top: preview.position.y - 34,
+      }}
+      aria-hidden="true"
+    >
+      <TileView tile={preview.source.tile} />
+    </div>
+  );
 }
 
 async function readApiResponse<T = unknown>(response: Response): Promise<T> {
