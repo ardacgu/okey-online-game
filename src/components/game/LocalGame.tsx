@@ -117,6 +117,7 @@ export function LocalGame() {
   const canDraw = isHumanTurn && localState.game.phase === 'waitingForDraw';
   const canTakeDiscard = canDraw && humanPreviousDiscard.canTake;
   const canDiscard = isHumanTurn && localState.game.phase === 'waitingForDiscard' && Boolean(localState.selectedTileId);
+  const canDropRackTile = isHumanTurn && localState.game.phase === 'waitingForDiscard';
   const actionHint = getActionHint(localState.game, Boolean(activePlayer?.isBot), humanPlayer.id);
 
   useEffect(() => {
@@ -502,6 +503,7 @@ export function LocalGame() {
         canDraw={canDraw}
         canTakeDiscard={canTakeDiscard}
         canDiscard={canDiscard}
+        canDropRackTile={canDropRackTile}
         previousPlayerId={previousPlayerId}
         onDraw={() => dispatchClickAlternative({ type: 'drawTile' })}
         onTakeDiscard={() => dispatchClickAlternative({ type: 'takeDiscard' })}

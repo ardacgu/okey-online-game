@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createRackLayout, removeTileFromRack, type RackLayout } from '@/lib/rack-layout';
+import { createRackLayout, moveTileInRack, removeTileFromRack, type RackLayout, type RackPosition } from '@/lib/rack-layout';
 import { hasPassedDragThreshold, type DraggedTile, type PointerPosition, type TableDropTarget } from '@/lib/table-interaction';
 import { GameTable } from '@/components/game/GameTable';
 import { TileRack } from '@/components/game/TileRack';
@@ -10,7 +10,7 @@ import { TileView } from '@/components/game/TileView';
 import type { GameState, Player, Tile } from '@/types/game';
 import type { PlayerGameView, PlayerGameViewResponse, PrivatePlayerView } from '../domain/types';
 import { onlineAuthHeaders, readOnlineIdentity, type OnlineClientIdentity } from './online-auth-client';
-import { resolveOnlineDragCommand, shouldDeferOnlineRefetchDuringDrag, shouldSuppressClickAfterOnlineDrag } from './online-table-drag';
+import { resolveOnlineDragCommand, resolveOnlineRackTileDragCommand, shouldDeferOnlineRefetchDuringDrag, shouldSuppressClickAfterOnlineDrag } from './online-table-drag';
 import { useOnlineRealtime } from './useOnlineRealtime';
 
 type CommandType = 'drawFromPile' | 'takePreviousDiscard' | 'discardTile' | 'discardAndDeclareWin';
@@ -103,6 +103,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   const canDraw = isOwnTurn && game?.phase === 'waitingForDraw';
   const canTakeDiscard = Boolean(canDraw && game?.takeableDiscard.canTake && game.takeableDiscard.topTile);
   const canDiscard = Boolean(isOwnTurn && game?.phase === 'waitingForDiscard' && selectedTile);
+  const canDropRackTile = Boolean(isOwnTurn && game?.phase === 'waitingForDiscard');
   const tableState = useMemo(() => (game ? createOnlineTableState(game) : null), [game]);
   const tableHuman = tableState?.players.find((player) => player.id === game?.selfPlayerId) ?? null;
 
@@ -160,15 +161,23 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
     void sendCommand('takePreviousDiscard');
   }
 
+  function discardTileAction(tileId: string) {
+    void sendCommand('discardTile', tileId);
+  }
+
   function discardSelectedAction() {
     if (selectedTile) {
-      void sendCommand('discardTile', selectedTile.id);
+      discardTileAction(selectedTile.id);
     }
   }
 
-  function declareWinAction() {
+  function declareVisibleWinAction(tileId: string) {
+    void sendCommand('discardAndDeclareWin', tileId);
+  }
+
+  function declareSelectedWinAction() {
     if (selectedTile) {
-      void sendCommand('discardAndDeclareWin', selectedTile.id);
+      declareVisibleWinAction(selectedTile.id);
     }
   }
 
@@ -196,6 +205,20 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
       tileId: tile.id,
       tile,
       originRackPosition: null,
+      isFaceDown: false,
+    });
+  }
+
+  function startRackTileDrag(event: React.PointerEvent<HTMLButtonElement>, tile: Tile, position: RackPosition) {
+    if (!canDropRackTile || busy || commandInFlightRef.current) {
+      return;
+    }
+
+    startTableDrag(event, {
+      sourceType: 'rackTile',
+      tileId: tile.id,
+      tile,
+      originRackPosition: position,
       isFaceDown: false,
     });
   }
@@ -267,6 +290,37 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
     }, 350);
 
     const target = getDropTargetFromPoint({ x: event.clientX, y: event.clientY });
+
+    if (session.source.sourceType === 'rackTile') {
+      const rackTileCommand = resolveOnlineRackTileDragCommand(session.source, target);
+      const tileId = session.source.tileId;
+
+      if (!rackTileCommand || !tileId) {
+        setMessage('Dieser Stein kann nicht bewegt werden.');
+        flushDeferredGame();
+        return;
+      }
+
+      if (rackTileCommand === 'reorderRack' && target.type === 'rack') {
+        setRackLayout((current) => moveTileInRack(current, tileId, target.position));
+        flushDeferredGame();
+        return;
+      }
+
+      if (rackTileCommand === 'discardTile') {
+        discardTileAction(tileId);
+        return;
+      }
+
+      if (rackTileCommand === 'discardAndDeclareWin') {
+        declareVisibleWinAction(tileId);
+        return;
+      }
+
+      setMessage('Lege den Stein auf ein gültiges Ziel.');
+      flushDeferredGame();
+      return;
+    }
 
     const dragCommand = resolveOnlineDragCommand(session.source, target, game?.takeableDiscard.topTile?.id ?? null);
 
@@ -392,11 +446,12 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
               canDraw={!busy && canDraw}
               canTakeDiscard={!busy && canTakeDiscard}
               canDiscard={!busy && canDiscard}
+              canDropRackTile={!busy && canDropRackTile}
               previousPlayerId={game?.takeableDiscard.playerId ?? ''}
               onDraw={() => runClickAlternative(drawFromPileAction)}
               onTakeDiscard={() => runClickAlternative(takePreviousDiscardAction)}
               onDiscardSelected={() => runClickAlternative(discardSelectedAction)}
-              onDeclareWin={() => runClickAlternative(declareWinAction)}
+              onDeclareWin={() => runClickAlternative(declareSelectedWinAction)}
               onStartDrawDrag={startDrawPileDrag}
               onStartDiscardDrag={startPreviousDiscardDrag}
               activeDropTarget={dragTarget}
@@ -415,6 +470,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
                     setRackLayout(layout);
                     setInvalidTileIds([]);
                   }}
+                  onStartTileDrag={startRackTileDrag}
                 />
               }
             />
@@ -435,7 +491,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
             <button
               className="mt-2 w-full rounded-md border border-slate-300 px-4 py-3 text-sm font-bold disabled:opacity-40"
               disabled={!canDiscard}
-              onClick={declareWinAction}
+              onClick={declareSelectedWinAction}
             >
               Ablegen und Okey melden
             </button>

@@ -16,6 +16,7 @@ type GameTableProps = Readonly<{
   canDraw: boolean;
   canTakeDiscard: boolean;
   canDiscard: boolean;
+  canDropRackTile: boolean;
   previousPlayerId: string;
   onDraw: () => void;
   onTakeDiscard: () => void;
@@ -35,6 +36,7 @@ export function GameTable({
   canDraw,
   canTakeDiscard,
   canDiscard,
+  canDropRackTile,
   previousPlayerId,
   onDraw,
   onTakeDiscard,
@@ -139,6 +141,7 @@ export function GameTable({
           active={state.activePlayerId === humanPlayer.id}
           position="bottom"
           discardInteractive={canTakeDiscard && humanPlayer.id === previousPlayerId}
+          discardDropEnabled={canDropRackTile}
           discardDropTarget={activeDropTarget.type === 'discard'}
           onTakeDiscard={onTakeDiscard}
           onStartDiscardDrag={onStartDiscardDrag}

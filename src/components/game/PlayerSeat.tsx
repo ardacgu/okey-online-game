@@ -9,6 +9,7 @@ type PlayerSeatProps = Readonly<{
   active: boolean;
   position: 'bottom' | 'left' | 'top' | 'right';
   discardInteractive?: boolean;
+  discardDropEnabled?: boolean;
   discardDropTarget?: boolean;
   onTakeDiscard?: () => void;
   onStartDiscardDrag?: (event: React.PointerEvent<HTMLButtonElement>, tile: Tile) => void;
@@ -20,6 +21,7 @@ export function PlayerSeat({
   active,
   position,
   discardInteractive = false,
+  discardDropEnabled = false,
   discardDropTarget = false,
   onTakeDiscard,
   onStartDiscardDrag,
@@ -39,7 +41,7 @@ export function PlayerSeat({
       aria-label={player.name}
       data-player-seat={player.id}
       data-table-position={position}
-      data-drop-target={discardDropTarget ? 'discard' : undefined}
+      data-drop-target={discardDropEnabled ? 'discard' : undefined}
     >
       <div className={isHorizontal ? 'flex min-w-0 items-center justify-between gap-3' : 'flex min-w-0 flex-col items-center gap-2 text-center'}>
         <div>
