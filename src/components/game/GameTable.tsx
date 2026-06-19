@@ -13,6 +13,8 @@ type GameTableProps = Readonly<{
   sortedHumanTiles: readonly Tile[];
   selectedTileId: string | null;
   humanRack: React.ReactNode;
+  botThinkingPlayerId?: string | null;
+  botThinkingDurationMs?: number;
   canDraw: boolean;
   canTakeDiscard: boolean;
   canDropRackTile: boolean;
@@ -30,6 +32,8 @@ export function GameTable({
   sortedHumanTiles,
   selectedTileId,
   humanRack,
+  botThinkingPlayerId = null,
+  botThinkingDurationMs = 1000,
   canDraw,
   canTakeDiscard,
   canDropRackTile,
@@ -50,6 +54,8 @@ export function GameTable({
             player={topPlayer}
             discardPile={state.discardPiles[topPlayer.id] ?? []}
             active={state.activePlayerId === topPlayer.id}
+            thinking={botThinkingPlayerId === topPlayer.id}
+            thinkingDurationMs={botThinkingDurationMs}
             position="top"
             discardInteractive={canTakeDiscard && topPlayer.id === previousPlayerId}
             onTakeDiscard={onTakeDiscard}
@@ -62,6 +68,8 @@ export function GameTable({
             player={leftPlayer}
             discardPile={state.discardPiles[leftPlayer.id] ?? []}
             active={state.activePlayerId === leftPlayer.id}
+            thinking={botThinkingPlayerId === leftPlayer.id}
+            thinkingDurationMs={botThinkingDurationMs}
             position="left"
             discardInteractive={canTakeDiscard && leftPlayer.id === previousPlayerId}
             onTakeDiscard={onTakeDiscard}
@@ -108,6 +116,8 @@ export function GameTable({
             player={rightPlayer}
             discardPile={state.discardPiles[rightPlayer.id] ?? []}
             active={state.activePlayerId === rightPlayer.id}
+            thinking={botThinkingPlayerId === rightPlayer.id}
+            thinkingDurationMs={botThinkingDurationMs}
             position="right"
             discardInteractive={canTakeDiscard && rightPlayer.id === previousPlayerId}
             onTakeDiscard={onTakeDiscard}
@@ -120,6 +130,7 @@ export function GameTable({
             player={humanPlayer}
             discardPile={state.discardPiles[humanPlayer.id] ?? []}
             active={state.activePlayerId === humanPlayer.id}
+            thinking={false}
             position="bottom"
             discardInteractive={canTakeDiscard && humanPlayer.id === previousPlayerId}
             discardDropEnabled={canDropRackTile}

@@ -7,6 +7,8 @@ type PlayerSeatProps = Readonly<{
   player: Player;
   discardPile: readonly Tile[];
   active: boolean;
+  thinking?: boolean;
+  thinkingDurationMs?: number;
   position: 'bottom' | 'left' | 'top' | 'right';
   discardInteractive?: boolean;
   discardDropEnabled?: boolean;
@@ -19,6 +21,8 @@ export function PlayerSeat({
   player,
   discardPile,
   active,
+  thinking = false,
+  thinkingDurationMs = 1000,
   position,
   discardInteractive = false,
   discardDropEnabled = false,
@@ -29,6 +33,7 @@ export function PlayerSeat({
   const isHorizontal = position === 'top' || position === 'bottom';
   const isSideSeat = position === 'left' || position === 'right';
   const isHumanSeat = !player.isBot;
+  const shouldShowThinking = player.isBot && active && thinking;
   const info = (
     <div className="okey-seat-info">
       <div className="truncate text-sm font-black">{player.name}</div>
@@ -38,6 +43,16 @@ export function PlayerSeat({
       <div className="mt-1 text-xs font-semibold text-[#fff8ea]/70">
         {player.hand.length} {de.game.handTiles}
       </div>
+      {shouldShowThinking ? (
+        <div
+          className="okey-bot-thinking"
+          data-testid="bot-thinking-indicator"
+          style={{ '--okey-bot-thinking-duration': String(thinkingDurationMs) + 'ms' } as React.CSSProperties}
+        >
+          <span className="sr-only">{de.game.botThinking}</span>
+          <span aria-hidden="true" />
+        </div>
+      ) : null}
     </div>
   );
   const discard = (
@@ -66,6 +81,7 @@ export function PlayerSeat({
       aria-label={player.name}
       data-player-seat={player.id}
       data-table-position={position}
+      data-bot-thinking={shouldShowThinking ? 'true' : undefined}
       data-drop-target={discardDropEnabled ? 'discard' : undefined}
     >
       {player.isBot ? (

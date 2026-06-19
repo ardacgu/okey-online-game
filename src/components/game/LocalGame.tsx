@@ -22,7 +22,12 @@ import type { BotDifficulty, GameState, IndicatorTile, Player, Tile, TileColor, 
 import { createRackLayout, getRackTiles, removeTileFromRack, type RackLayout, type RackPosition } from '@/lib/rack-layout';
 import { getOkeyLabel } from '@/lib/tile-format';
 import {
-  createBotMovementSequence,
+  createLocalBotThinkingTimer,
+  getLocalBotThinkingPlayerId,
+  isLocalBotTurnStillCurrent,
+  type LocalBotThinkingTimer,
+} from '@/lib/local-bot-thinking';
+import {
   hasPassedDragThreshold,
   resolveTableDrop,
   type DraggedTile,
@@ -99,10 +104,13 @@ export function LocalGame() {
   const [dragTarget, setDragTarget] = useState<TableDropTarget>({ type: 'none' });
   const [dragPreview, setDragPreview] = useState<DraggedTile | null>(null);
   const [visualMovement, setVisualMovement] = useState<VisualMovement | null>(null);
+  const [botThinking, setBotThinking] = useState<LocalBotThinkingTimer | null>(null);
   const dragSession = useRef<DragSession | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
   const rafRef = useRef<number | null>(null);
-  const timerRef = useRef<number | null>(null);
+  const visualTimerRef = useRef<number | null>(null);
+  const botTimerRef = useRef<(LocalBotThinkingTimer & { timeoutId: number }) | null>(null);
+  const latestStateRef = useRef(localState);
   const suppressClickRef = useRef(false);
   const animationLockedRef = useRef(false);
   const reducedMotion = usePrefersReducedMotion();
@@ -119,37 +127,6 @@ export function LocalGame() {
   const canTakeDiscard = canDraw && humanPreviousDiscard.canTake;
   const canDropRackTile = isHumanTurn && localState.game.phase === 'waitingForDiscard';
   const actionHint = getActionHint(localState.game, Boolean(activePlayer?.isBot), humanPlayer.id);
-
-  useEffect(() => {
-    if (!activePlayer?.isBot || localState.game.status === 'finished' || animationLockedRef.current) {
-      return;
-    }
-
-    const timeoutId = window.setTimeout(() => runBotTurn(activePlayer.id), reducedMotion ? 120 : 650);
-    timerRef.current = timeoutId;
-
-    return () => window.clearTimeout(timeoutId);
-  // The bot timer intentionally captures the current rendered game state.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activePlayer?.id, activePlayer?.isBot, localState.game.revision, localState.game.status, reducedMotion]);
-
-  useEffect(() => {
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        cancelDrag();
-      }
-    };
-
-    window.addEventListener('keydown', handleEscape);
-
-    return () => {
-      window.removeEventListener('keydown', handleEscape);
-      cancelDrag();
-      clearRuntimeEffects();
-    };
-  // Escape/unmount cleanup must be registered once for the active component lifetime.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   function dispatchSafely(action: LocalGameAction) {
     if (action.type === 'newGame') {
@@ -397,84 +374,47 @@ export function LocalGame() {
     window.requestAnimationFrame(() => {
       setVisualMovement({ movement, from: toPlainRect(from), to: toPlainRect(to), phase: 'moving' });
     });
-    timerRef.current = window.setTimeout(() => {
+    visualTimerRef.current = window.setTimeout(() => {
       setVisualMovement(null);
       animationLockedRef.current = false;
       onComplete();
     }, movement.durationMs + 30);
   }
 
-  function runBotTurn(botPlayerId: string) {
+  function runBotTurn(timer: LocalBotThinkingTimer) {
     if (animationLockedRef.current) {
       return;
     }
 
     try {
-      const previousState = localState.game;
-      const result = executeBotTurn(previousState, botPlayerId);
-      const previousDiscardForBot = getTakeablePreviousDiscard(previousState, botPlayerId);
-      const previousPlayerIdForBot = previousDiscardForBot.previousPlayerId;
-      const takenTile = result.decision.draw?.source === 'previousDiscard' ? previousDiscardForBot.topTile : null;
-      const discardedTile = result.decision.discard?.tileId ? result.state.discardPiles[botPlayerId]?.at(-1) ?? null : null;
-      const sequence = createBotMovementSequence({
-        drawSource: result.decision.draw?.source ?? null,
-        takenTile,
-        discardTile: discardedTile,
-        declaresWin: Boolean(result.decision.discard?.declaresWin),
-        reducedMotion,
-      });
+      const previousLocalState = latestStateRef.current;
+      const previousState = previousLocalState.game;
 
-      runBotMovementSequence(sequence, botPlayerId, previousPlayerIdForBot, () => {
-        dispatch({
-          type: 'applyGame',
-          game: result.state,
-          rackLayout: createRackLayout(getHumanPlayer(result.state).hand, localState.rackLayout),
-          botDecision: result.decision,
-          showWinDialog: Boolean(result.state.result) || localState.showWinDialog,
-          message: null,
-        });
+      if (!isLocalBotTurnStillCurrent(previousState, timer)) {
+        return;
+      }
+
+      const result = executeBotTurn(previousState, timer.playerId);
+
+      dispatch({
+        type: 'applyGame',
+        game: result.state,
+        rackLayout: createRackLayout(getHumanPlayer(result.state).hand, previousLocalState.rackLayout),
+        botDecision: result.decision,
+        showWinDialog: Boolean(result.state.result) || previousLocalState.showWinDialog,
+        message: null,
       });
     } catch (error) {
       dispatch({ type: 'setMessage', message: error instanceof Error ? error.message : 'Der Bot-Zug konnte nicht ausgeführt werden.' });
     }
   }
 
-  function runBotMovementSequence(sequence: readonly TileMovement[], botPlayerId: string, previousPlayerIdForBot: string, onComplete: () => void) {
-    const [movement, ...rest] = sequence;
-
-    if (!movement) {
-      onComplete();
-      return;
-    }
-
-    runVisualMovement(
-      movement,
-      getBotMovementSourceRect(movement, botPlayerId, previousPlayerIdForBot),
-      getBotMovementTargetRect(movement, botPlayerId),
-      () => runBotMovementSequence(rest, botPlayerId, previousPlayerIdForBot, onComplete),
-    );
-  }
-
-  function getBotMovementSourceRect(movement: TileMovement, botPlayerId: string, previousPlayerIdForBot: string): DOMRect {
-    if (movement.sourceType === 'drawPile') {
-      return document.querySelector<HTMLElement>('[data-testid="table-draw-pile"]')?.getBoundingClientRect() ?? document.body.getBoundingClientRect();
-    }
-
-    if (movement.sourceType === 'previousDiscard') {
-      return document.querySelector<HTMLElement>('[data-player-seat="' + previousPlayerIdForBot + '"]')?.getBoundingClientRect() ?? document.body.getBoundingClientRect();
-    }
-
-    return document.querySelector<HTMLElement>('[data-player-seat="' + botPlayerId + '"]')?.getBoundingClientRect() ?? document.body.getBoundingClientRect();
-  }
-
-  function getBotMovementTargetRect(_movement: TileMovement, botPlayerId: string): DOMRect {
-    return document.querySelector<HTMLElement>('[data-player-seat="' + botPlayerId + '"]')?.getBoundingClientRect() ?? document.body.getBoundingClientRect();
-  }
-
   function clearRuntimeEffects() {
-    if (timerRef.current !== null) {
-      window.clearTimeout(timerRef.current);
-      timerRef.current = null;
+    clearBotThinkingTimer();
+
+    if (visualTimerRef.current !== null) {
+      window.clearTimeout(visualTimerRef.current);
+      visualTimerRef.current = null;
     }
 
     if (rafRef.current !== null) {
@@ -485,6 +425,69 @@ export function LocalGame() {
     setVisualMovement(null);
     animationLockedRef.current = false;
   }
+
+  function clearBotThinkingTimer(turnKey?: string) {
+    const scheduled = botTimerRef.current;
+
+    if (!scheduled || (turnKey && scheduled.turnKey !== turnKey)) {
+      return;
+    }
+
+    window.clearTimeout(scheduled.timeoutId);
+    botTimerRef.current = null;
+    setBotThinking((current) => (current?.turnKey === scheduled.turnKey ? null : current));
+  }
+
+  useEffect(() => {
+    latestStateRef.current = localState;
+  }, [localState]);
+
+  useEffect(() => {
+    const thinkingPlayerId = getLocalBotThinkingPlayerId(localState.game, animationLockedRef.current);
+
+    if (!thinkingPlayerId) {
+      clearBotThinkingTimer();
+      return;
+    }
+
+    const timer = createLocalBotThinkingTimer(localState.game, thinkingPlayerId, { reducedMotion });
+    const timeoutId = window.setTimeout(() => {
+      const scheduled = botTimerRef.current;
+
+      if (!scheduled || scheduled.turnKey !== timer.turnKey) {
+        return;
+      }
+
+      botTimerRef.current = null;
+      setBotThinking((current) => (current?.turnKey === timer.turnKey ? null : current));
+      runBotTurn(timer);
+    }, timer.delayMs);
+
+    botTimerRef.current = { ...timer, timeoutId };
+    setBotThinking(timer);
+
+    return () => clearBotThinkingTimer(timer.turnKey);
+  // The bot timer intentionally captures the current rendered game state.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePlayer?.id, activePlayer?.isBot, localState.game.revision, localState.game.status, reducedMotion]);
+
+  useEffect(() => {
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        cancelDrag();
+      }
+    };
+
+    window.addEventListener('keydown', handleEscape);
+
+    return () => {
+      window.removeEventListener('keydown', handleEscape);
+      cancelDrag();
+      clearRuntimeEffects();
+    };
+  // Escape/unmount cleanup must be registered once for the active component lifetime.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="okey-page-shell okey-game-screen">
@@ -513,6 +516,8 @@ export function LocalGame() {
           humanPlayer={humanPlayer}
           sortedHumanTiles={sortedHumanTiles}
           selectedTileId={localState.selectedTileId}
+          botThinkingPlayerId={botThinking?.playerId ?? null}
+          botThinkingDurationMs={botThinking?.delayMs}
           canDraw={canDraw}
           canTakeDiscard={canTakeDiscard}
           canDropRackTile={canDropRackTile}
