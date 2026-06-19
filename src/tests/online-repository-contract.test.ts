@@ -108,6 +108,7 @@ function createGame(roomId: string): OnlineGameSession {
     status: 'active',
     version: 1,
     state,
+    turnTimer: null,
   };
 }
 

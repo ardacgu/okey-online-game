@@ -708,6 +708,39 @@ input {
   animation: okey-bot-thinking-progress var(--okey-bot-thinking-duration, 1000ms) linear forwards;
 }
 
+.okey-human-turn-timer {
+  position: absolute;
+  right: 0;
+  bottom: -0.58rem;
+  left: 0;
+  height: 0.42rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 248, 234, 0.14);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.22);
+}
+
+.okey-human-turn-timer span:first-child {
+  position: absolute;
+  right: 0;
+  bottom: 0.52rem;
+  font-size: 0.62rem;
+  font-weight: 900;
+  color: rgba(255, 248, 234, 0.82);
+}
+
+.okey-human-turn-timer span[aria-hidden="true"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border-radius: inherit;
+  background:
+    linear-gradient(90deg, rgba(246, 198, 107, 0.96), rgba(32, 185, 167, 0.9)),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.26), transparent);
+  transform: scaleX(var(--okey-human-turn-progress, 1));
+  transform-origin: left center;
+}
+
 @keyframes okey-bot-thinking-progress {
   from {
     transform: scaleX(0.08);
@@ -722,6 +755,10 @@ input {
   .okey-bot-thinking span[aria-hidden="true"] {
     animation: none;
     transform: scaleX(1);
+  }
+
+  .okey-human-turn-timer span[aria-hidden="true"] {
+    transition: none;
   }
 }
 

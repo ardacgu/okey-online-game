@@ -37,6 +37,7 @@ export function createPublicGameView(room: OnlineRoom, session: OnlineGameSessio
     discardPiles: createVisibleDiscards(state),
     lastAction: sanitizeActionSummary(state.lastAction),
     result: state.result,
+    turnTimer: session.turnTimer,
   };
 }
 

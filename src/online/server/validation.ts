@@ -2,7 +2,7 @@ import type { BotDifficulty } from '@/types/game';
 import type { RackLayout } from '@/lib/rack-layout';
 import { OnlineGameError } from '../domain/errors';
 import { normalizeRoomCode } from '../domain/room-code';
-import type { OnlineGameCommand, OnlinePlayerIdentity, RoomSeat } from '../domain/types';
+import type { OnlineGameCommand, OnlinePlayerIdentity, OnlineTurnTimerCommand, RoomSeat } from '../domain/types';
 
 const botDifficulties = new Set<BotDifficulty>(['easy', 'medium', 'hard']);
 
@@ -104,6 +104,23 @@ export function parseOnlineCommand(body: unknown, gameId: string, identity: Onli
   }
 
   throw new OnlineGameError('INVALID_COMMAND', 'Dieser Spielbefehl ist unbekannt.');
+}
+
+export function parseOnlineTurnTimerCommand(body: unknown, gameId: string): OnlineTurnTimerCommand {
+  const data = assertRecord(body);
+  const type = parseStringField(data.type, 'type', 48);
+
+  if (type !== 'botTurn' && type !== 'timeoutTurn') {
+    throw new OnlineGameError('INVALID_COMMAND', 'Dieser Timer-Befehl ist unbekannt.');
+  }
+
+  return {
+    commandId: parseStringField(data.commandId, 'commandId', 128),
+    gameId,
+    expectedVersion: parseExpectedVersion(data.expectedVersion),
+    activePlayerId: parseStringField(data.activePlayerId, 'activePlayerId', 128),
+    type,
+  };
 }
 
 export function parseRackLayout(value: unknown): RackLayout {

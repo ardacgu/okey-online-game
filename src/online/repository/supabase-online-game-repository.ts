@@ -190,7 +190,7 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
       p_command_type: input.commandType,
       p_expected_version: input.expectedVersion,
       p_resulting_version: input.nextGame.version,
-      p_private_state: toJson(createPersistedGameState(input.nextGame.state, input.nextGame.version)),
+      p_private_state: toJson(createPersistedGameState(input.nextGame.state, input.nextGame.version, input.nextGame.turnTimer)),
       p_private_schema_version: GAME_STATE_SCHEMA_VERSION,
       p_room_patch: toJson(toRoomInsert(input.nextRoom)),
       p_game_patch: toJson(toGameInsert(input.nextGame)),
@@ -248,13 +248,14 @@ function fromMemberRow(member: MemberRow): RoomMember {
 function fromGameRows(game: GameRow, privateState: PrivateStateRow): OnlineGameSession {
   const persisted = parsePersistedGameState(privateState.state);
 
-  return {
-    gameId: game.game_id,
-    roomId: game.room_id,
-    status: game.status as OnlineGameSession['status'],
-    version: game.version,
-    state: persisted.state,
-  };
+    return {
+      gameId: game.game_id,
+      roomId: game.room_id,
+      status: game.status as OnlineGameSession['status'],
+      version: game.version,
+      state: persisted.state,
+      turnTimer: persisted.turnTimer ?? null,
+    };
 }
 
 function fromEventRow(event: EventRow): OnlineGameEvent {
@@ -320,7 +321,7 @@ function toPrivateStateInsert(game: OnlineGameSession): Database['public']['Tabl
   return {
     game_id: game.gameId,
     schema_version: GAME_STATE_SCHEMA_VERSION,
-    state: toJson(createPersistedGameState(game.state, game.version)),
+    state: toJson(createPersistedGameState(game.state, game.version, game.turnTimer)),
     version: game.version,
     updated_at: new Date().toISOString(),
   };

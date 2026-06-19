@@ -107,5 +107,6 @@ function createPlayerView(): PlayerGameViewResponse {
       message: 'Ein Stein wurde abgelegt.',
     },
     result: null,
+    turnTimer: null,
   };
 }

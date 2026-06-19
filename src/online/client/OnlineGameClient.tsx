@@ -45,6 +45,8 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   const deferredGameRef = useRef<PlayerGameViewResponse | null>(null);
   const commandInFlightRef = useRef(false);
   const suppressClickRef = useRef(false);
+  const turnTimerCommandRef = useRef<string | null>(null);
+  const nowMs = useNowMs(250);
 
   const applyGameView = useCallback((nextGame: PlayerGameViewResponse) => {
     setGame(nextGame);
@@ -116,6 +118,11 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   const canDropRackTile = Boolean(isOwnTurn && game?.phase === 'waitingForDiscard');
   const tableState = useMemo(() => (game ? createOnlineTableState(game) : null), [game]);
   const tableHuman = tableState?.players.find((player) => player.id === game?.selfPlayerId) ?? null;
+  const turnTimer = game?.turnTimer ?? null;
+  const activeTurnPlayer = game?.players.find((player) => player.id === game.activePlayerId) ?? null;
+  const turnTimerRemainingMs = turnTimer ? Math.max(0, turnTimer.deadlineAt - nowMs) : 0;
+  const botThinkingPlayerId = turnTimer?.kind === 'bot' ? turnTimer.activePlayerId : null;
+  const humanTimerPlayerId = turnTimer?.kind === 'human' ? turnTimer.activePlayerId : null;
 
   async function sendCommand(type: CommandType, tileId?: string) {
     if (!identity || !game || commandInFlightRef.current) {
@@ -153,6 +160,68 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
       setBusy(false);
     }
   }
+
+  async function sendTurnTimerCommand(type: 'botTurn' | 'timeoutTurn', expectedVersion: number, activePlayerId: string) {
+    if (!identity || !game || commandInFlightRef.current) {
+      return;
+    }
+
+    try {
+      const response = await fetch('/api/online/games/' + gameId + '/turn-timer', {
+        method: 'POST',
+        headers: onlineAuthHeaders(identity),
+        body: JSON.stringify({
+          commandId: crypto.randomUUID(),
+          type,
+          expectedVersion,
+          activePlayerId,
+        }),
+      });
+      const data = await readApiResponse<{ game: PlayerGameViewResponse }>(response);
+      deferredGameRef.current = null;
+      applyGameView(data.game);
+      setSelectedTileId(null);
+      setInvalidTileIds([]);
+    } catch (error) {
+      const messageText = error instanceof Error ? error.message : '';
+
+      if (messageText && !/Spielstand|aktiven Spieler|bereits/.test(messageText)) {
+        setMessage(messageText);
+      }
+
+      void loadGame().catch(() => undefined);
+    }
+  }
+
+  useEffect(() => {
+    if (!game || !turnTimer || game.status === 'finished') {
+      turnTimerCommandRef.current = null;
+      return;
+    }
+
+    if (!activeTurnPlayer) {
+      return;
+    }
+
+    const expectedVersion = game.version;
+    const commandType = turnTimer.kind === 'bot' ? 'botTurn' : 'timeoutTurn';
+    const timerKey = commandType + ':' + turnTimer.turnKey + ':' + expectedVersion;
+
+    if (turnTimerCommandRef.current === timerKey) {
+      return;
+    }
+
+    turnTimerCommandRef.current = timerKey;
+    const timeoutId = window.setTimeout(() => {
+      void sendTurnTimerCommand(commandType, expectedVersion, turnTimer.activePlayerId);
+    }, Math.max(0, turnTimer.deadlineAt - Date.now()));
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  // Timer scheduling intentionally keys off server-provided turn metadata and game version.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game?.gameId, game?.version, turnTimer?.turnKey, turnTimer?.deadlineAt, turnTimer?.kind, activeTurnPlayer?.id, identity?.mode]);
 
   function runClickAlternative(action: () => void) {
     if (suppressClickRef.current) {
@@ -479,6 +548,11 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
               humanPlayer={tableHuman}
               sortedHumanTiles={self.hand}
               selectedTileId={selectedTileId}
+              botThinkingPlayerId={botThinkingPlayerId}
+              botThinkingDurationMs={turnTimer?.kind === 'bot' ? turnTimer.durationMs : undefined}
+              humanTimerPlayerId={humanTimerPlayerId}
+              humanTimerDurationMs={turnTimer?.kind === 'human' ? turnTimer.durationMs : undefined}
+              humanTimerRemainingMs={turnTimerRemainingMs}
               canDraw={!busy && canDraw}
               canTakeDiscard={!busy && canTakeDiscard}
               canDropRackTile={!busy && canDropRackTile}
@@ -696,6 +770,18 @@ function toRectLike(rect: DOMRect): RectLike {
     top: rect.top,
     bottom: rect.bottom,
   };
+}
+
+function useNowMs(intervalMs: number): number {
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const intervalId = window.setInterval(() => setNow(Date.now()), intervalMs);
+
+    return () => window.clearInterval(intervalId);
+  }, [intervalMs]);
+
+  return now;
 }
 
 function OnlineDragPreview({ preview }: Readonly<{ preview: DragPreviewState }>) {

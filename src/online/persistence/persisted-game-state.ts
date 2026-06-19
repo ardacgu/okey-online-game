@@ -1,4 +1,5 @@
 import type { GameState } from '@/types/game';
+import type { OnlineTurnTimerState } from '../domain/turn-timer';
 
 export const GAME_STATE_SCHEMA_VERSION = 1;
 
@@ -9,13 +10,19 @@ export type PersistedGameState = Readonly<{
   schemaVersion: GameStateSchemaVersion;
   version: PersistedGameStateVersion;
   state: GameState;
+  turnTimer?: OnlineTurnTimerState | null;
 }>;
 
-export function createPersistedGameState(state: GameState, version: PersistedGameStateVersion): PersistedGameState {
+export function createPersistedGameState(
+  state: GameState,
+  version: PersistedGameStateVersion,
+  turnTimer: OnlineTurnTimerState | null = null,
+): PersistedGameState {
   return {
     schemaVersion: GAME_STATE_SCHEMA_VERSION,
     version,
     state,
+    turnTimer,
   };
 }
 

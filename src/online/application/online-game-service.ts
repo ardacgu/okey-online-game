@@ -1,11 +1,13 @@
 import { executeBotTurn } from '@/bots/strategy';
 import { GameRuleError } from '@/game-engine/errors';
+import { getTakeablePreviousDiscard } from '@/game-engine/player-order';
 import { type RandomSource } from '@/game-engine/shuffle';
 import { InvalidVisibleWinningArrangementError } from '@/game-engine/visible-winning';
 import { createInitialGameState, discardTile, discardTileAndDeclareVisibleWin, drawTileFromPile, takePreviousDiscard } from '@/game-engine/state';
-import type { BotDifficulty, GameState, Player } from '@/types/game';
+import type { BotDifficulty, GameState, Player, Tile } from '@/types/game';
 import { OnlineGameError } from '../domain/errors';
 import { createRoomCode, normalizeRoomCode, type RandomBytes } from '../domain/room-code';
+import { createOnlineTurnTimerState, getActivePlayer, updateOnlineTurnTimerState } from '../domain/turn-timer';
 import type {
   OnlineCommandResult,
   OnlineGameCommand,
@@ -13,6 +15,7 @@ import type {
   OnlineGameSession,
   OnlinePlayerIdentity,
   OnlineRoom,
+  OnlineTurnTimerCommand,
   PlayerGameViewResponse,
   RoomMember,
   RoomSeat,
@@ -262,6 +265,7 @@ export class OnlineGameService {
       status: 'active',
       version: 1,
       state,
+      turnTimer: createOnlineTurnTimerState(state, this.now()),
     };
     const nextRoom = this.updateRoom(room, { status: 'playing', gameId });
 
@@ -304,28 +308,16 @@ export class OnlineGameService {
       throw new OnlineGameError('VERSION_CONFLICT', 'Der Spielstand wurde bereits veraendert.');
     }
 
-    let nextState = runHumanCommand(session.state, command);
+    const nextState = runHumanCommand(session.state, command);
     const events: OnlineGameEvent[] = [this.eventFromState(room, session.gameId, session.version + 1, nextState)];
-    let nextVersion = session.version + 1;
-
-    for (let guard = 0; guard < 8; guard += 1) {
-      const activePlayer = nextState.players.find((player) => player.id === nextState.activePlayerId);
-
-      if (!activePlayer?.isBot || nextState.status === 'finished') {
-        break;
-      }
-
-      const botTurn = executeBotTurn(nextState, activePlayer.id, { random: this.random });
-      nextState = botTurn.state;
-      nextVersion += 1;
-      events.push(this.eventFromState(room, session.gameId, nextVersion, nextState));
-    }
+    const nextVersion = session.version + 1;
 
     const nextSession: OnlineGameSession = {
       ...session,
       status: nextState.status === 'finished' ? 'finished' : 'active',
       version: nextVersion,
       state: nextState,
+      turnTimer: updateOnlineTurnTimerState(session.turnTimer, nextState, this.now()),
     };
     const nextRoom = this.updateRoom(room, { status: nextState.status === 'finished' ? 'finished' : room.status });
 
@@ -341,6 +333,79 @@ export class OnlineGameService {
       commandId: command.commandId,
       actorPlayerId: identity.playerId,
       commandType: command.type,
+      expectedVersion: command.expectedVersion,
+      previousVersion: session.version,
+      nextRoom,
+      nextGame: nextSession,
+      events,
+      result,
+    });
+  }
+
+  async submitTurnTimerCommand(command: OnlineTurnTimerCommand, identity: OnlinePlayerIdentity): Promise<OnlineCommandResult> {
+    const previousResult = await this.repository.getCommandResult(command.commandId);
+
+    if (previousResult) {
+      return { ...previousResult, duplicate: true };
+    }
+
+    const { room, session } = await this.loadGameWithRoom(command.gameId);
+    assertRoomMember(room, identity.playerId);
+
+    if (session.status === 'finished' || session.state.status === 'finished') {
+      throw new OnlineGameError('GAME_ALREADY_FINISHED', 'Das Spiel ist bereits beendet.');
+    }
+
+    if (session.version !== command.expectedVersion) {
+      throw new OnlineGameError('VERSION_CONFLICT', 'Der Spielstand wurde bereits veraendert.');
+    }
+
+    if (session.state.activePlayerId !== command.activePlayerId) {
+      throw new OnlineGameError('NOT_ACTIVE_PLAYER', 'Dieser Timer gehoert nicht mehr zum aktiven Spieler.');
+    }
+
+    const activePlayer = getActivePlayer(session.state);
+    const activeTimer = session.turnTimer ?? createOnlineTurnTimerState(session.state, this.now());
+
+    if (!activePlayer) {
+      throw new OnlineGameError('INVALID_COMMAND', 'Der aktive Spieler wurde nicht gefunden.');
+    }
+
+    if (
+      !activeTimer ||
+      activeTimer.activePlayerId !== command.activePlayerId ||
+      activeTimer.kind !== (command.type === 'botTurn' ? 'bot' : 'human') ||
+      activeTimer.deadlineAt > this.now()
+    ) {
+      throw new OnlineGameError('INVALID_COMMAND', 'Dieser Timer-Zug ist noch nicht faellig oder nicht mehr aktuell.');
+    }
+
+    const nextState =
+      command.type === 'botTurn'
+        ? runOnlineBotTurn(session.state, activePlayer.id)
+        : runOnlineTimeoutTurn(session.state, activePlayer.id);
+    const nextVersion = session.version + 1;
+    const events: OnlineGameEvent[] = [this.eventFromState(room, session.gameId, nextVersion, nextState)];
+    const nextSession: OnlineGameSession = {
+      ...session,
+      status: nextState.status === 'finished' ? 'finished' : 'active',
+      version: nextVersion,
+      state: nextState,
+      turnTimer: updateOnlineTurnTimerState(session.turnTimer, nextState, this.now()),
+    };
+    const nextRoom = this.updateRoom(room, { status: nextState.status === 'finished' ? 'finished' : room.status });
+    const result: OnlineCommandResult = {
+      ok: true,
+      room: createRoomView(nextRoom, identity.playerId),
+      game: createPlayerGameView(nextRoom, nextSession, identity.playerId),
+      eventIds: events.map((event) => event.eventId),
+      duplicate: false,
+    };
+
+    return this.repository.persistCommand({
+      commandId: command.commandId,
+      actorPlayerId: identity.playerId,
+      commandType: toPersistedCommandType(command.type),
       expectedVersion: command.expectedVersion,
       previousVersion: session.version,
       nextRoom,
@@ -389,7 +454,13 @@ export class OnlineGameService {
       throw new OnlineGameError('ROOM_NOT_FOUND', 'Der Raum zu diesem Spiel wurde nicht gefunden.');
     }
 
-    return { room, session };
+    return {
+      room,
+      session: {
+        ...session,
+        turnTimer: session.turnTimer ?? createOnlineTurnTimerState(session.state, this.now()),
+      },
+    };
   }
 
   private updateRoom(room: OnlineRoom, patch: Partial<OnlineRoom>): OnlineRoom {
@@ -521,6 +592,96 @@ function runHumanCommand(state: GameState, command: OnlineGameCommand): GameStat
 
     throw error;
   }
+}
+
+function runOnlineBotTurn(state: GameState, playerId: string): GameState {
+  const activePlayer = getActivePlayer(state);
+
+  if (!activePlayer?.isBot || activePlayer.id !== playerId) {
+    throw new OnlineGameError('INVALID_COMMAND', 'Der aktive Spieler ist kein Bot.');
+  }
+
+  try {
+    return executeBotTurn(state, playerId).state;
+  } catch (error) {
+    if (error instanceof GameRuleError) {
+      throw new OnlineGameError('INVALID_COMMAND', error.message);
+    }
+
+    throw error;
+  }
+}
+
+function runOnlineTimeoutTurn(state: GameState, playerId: string): GameState {
+  const activePlayer = getActivePlayer(state);
+
+  if (!activePlayer || activePlayer.id !== playerId || activePlayer.isBot) {
+    throw new OnlineGameError('INVALID_COMMAND', 'Timeout-Zuege sind nur fuer aktive Menschen erlaubt.');
+  }
+
+  try {
+    if (state.phase === 'waitingForDraw') {
+      const previousDiscard = getTakeablePreviousDiscard(state, playerId);
+
+      if (previousDiscard.canTake && previousDiscard.topTile) {
+        return discardTile(takePreviousDiscard(state, playerId), playerId, previousDiscard.topTile.id);
+      }
+
+      const drawnTile = state.drawPile[0] ?? null;
+      const afterDraw = drawTileFromPile(state, playerId);
+
+      if (afterDraw.status === 'finished' || !drawnTile) {
+        return afterDraw;
+      }
+
+      return discardTile(afterDraw, playerId, drawnTile.id);
+    }
+
+    if (state.phase === 'waitingForDiscard') {
+      const acquiredTile = getJustAcquiredTile(state, activePlayer);
+      const fallbackTile = activePlayer.hand.at(-1) ?? null;
+      const tileId = acquiredTile?.id ?? fallbackTile?.id;
+
+      if (!tileId) {
+        throw new OnlineGameError('INVALID_COMMAND', 'Der Timeout-Zug konnte keinen Stein zum Ablegen bestimmen.');
+      }
+
+      return discardTile(state, playerId, tileId);
+    }
+
+    throw new OnlineGameError('GAME_ALREADY_FINISHED', 'Das Spiel ist bereits beendet.');
+  } catch (error) {
+    if (error instanceof OnlineGameError) {
+      throw error;
+    }
+
+    if (error instanceof GameRuleError) {
+      throw new OnlineGameError('INVALID_COMMAND', error.message);
+    }
+
+    throw error;
+  }
+}
+
+function getJustAcquiredTile(state: GameState, activePlayer: Player): Tile | null {
+  const action = state.lastAction;
+
+  if (
+    action.playerId !== activePlayer.id ||
+    action.turnNumber !== state.turnNumber ||
+    (action.type !== 'drawFromPile' && action.type !== 'takePreviousDiscard') ||
+    !action.tileId
+  ) {
+    return null;
+  }
+
+  return activePlayer.hand.find((tile) => tile.id === action.tileId) ?? null;
+}
+
+function toPersistedCommandType(type: OnlineTurnTimerCommand['type']): OnlineGameCommand['type'] {
+  void type;
+
+  return 'discardTile';
 }
 
 function assertNever(value: never): never {

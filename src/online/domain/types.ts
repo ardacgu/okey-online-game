@@ -1,6 +1,7 @@
 import type { BotDifficulty, GameActionSummary, GamePhase, GameResult, GameState, GameStatus, IndicatorTile, OkeyTile, Tile } from '@/types/game';
 import type { RackLayout } from '@/lib/rack-layout';
 import type { OnlineErrorCode } from './errors';
+import type { OnlineTurnTimerState } from './turn-timer';
 
 export type RoomCode = string;
 export type RoomStatus = 'waiting' | 'starting' | 'playing' | 'finished' | 'closed';
@@ -9,7 +10,7 @@ export type OnlineGameStatus = 'notStarted' | 'active' | 'finished';
 export type GameVersion = number;
 export type CommandId = string;
 export type IdempotencyKey = string;
-export type OnlineCommandType = 'drawFromPile' | 'takePreviousDiscard' | 'discardTile' | 'discardAndDeclareWin';
+export type OnlineCommandType = 'drawFromPile' | 'takePreviousDiscard' | 'discardTile' | 'discardAndDeclareWin' | 'botTurn' | 'timeoutTurn';
 
 export type OnlinePlayerIdentity = Readonly<{
   playerId: string;
@@ -36,6 +37,15 @@ export type OnlineGameSession = Readonly<{
   status: OnlineGameStatus;
   version: GameVersion;
   state: GameState;
+  turnTimer: OnlineTurnTimerState | null;
+}>;
+
+export type OnlineTurnTimerCommand = Readonly<{
+  commandId: CommandId;
+  gameId: string;
+  expectedVersion: GameVersion;
+  activePlayerId: string;
+  type: 'botTurn' | 'timeoutTurn';
 }>;
 
 export type OnlineRoom = Readonly<{
@@ -133,6 +143,7 @@ export type PublicGameView = Readonly<{
   discardPiles: readonly VisibleDiscardView[];
   lastAction: GameActionSummary;
   result: GameResult | null;
+  turnTimer: OnlineTurnTimerState | null;
 }>;
 
 export type GameSnapshot = PublicGameView;

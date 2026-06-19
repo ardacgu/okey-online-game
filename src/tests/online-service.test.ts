@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { OnlineGameService } from '@/online/application/online-game-service';
-import type { OnlineGameCommand, OnlinePlayerIdentity, PlayerGameViewResponse } from '@/online/domain/types';
+import { ONLINE_BOT_TURN_MS, ONLINE_HUMAN_TURN_MS } from '@/online/domain/turn-timer';
+import type { OnlineGameCommand, OnlinePlayerIdentity, OnlineTurnTimerCommand, PlayerGameViewResponse } from '@/online/domain/types';
 import { InMemoryOnlineGameRepository } from '@/online/repository/in-memory-online-game-repository';
 import type { Tile } from '@/types/game';
 import { createRackLayout, removeTileFromRack } from '@/lib/rack-layout';
@@ -14,19 +15,20 @@ const players: readonly OnlinePlayerIdentity[] = [
 
 function createService() {
   let id = 0;
+  let now = 1_800_000_000_000;
   const repository = new InMemoryOnlineGameRepository();
   const service = new OnlineGameService(repository, {
-    now: () => 1_800_000_000_000,
+    now: () => now,
     createId: () => 'id-' + ++id,
     randomBytes: (length) => new Uint8Array(length).fill(0),
     random: () => 0.5,
   });
 
-  return { repository, service };
+  return { repository, service, setNow: (nextNow: number) => { now = nextNow; } };
 }
 
 async function createHumanGame() {
-  const { repository, service } = createService();
+  const { repository, service, setNow } = createService();
   const room = await service.createRoom(players[0]);
 
   await service.joinRoom(room.roomCode, players[1]);
@@ -35,7 +37,20 @@ async function createHumanGame() {
 
   const started = await service.startGame(room.roomCode, players[0]);
 
-  return { repository, service, roomCode: room.roomCode, game: started.game };
+  return { repository, service, setNow, roomCode: room.roomCode, game: started.game };
+}
+
+async function createHostBotGame() {
+  const { repository, service, setNow } = createService();
+  const room = await service.createRoom(players[0]);
+
+  await service.addBot(room.roomCode, players[0], 'medium');
+  await service.addBot(room.roomCode, players[0], 'medium');
+  await service.addBot(room.roomCode, players[0], 'medium');
+
+  const started = await service.startGame(room.roomCode, players[0]);
+
+  return { repository, service, setNow, roomCode: room.roomCode, game: started.game };
 }
 
 function privateHand(view: PlayerGameViewResponse, playerId: string): readonly Tile[] {
@@ -289,6 +304,109 @@ describe('online game commands', () => {
   });
 });
 
+describe('online turn timers', () => {
+  it('starts human online turns with fifteen seconds for host and guests', async () => {
+    const { service, game } = await createHumanGame();
+    const firstTile = privateHand(game, 'p1')[0];
+    const afterHostDiscard = await service.submitGameCommand(command(game, 'discardTile', 'cmd-human-timer-1', firstTile.id), players[0]);
+    const p2View = await service.getPlayerGameView(game.gameId, players[1]);
+
+    expect(game.turnTimer).toMatchObject({ activePlayerId: 'p1', kind: 'human', durationMs: ONLINE_HUMAN_TURN_MS });
+    expect((afterHostDiscard.game as PlayerGameViewResponse).turnTimer).toMatchObject({ activePlayerId: 'p2', kind: 'human', durationMs: ONLINE_HUMAN_TURN_MS });
+    expect(p2View.turnTimer).toMatchObject({ activePlayerId: 'p2', kind: 'human', durationMs: ONLINE_HUMAN_TURN_MS });
+  });
+
+  it('keeps the same human turn timer after drawing instead of resetting rack-visible state', async () => {
+    const { service, game } = await createHumanGame();
+    const firstTile = privateHand(game, 'p1')[0];
+
+    await service.submitGameCommand(command(game, 'discardTile', 'cmd-human-timer-2', firstTile.id), players[0]);
+    const p2View = await service.getPlayerGameView(game.gameId, players[1]);
+    const beforeTurnKey = p2View.turnTimer?.turnKey;
+    const afterDraw = await service.submitGameCommand(command(p2View, 'drawFromPile', 'cmd-human-timer-3'), players[1]);
+
+    expect((afterDraw.game as PlayerGameViewResponse).turnTimer?.turnKey).toBe(beforeTurnKey);
+    expect((afterDraw.game as PlayerGameViewResponse).turnTimer?.deadlineAt).toBe(p2View.turnTimer?.deadlineAt);
+  });
+
+  it('runs one active online bot turn after a three second timer command', async () => {
+    const { service, setNow, game } = await createHostBotGame();
+    const tile = privateHand(game, 'p1')[0];
+    const afterHuman = await service.submitGameCommand(command(game, 'discardTile', 'cmd-bot-ready', tile.id), players[0]);
+    const botReady = afterHuman.game as PlayerGameViewResponse;
+
+    expect(botReady.turnTimer).toMatchObject({ activePlayerId: botReady.activePlayerId, kind: 'bot', durationMs: ONLINE_BOT_TURN_MS });
+
+    setNow(botReady.turnTimer?.deadlineAt ?? 0);
+    const botResult = await service.submitTurnTimerCommand(timerCommand(botReady, 'botTurn', 'cmd-bot-turn'), players[0]);
+    const botView = botResult.game as PlayerGameViewResponse;
+
+    expect(botResult.duplicate).toBe(false);
+    expect(botView.version).toBe(botReady.version + 1);
+    expect(botView.activePlayerId).not.toBe(botReady.activePlayerId);
+    expect(botView.turnTimer?.kind).toBe('bot');
+  }, 10000);
+
+  it('does not apply duplicate online bot timer commands twice', async () => {
+    const { service, setNow, game } = await createHostBotGame();
+    const tile = privateHand(game, 'p1')[0];
+    const afterHuman = await service.submitGameCommand(command(game, 'discardTile', 'cmd-bot-dup-ready', tile.id), players[0]);
+    const botReady = afterHuman.game as PlayerGameViewResponse;
+    const timer = timerCommand(botReady, 'botTurn', 'cmd-bot-dup');
+    setNow(botReady.turnTimer?.deadlineAt ?? 0);
+    const first = await service.submitTurnTimerCommand(timer, players[0]);
+    const second = await service.submitTurnTimerCommand(timer, players[0]);
+
+    expect(first.duplicate).toBe(false);
+    expect(second.duplicate).toBe(true);
+    expect(second.game?.version).toBe(first.game?.version);
+  });
+
+  it('rejects stale timer commands after a version change', async () => {
+    const { service, setNow, game } = await createHostBotGame();
+    const tile = privateHand(game, 'p1')[0];
+    const afterHuman = await service.submitGameCommand(command(game, 'discardTile', 'cmd-bot-stale-ready', tile.id), players[0]);
+    const botReady = afterHuman.game as PlayerGameViewResponse;
+    const stale: OnlineTurnTimerCommand = { ...timerCommand(botReady, 'botTurn', 'cmd-bot-stale'), expectedVersion: 99 };
+
+    setNow(botReady.turnTimer?.deadlineAt ?? 0);
+    await expect(service.submitTurnTimerCommand(stale, players[0])).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
+  });
+
+  it('times out a human by taking the previous discard and discarding the same tile', async () => {
+    const { service, setNow, game } = await createHumanGame();
+    const discarded = privateHand(game, 'p1')[0];
+
+    await service.submitGameCommand(command(game, 'discardTile', 'cmd-timeout-discard-1', discarded.id), players[0]);
+    const p2View = await service.getPlayerGameView(game.gameId, players[1]);
+    setNow(p2View.turnTimer?.deadlineAt ?? 0);
+    const timeout = await service.submitTurnTimerCommand(timerCommand(p2View, 'timeoutTurn', 'cmd-timeout-discard-2'), players[0]);
+    const timeoutView = timeout.game as PlayerGameViewResponse;
+
+    expect(timeoutView.discardPiles.find((pile) => pile.playerId === 'p1')?.topTile).toBeNull();
+    expect(timeoutView.discardPiles.find((pile) => pile.playerId === 'p2')?.topTile?.id).toBe(discarded.id);
+    expect(timeoutView.activePlayerId).toBe('p3');
+  });
+
+  it('times out a human by discarding the tile drawn earlier in the same turn', async () => {
+    const { repository, service, setNow, game } = await createHumanGame();
+    const discarded = privateHand(game, 'p1')[0];
+
+    await service.submitGameCommand(command(game, 'discardTile', 'cmd-timeout-drawn-1', discarded.id), players[0]);
+    const p2View = await service.getPlayerGameView(game.gameId, players[1]);
+    const sessionBeforeDraw = await repository.loadGame(game.gameId);
+    const drawnTile = sessionBeforeDraw?.state.drawPile[0];
+    const afterDraw = await service.submitGameCommand(command(p2View, 'drawFromPile', 'cmd-timeout-drawn-2'), players[1]);
+    setNow((afterDraw.game as PlayerGameViewResponse).turnTimer?.deadlineAt ?? 0);
+    const timeout = await service.submitTurnTimerCommand(timerCommand(afterDraw.game as PlayerGameViewResponse, 'timeoutTurn', 'cmd-timeout-drawn-3'), players[0]);
+    const timeoutView = timeout.game as PlayerGameViewResponse;
+
+    expect(drawnTile).toBeTruthy();
+    expect(timeoutView.discardPiles.find((pile) => pile.playerId === 'p2')?.topTile?.id).toBe(drawnTile?.id);
+    expect(timeoutView.activePlayerId).toBe('p3');
+  });
+});
+
 function command(
   game: PlayerGameViewResponse,
   type: OnlineGameCommand['type'],
@@ -315,4 +433,14 @@ function command(
   }
 
   return { commandId, gameId: game.gameId, playerId: game.selfPlayerId, expectedVersion: game.version, type };
+}
+
+function timerCommand(game: PlayerGameViewResponse, type: OnlineTurnTimerCommand['type'], commandId: string): OnlineTurnTimerCommand {
+  return {
+    commandId,
+    gameId: game.gameId,
+    expectedVersion: game.version,
+    activePlayerId: game.activePlayerId,
+    type,
+  };
 }

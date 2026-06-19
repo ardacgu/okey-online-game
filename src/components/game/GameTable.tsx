@@ -15,6 +15,9 @@ type GameTableProps = Readonly<{
   humanRack: React.ReactNode;
   botThinkingPlayerId?: string | null;
   botThinkingDurationMs?: number;
+  humanTimerPlayerId?: string | null;
+  humanTimerDurationMs?: number;
+  humanTimerRemainingMs?: number;
   canDraw: boolean;
   canTakeDiscard: boolean;
   canDropRackTile: boolean;
@@ -34,6 +37,9 @@ export function GameTable({
   humanRack,
   botThinkingPlayerId = null,
   botThinkingDurationMs = 1000,
+  humanTimerPlayerId = null,
+  humanTimerDurationMs = 15000,
+  humanTimerRemainingMs = 15000,
   canDraw,
   canTakeDiscard,
   canDropRackTile,
@@ -56,6 +62,9 @@ export function GameTable({
             active={state.activePlayerId === topPlayer.id}
             thinking={botThinkingPlayerId === topPlayer.id}
             thinkingDurationMs={botThinkingDurationMs}
+            humanTimer={humanTimerPlayerId === topPlayer.id}
+            humanTimerDurationMs={humanTimerDurationMs}
+            humanTimerRemainingMs={humanTimerRemainingMs}
             position="top"
             discardInteractive={canTakeDiscard && topPlayer.id === previousPlayerId}
             onTakeDiscard={onTakeDiscard}
@@ -70,6 +79,9 @@ export function GameTable({
             active={state.activePlayerId === leftPlayer.id}
             thinking={botThinkingPlayerId === leftPlayer.id}
             thinkingDurationMs={botThinkingDurationMs}
+            humanTimer={humanTimerPlayerId === leftPlayer.id}
+            humanTimerDurationMs={humanTimerDurationMs}
+            humanTimerRemainingMs={humanTimerRemainingMs}
             position="left"
             discardInteractive={canTakeDiscard && leftPlayer.id === previousPlayerId}
             onTakeDiscard={onTakeDiscard}
@@ -118,6 +130,9 @@ export function GameTable({
             active={state.activePlayerId === rightPlayer.id}
             thinking={botThinkingPlayerId === rightPlayer.id}
             thinkingDurationMs={botThinkingDurationMs}
+            humanTimer={humanTimerPlayerId === rightPlayer.id}
+            humanTimerDurationMs={humanTimerDurationMs}
+            humanTimerRemainingMs={humanTimerRemainingMs}
             position="right"
             discardInteractive={canTakeDiscard && rightPlayer.id === previousPlayerId}
             onTakeDiscard={onTakeDiscard}
@@ -131,6 +146,9 @@ export function GameTable({
             discardPile={state.discardPiles[humanPlayer.id] ?? []}
             active={state.activePlayerId === humanPlayer.id}
             thinking={false}
+            humanTimer={humanTimerPlayerId === humanPlayer.id}
+            humanTimerDurationMs={humanTimerDurationMs}
+            humanTimerRemainingMs={humanTimerRemainingMs}
             position="bottom"
             discardInteractive={canTakeDiscard && humanPlayer.id === previousPlayerId}
             discardDropEnabled={canDropRackTile}

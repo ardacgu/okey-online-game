@@ -9,6 +9,9 @@ type PlayerSeatProps = Readonly<{
   active: boolean;
   thinking?: boolean;
   thinkingDurationMs?: number;
+  humanTimer?: boolean;
+  humanTimerDurationMs?: number;
+  humanTimerRemainingMs?: number;
   position: 'bottom' | 'left' | 'top' | 'right';
   discardInteractive?: boolean;
   discardDropEnabled?: boolean;
@@ -23,6 +26,9 @@ export function PlayerSeat({
   active,
   thinking = false,
   thinkingDurationMs = 1000,
+  humanTimer = false,
+  humanTimerDurationMs = 15000,
+  humanTimerRemainingMs = 15000,
   position,
   discardInteractive = false,
   discardDropEnabled = false,
@@ -34,6 +40,9 @@ export function PlayerSeat({
   const isSideSeat = position === 'left' || position === 'right';
   const isHumanSeat = !player.isBot;
   const shouldShowThinking = player.isBot && active && thinking;
+  const shouldShowHumanTimer = !player.isBot && active && humanTimer;
+  const humanTimerProgress = Math.max(0, Math.min(1, humanTimerRemainingMs / humanTimerDurationMs));
+  const humanTimerSeconds = Math.max(0, Math.ceil(humanTimerRemainingMs / 1000));
   const info = (
     <div className="okey-seat-info">
       <div className="truncate text-sm font-black">{player.name}</div>
@@ -50,6 +59,16 @@ export function PlayerSeat({
           style={{ '--okey-bot-thinking-duration': String(thinkingDurationMs) + 'ms' } as React.CSSProperties}
         >
           <span className="sr-only">{de.game.botThinking}</span>
+          <span aria-hidden="true" />
+        </div>
+      ) : null}
+      {shouldShowHumanTimer ? (
+        <div
+          className="okey-human-turn-timer"
+          data-testid="human-turn-timer"
+          style={{ '--okey-human-turn-progress': String(humanTimerProgress) } as React.CSSProperties}
+        >
+          <span>{humanTimerSeconds}s</span>
           <span aria-hidden="true" />
         </div>
       ) : null}
