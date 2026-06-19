@@ -10,6 +10,8 @@ export type OnlineClientIdentity = Readonly<{
   developmentIdentity: StoredDevelopmentIdentity | null;
 }>;
 
+const profileRequestTimeoutMs = 900;
+
 let cachedMode: OnlineClientMode | null = null;
 
 export async function getOnlineClientMode(): Promise<OnlineClientMode> {
@@ -52,8 +54,6 @@ export async function ensureOnlineIdentity(displayName: string): Promise<OnlineC
     }
   }
 
-  await saveSupabaseProfile(displayName);
-
   return {
     mode,
     developmentIdentity: null,
@@ -89,15 +89,42 @@ export function onlineAuthHeaders(identity: OnlineClientIdentity): HeadersInit {
   };
 }
 
-async function saveSupabaseProfile(displayName: string): Promise<void> {
-  const response = await fetch('/api/online/profiles', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ displayName }),
-  });
-  const data = (await response.json()) as { error?: { message: string } };
+export async function saveOnlineProfileBestEffort(identity: OnlineClientIdentity, displayName: string): Promise<boolean> {
+  if (identity.mode !== 'supabase') {
+    return true;
+  }
 
-  if (!response.ok) {
-    throw new Error(data.error?.message ?? 'Profil konnte nicht gespeichert werden.');
+  const controller = new AbortController();
+  const timeout = globalThis.setTimeout(() => controller.abort(), profileRequestTimeoutMs);
+
+  try {
+    const response = await fetch('/api/online/profiles', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ displayName }),
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      console.warn('Online profile save failed', await readProfileError(response));
+      return false;
+    }
+
+    return true;
+  } catch (error) {
+    console.warn('Online profile save failed', error);
+    return false;
+  } finally {
+    globalThis.clearTimeout(timeout);
+  }
+}
+
+async function readProfileError(response: Response): Promise<string> {
+  try {
+    const data = (await response.json()) as { error?: { message?: string } };
+
+    return data.error?.message ?? 'Profil konnte nicht gespeichert werden.';
+  } catch {
+    return 'Profil konnte nicht gespeichert werden.';
   }
 }

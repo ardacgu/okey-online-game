@@ -35,9 +35,25 @@ describe('online request identity', () => {
 
     expect(identity).toEqual({ playerId: 'session-user-id', displayName: 'Arda' });
   });
+
+  it('falls back to auth metadata when the profile lookup fails', async () => {
+    mockCreateCookieSupabaseServerClient.mockResolvedValue(createIdentityClient(null, 'Arda', { code: 'PGRST002', message: 'schema cache unavailable' }));
+
+    const identity = await getIdentityFromRequest(jsonRequest({}));
+
+    expect(identity).toEqual({ playerId: 'session-user-id', displayName: 'Arda' });
+  });
+
+  it('uses Spieler when neither a profile nor auth metadata provides a usable name', async () => {
+    mockCreateCookieSupabaseServerClient.mockResolvedValue(createIdentityClient(null, ' '));
+
+    const identity = await getIdentityFromRequest(jsonRequest({}));
+
+    expect(identity).toEqual({ playerId: 'session-user-id', displayName: 'Spieler' });
+  });
 });
 
-function createIdentityClient(profileDisplayName: string | null, metadataDisplayName: string) {
+function createIdentityClient(profileDisplayName: string | null, metadataDisplayName: string, profileError: unknown = null) {
   return {
     auth: {
       getUser: vi.fn(async () => ({
@@ -67,7 +83,7 @@ function createIdentityClient(profileDisplayName: string | null, metadataDisplay
               return {
                 maybeSingle: vi.fn(async () => ({
                   data: profileDisplayName ? { display_name: profileDisplayName } : null,
-                  error: null,
+                  error: profileError,
                 })),
               };
             },

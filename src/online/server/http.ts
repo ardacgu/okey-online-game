@@ -1,9 +1,13 @@
 import { NextResponse } from 'next/server';
 import { shouldUseSupabaseRepository } from '@/lib/supabase/config';
+import { logSafeSupabaseError } from '@/lib/supabase/safe-error';
 import { createCookieSupabaseServerClient } from '@/lib/supabase/server';
 import { isOnlineGameError, OnlineGameError } from '../domain/errors';
 import type { OnlinePlayerIdentity } from '../domain/types';
 import { verifyDevelopmentToken } from './dev-identity';
+
+const profileLookupTimeoutMs = 900;
+const fallbackDisplayName = 'Spieler';
 
 export async function readJson(request: Request): Promise<unknown> {
   try {
@@ -27,7 +31,7 @@ export async function getIdentityFromRequest(request: Request): Promise<OnlinePl
 
     return {
       playerId: user.id,
-      displayName: profileDisplayName ?? (typeof user.user_metadata.display_name === 'string' ? user.user_metadata.display_name : 'Gast'),
+      displayName: profileDisplayName ?? readMetadataDisplayName(user.user_metadata),
     };
   }
 
@@ -46,13 +50,42 @@ async function readProfileDisplayName(
   supabase: Awaited<ReturnType<typeof createCookieSupabaseServerClient>>,
   userId: string,
 ): Promise<string | null> {
-  const { data, error } = await supabase.from('profiles').select('display_name').eq('user_id', userId).maybeSingle();
+  try {
+    const result = await Promise.race([
+      supabase.from('profiles').select('display_name').eq('user_id', userId).maybeSingle(),
+      waitForProfileFallback(),
+    ]);
 
-  if (error) {
-    throw new OnlineGameError('VALIDATION_ERROR', 'Profil konnte nicht gelesen werden.');
+    if (!result) {
+      return null;
+    }
+
+    if (result.error) {
+      logSafeSupabaseError('Supabase profile read failed', result.error);
+      return null;
+    }
+
+    return typeof result.data?.display_name === 'string' ? result.data.display_name : null;
+  } catch (error) {
+    logSafeSupabaseError('Supabase profile read failed', error);
+    return null;
+  }
+}
+
+function readMetadataDisplayName(metadata: unknown): string {
+  if (!metadata || typeof metadata !== 'object') {
+    return fallbackDisplayName;
   }
 
-  return typeof data?.display_name === 'string' ? data.display_name : null;
+  const displayName = (metadata as Record<string, unknown>).display_name;
+
+  return typeof displayName === 'string' && displayName.trim().length >= 2 ? displayName : fallbackDisplayName;
+}
+
+function waitForProfileFallback(): Promise<null> {
+  return new Promise((resolve) => {
+    setTimeout(() => resolve(null), profileLookupTimeoutMs);
+  });
 }
 
 export function okJson<T>(data: T, status = 200): NextResponse<T> {

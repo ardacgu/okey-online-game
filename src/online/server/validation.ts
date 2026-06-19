@@ -20,6 +20,18 @@ export function parseDisplayName(value: unknown): string {
   return normalized;
 }
 
+export function parseDisplayNameOrDefault(value: unknown, fallback = 'Spieler'): string {
+  if (typeof value !== 'string') {
+    return fallback;
+  }
+
+  try {
+    return parseDisplayName(value);
+  } catch {
+    return fallback;
+  }
+}
+
 export function parseRoomCode(value: unknown): string {
   if (typeof value !== 'string') {
     throw new OnlineGameError('INVALID_ROOM_CODE', 'Bitte gib einen Raumcode an.');

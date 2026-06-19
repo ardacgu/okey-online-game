@@ -2,13 +2,22 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ensureOnlineIdentity, onlineAuthHeaders, readOnlineIdentity } from './online-auth-client';
+import {
+  ensureOnlineIdentity,
+  onlineAuthHeaders,
+  readOnlineIdentity,
+  saveOnlineProfileBestEffort,
+  type OnlineClientIdentity,
+} from './online-auth-client';
+
+const profileRequestTimeoutMs = 900;
 
 export function OnlineLobby() {
   const router = useRouter();
   const [displayName, setDisplayName] = useState('Spieler');
   const [roomCode, setRoomCode] = useState('');
   const [message, setMessage] = useState('');
+  const [profileNotice, setProfileNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const displayNameDirtyRef = useRef(false);
 
@@ -22,14 +31,14 @@ export function OnlineLobby() {
         return;
       }
 
-      const response = await fetch('/api/online/profiles', {
-        headers: onlineAuthHeaders(identity),
-        cache: 'no-store',
-      });
-      const data = await readApiResponse<{ profile: { displayName: string } }>(response);
+      const data = await readStoredProfile(identity);
 
       if (!disposed && !displayNameDirtyRef.current) {
-        setDisplayName(data.profile.displayName);
+        if (data) {
+          setDisplayName(data.profile.displayName);
+        } else {
+          setProfileNotice('Profil konnte nicht geladen werden. Du kannst trotzdem weiterspielen.');
+        }
       }
     }
 
@@ -44,9 +53,11 @@ export function OnlineLobby() {
     await run(async () => {
       const currentDisplayName = displayName;
       const identity = await ensureOnlineIdentity(currentDisplayName);
+      void persistProfile(identity, currentDisplayName);
       const response = await fetch('/api/online/rooms', {
         method: 'POST',
         headers: onlineAuthHeaders(identity),
+        body: JSON.stringify({ displayName: currentDisplayName }),
       });
       const data = await readApiResponse<{ room: { roomCode: string } }>(response);
       router.push('/online/room/' + data.room.roomCode);
@@ -57,14 +68,23 @@ export function OnlineLobby() {
     await run(async () => {
       const currentDisplayName = displayName;
       const identity = await ensureOnlineIdentity(currentDisplayName);
+      void persistProfile(identity, currentDisplayName);
       const response = await fetch('/api/online/rooms/join', {
         method: 'POST',
         headers: onlineAuthHeaders(identity),
-        body: JSON.stringify({ roomCode }),
+        body: JSON.stringify({ roomCode, displayName: currentDisplayName }),
       });
       const data = await readApiResponse<{ room: { roomCode: string } }>(response);
       router.push('/online/room/' + data.room.roomCode);
     });
+  }
+
+  async function persistProfile(identity: OnlineClientIdentity, currentDisplayName: string) {
+    const wasSaved = await saveOnlineProfileBestEffort(identity, currentDisplayName);
+
+    if (!wasSaved) {
+      setProfileNotice('Profil konnte nicht gespeichert werden. Der Raum funktioniert trotzdem.');
+    }
   }
 
   async function run(action: () => Promise<void>) {
@@ -134,10 +154,32 @@ export function OnlineLobby() {
           <p className="mt-3 min-h-5 text-sm font-semibold text-[#b9312d]" aria-live="polite">
             {message}
           </p>
+          <p className="min-h-5 text-sm font-semibold text-[#7a5a2e]" aria-live="polite">
+            {profileNotice}
+          </p>
         </div>
       </section>
     </main>
   );
+}
+
+async function readStoredProfile(identity: OnlineClientIdentity) {
+  const controller = new AbortController();
+  const timeout = globalThis.setTimeout(() => controller.abort(), profileRequestTimeoutMs);
+
+  try {
+    const response = await fetch('/api/online/profiles', {
+      headers: onlineAuthHeaders(identity),
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+
+    return await readApiResponse<{ profile: { displayName: string } }>(response);
+  } catch {
+    return null;
+  } finally {
+    globalThis.clearTimeout(timeout);
+  }
 }
 
 async function readApiResponse<T>(response: Response): Promise<T> {

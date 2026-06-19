@@ -5,7 +5,7 @@ import { POST as joinRoomRoute } from '@/app/api/online/rooms/join/route';
 import { verifyDevelopmentToken } from '@/online/server/dev-identity';
 import { getInMemoryOnlineGameRepository } from '@/online/repository/in-memory-online-game-repository';
 import { normalizeRoomCode } from '@/online/domain/room-code';
-import { parseDisplayName, parseOnlineCommand, parseSeatIndex } from '@/online/server/validation';
+import { parseDisplayName, parseDisplayNameOrDefault, parseOnlineCommand, parseSeatIndex } from '@/online/server/validation';
 
 beforeEach(async () => {
   await getInMemoryOnlineGameRepository().clear();
@@ -40,12 +40,13 @@ describe('route handlers', () => {
 
   it('creates a room with a bearer token', async () => {
     const token = await createToken('Ada');
-    const response = await createRoomRoute(new Request('http://localhost/api/online/rooms', { method: 'POST', headers: bearer(token) }));
-    const data = (await response.json()) as { room: { roomCode: string; hostMemberId: string } };
+    const response = await createRoomRoute(jsonRequest('/api/online/rooms', { displayName: 'Testspieler' }, bearer(token)));
+    const data = (await response.json()) as { room: { roomCode: string; hostMemberId: string; members: readonly { displayName: string }[] } };
 
     expect(response.status).toBe(201);
     expect(data.room.roomCode).toHaveLength(6);
     expect(data.room.hostMemberId).toMatch(/^dev-/);
+    expect(data.room.members[0]?.displayName).toBe('Testspieler');
   });
 
   it('joins a room through the join route', async () => {
@@ -53,11 +54,12 @@ describe('route handlers', () => {
     const roomResponse = await createRoomRoute(new Request('http://localhost/api/online/rooms', { method: 'POST', headers: bearer(hostToken) }));
     const roomData = (await roomResponse.json()) as { room: { roomCode: string } };
     const guestToken = await createToken('Ben');
-    const joinResponse = await joinRoomRoute(jsonRequest('/api/online/rooms/join', { roomCode: roomData.room.roomCode }, bearer(guestToken)));
-    const joinData = (await joinResponse.json()) as { room: { members: readonly unknown[] } };
+    const joinResponse = await joinRoomRoute(jsonRequest('/api/online/rooms/join', { roomCode: roomData.room.roomCode, displayName: 'Gastname' }, bearer(guestToken)));
+    const joinData = (await joinResponse.json()) as { room: { members: readonly { displayName: string }[] } };
 
     expect(joinResponse.status).toBe(200);
     expect(joinData.room.members).toHaveLength(2);
+    expect(joinData.room.members[1]?.displayName).toBe('Gastname');
   });
 });
 
@@ -69,6 +71,11 @@ describe('online validation', () => {
 
   it('trims display names to a compact safe value', () => {
     expect(parseDisplayName('  Ada   Lovelace  ')).toBe('Ada Lovelace');
+  });
+
+  it('uses Spieler as a fallback display name', () => {
+    expect(parseDisplayNameOrDefault(' ')).toBe('Spieler');
+    expect(parseDisplayNameOrDefault(undefined)).toBe('Spieler');
   });
 
   it('parses only valid seat indexes', () => {
