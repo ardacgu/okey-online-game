@@ -23,7 +23,7 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
   }
 
   async createRoom(room: OnlineRoom): Promise<void> {
-    const { error: roomError } = await this.client.from('online_rooms').insert(toRoomInsert(room));
+    const { error: roomError } = await withSupabaseStorageRetry(() => this.client.from('online_rooms').insert(toRoomInsert(room)));
 
     if (roomError) {
       throw toOnlineStorageError(roomError);
@@ -32,7 +32,7 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
     const members = room.members.map((member) => toMemberInsert(room.roomId, member, findSeatForMember(room, member.memberId)));
 
     if (members.length > 0) {
-      const { error: memberError } = await this.client.from('online_room_members').insert(members);
+      const { error: memberError } = await withSupabaseStorageRetry(() => this.client.from('online_room_members').insert(members));
 
       if (memberError) {
         throw toOnlineStorageError(memberError);
@@ -41,7 +41,9 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
   }
 
   async findRoomByCode(roomCode: string): Promise<OnlineRoom | null> {
-    const { data, error } = await this.client.from('online_rooms').select('*').eq('room_code', roomCode).maybeSingle();
+    const { data, error } = await withSupabaseStorageRetry(() =>
+      this.client.from('online_rooms').select('*').eq('room_code', roomCode).maybeSingle(),
+    );
 
     if (error) {
       throw toOnlineStorageError(error);
@@ -52,8 +54,10 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
 
   async loadRoom(roomId: string): Promise<OnlineRoom | null> {
     const [{ data: room, error: roomError }, { data: members, error: membersError }] = await Promise.all([
-      this.client.from('online_rooms').select('*').eq('room_id', roomId).maybeSingle(),
-      this.client.from('online_room_members').select('*').eq('room_id', roomId).order('seat_index', { ascending: true }),
+      withSupabaseStorageRetry(() => this.client.from('online_rooms').select('*').eq('room_id', roomId).maybeSingle()),
+      withSupabaseStorageRetry(() =>
+        this.client.from('online_room_members').select('*').eq('room_id', roomId).order('seat_index', { ascending: true }),
+      ),
     ]);
 
     if (roomError || membersError) {
@@ -64,13 +68,17 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
   }
 
   async saveRoom(room: OnlineRoom): Promise<void> {
-    const { error: roomError } = await this.client.from('online_rooms').upsert(toRoomInsert(room), { onConflict: 'room_id' });
+    const { error: roomError } = await withSupabaseStorageRetry(() =>
+      this.client.from('online_rooms').upsert(toRoomInsert(room), { onConflict: 'room_id' }),
+    );
 
     if (roomError) {
       throw toOnlineStorageError(roomError);
     }
 
-    const { error: deleteError } = await this.client.from('online_room_members').delete().eq('room_id', room.roomId);
+    const { error: deleteError } = await withSupabaseStorageRetry(() =>
+      this.client.from('online_room_members').delete().eq('room_id', room.roomId),
+    );
 
     if (deleteError) {
       throw toOnlineStorageError(deleteError);
@@ -79,7 +87,7 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
     const members = room.members.map((member) => toMemberInsert(room.roomId, member, findSeatForMember(room, member.memberId)));
 
     if (members.length > 0) {
-      const { error: memberError } = await this.client.from('online_room_members').insert(members);
+      const { error: memberError } = await withSupabaseStorageRetry(() => this.client.from('online_room_members').insert(members));
 
       if (memberError) {
         throw toOnlineStorageError(memberError);
@@ -89,8 +97,8 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
 
   async loadGame(gameId: string): Promise<OnlineGameSession | null> {
     const [{ data: game, error: gameError }, { data: privateState, error: privateError }] = await Promise.all([
-      this.client.from('online_games').select('*').eq('game_id', gameId).maybeSingle(),
-      this.client.from('online_game_private_states').select('*').eq('game_id', gameId).maybeSingle(),
+      withSupabaseStorageRetry(() => this.client.from('online_games').select('*').eq('game_id', gameId).maybeSingle()),
+      withSupabaseStorageRetry(() => this.client.from('online_game_private_states').select('*').eq('game_id', gameId).maybeSingle()),
     ]);
 
     if (gameError || privateError) {
@@ -107,15 +115,17 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
       throw new OnlineGameError('VERSION_CONFLICT', 'Der Spielstand wurde bereits verändert.');
     }
 
-    const { error: gameError } = await this.client.from('online_games').upsert(toGameInsert(game), { onConflict: 'game_id' });
+    const { error: gameError } = await withSupabaseStorageRetry(() =>
+      this.client.from('online_games').upsert(toGameInsert(game), { onConflict: 'game_id' }),
+    );
 
     if (gameError) {
       throw toOnlineStorageError(gameError);
     }
 
-    const { error: stateError } = await this.client
-      .from('online_game_private_states')
-      .upsert(toPrivateStateInsert(game), { onConflict: 'game_id' });
+    const { error: stateError } = await withSupabaseStorageRetry(() =>
+      this.client.from('online_game_private_states').upsert(toPrivateStateInsert(game), { onConflict: 'game_id' }),
+    );
 
     if (stateError) {
       throw toOnlineStorageError(stateError);
@@ -127,7 +137,7 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
       return;
     }
 
-    const { error } = await this.client.from('online_game_events').insert(events.map(toEventInsert));
+    const { error } = await withSupabaseStorageRetry(() => this.client.from('online_game_events').insert(events.map(toEventInsert)));
 
     if (error) {
       throw toOnlineStorageError(error);
@@ -135,11 +145,9 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
   }
 
   async getEvents(roomId: string): Promise<readonly OnlineGameEvent[]> {
-    const { data, error } = await this.client
-      .from('online_game_events')
-      .select('*')
-      .eq('room_id', roomId)
-      .order('version', { ascending: true });
+    const { data, error } = await withSupabaseStorageRetry(() =>
+      this.client.from('online_game_events').select('*').eq('room_id', roomId).order('version', { ascending: true }),
+    );
 
     if (error) {
       throw toOnlineStorageError(error);
@@ -149,7 +157,9 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
   }
 
   async getCommandResult(commandId: string): Promise<OnlineCommandResult | null> {
-    const { data, error } = await this.client.from('online_game_commands').select('*').eq('command_id', commandId).maybeSingle();
+    const { data, error } = await withSupabaseStorageRetry(() =>
+      this.client.from('online_game_commands').select('*').eq('command_id', commandId).maybeSingle(),
+    );
 
     if (error) {
       throw toOnlineStorageError(error);
@@ -159,23 +169,26 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
   }
 
   async saveCommandResult(commandId: string, result: OnlineCommandResult): Promise<void> {
-    const gameId = result.game?.gameId;
+    const game = result.game;
+    const gameId = game?.gameId;
 
     if (!gameId) {
       return;
     }
 
-    const { error } = await this.client.from('online_game_commands').insert({
-      game_id: gameId,
-      command_id: commandId,
-      actor_user_id: result.game.activePlayerId,
-      command_type: result.game.lastAction.type,
-      expected_version: result.game.version - 1,
-      resulting_version: result.game.version,
-      status: 'applied',
-      sanitized_result: toJson(result),
-      error_code: null,
-    });
+    const { error } = await withSupabaseStorageRetry(() =>
+      this.client.from('online_game_commands').insert({
+        game_id: gameId,
+        command_id: commandId,
+        actor_user_id: game.activePlayerId,
+        command_type: game.lastAction.type,
+        expected_version: game.version - 1,
+        resulting_version: game.version,
+        status: 'applied',
+        sanitized_result: toJson(result),
+        error_code: null,
+      }),
+    );
 
     if (error) {
       throw toOnlineStorageError(error);
@@ -183,20 +196,22 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
   }
 
   async persistCommand(input: PersistCommandInput): Promise<OnlineCommandResult> {
-    const { data, error } = await this.client.rpc('persist_online_game_command', {
-      p_game_id: input.nextGame.gameId,
-      p_command_id: input.commandId,
-      p_actor_user_id: input.actorPlayerId,
-      p_command_type: input.commandType,
-      p_expected_version: input.expectedVersion,
-      p_resulting_version: input.nextGame.version,
-      p_private_state: toJson(createPersistedGameState(input.nextGame.state, input.nextGame.version, input.nextGame.turnTimer)),
-      p_private_schema_version: GAME_STATE_SCHEMA_VERSION,
-      p_room_patch: toJson(toRoomInsert(input.nextRoom)),
-      p_game_patch: toJson(toGameInsert(input.nextGame)),
-      p_sanitized_result: toJson(input.result),
-      p_events: toJson(input.events.map(toEventInsert)),
-    });
+    const { data, error } = await withSupabaseStorageRetry(() =>
+      this.client.rpc('persist_online_game_command', {
+        p_game_id: input.nextGame.gameId,
+        p_command_id: input.commandId,
+        p_actor_user_id: input.actorPlayerId,
+        p_command_type: input.commandType,
+        p_expected_version: input.expectedVersion,
+        p_resulting_version: input.nextGame.version,
+        p_private_state: toJson(createPersistedGameState(input.nextGame.state, input.nextGame.version, input.nextGame.turnTimer)),
+        p_private_schema_version: GAME_STATE_SCHEMA_VERSION,
+        p_room_patch: toJson(toRoomInsert(input.nextRoom)),
+        p_game_patch: toJson(toGameInsert(input.nextGame)),
+        p_sanitized_result: toJson(input.result),
+        p_events: toJson(input.events.map(toEventInsert)),
+      }),
+    );
 
     if (error) {
       throw toOnlineStorageError(error);
@@ -355,8 +370,39 @@ function fromIso(value: string): number {
   return new Date(value).getTime();
 }
 
+type SupabaseOperationResult = Readonly<{
+  error: unknown;
+}>;
+
+async function withSupabaseStorageRetry<T extends SupabaseOperationResult>(operation: () => PromiseLike<T>): Promise<T> {
+  let result = await operation();
+
+  for (let attempt = 1; attempt <= 2 && isRetryableSupabaseStorageError(result.error); attempt += 1) {
+    await wait(250 * attempt);
+    result = await operation();
+  }
+
+  return result;
+}
+
+function isRetryableSupabaseStorageError(error: unknown): boolean {
+  if (!isRecord(error)) {
+    return false;
+  }
+
+  return error.code === 'PGRST002' || (typeof error.message === 'string' && error.message.includes('schema cache'));
+}
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 function toOnlineStorageError(error: unknown): OnlineGameError {
   logSafeSupabaseError('Supabase online storage operation failed', error);
 
   return new OnlineGameError('VALIDATION_ERROR', 'Der persistente Online-Speicher konnte die Aktion nicht ausführen.');
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

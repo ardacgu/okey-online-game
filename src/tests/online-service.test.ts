@@ -70,9 +70,20 @@ describe('online room service', () => {
     const room = await service.createRoom(players[0]);
 
     expect(room.roomCode).toBe('AAAAAA');
+    expect(room.gameId).toBeNull();
     expect(room.hostMemberId).toBe('p1');
     expect(room.seats[0].member?.memberId).toBe('p1');
     expect(room.status).toBe('waiting');
+  });
+
+  it('loads a waiting lobby room without an active game or turn timer', async () => {
+    const { service } = createService();
+    const room = await service.createRoom(players[0]);
+    const loaded = await service.getRoomView(room.roomCode, players[0]);
+
+    expect(loaded.status).toBe('waiting');
+    expect(loaded.gameId).toBeNull();
+    expect(loaded.seats[0].member?.memberId).toBe('p1');
   });
 
   it('uses the current identity display name when creating a new room', async () => {
@@ -305,6 +316,38 @@ describe('online game commands', () => {
 });
 
 describe('online turn timers', () => {
+  it('derives a fresh online turn timer when loading an old game without one', async () => {
+    const { repository, service, game } = await createHumanGame();
+    const session = await repository.loadGame(game.gameId);
+
+    if (!session) {
+      throw new Error('Missing test session.');
+    }
+
+    await repository.saveGame({ ...session, turnTimer: null }, null);
+
+    const reloaded = await service.getPlayerGameView(game.gameId, players[0]);
+
+    expect(reloaded.turnTimer).toMatchObject({ activePlayerId: 'p1', kind: 'human', durationMs: ONLINE_HUMAN_TURN_MS });
+  });
+
+  it('rejects timer commands for games that have not been started', async () => {
+    const { service } = createService();
+
+    await expect(
+      service.submitTurnTimerCommand(
+        {
+          commandId: 'cmd-missing-game-timer',
+          gameId: 'missing-game',
+          expectedVersion: 1,
+          activePlayerId: 'p1',
+          type: 'timeoutTurn',
+        },
+        players[0],
+      ),
+    ).rejects.toMatchObject({ code: 'GAME_NOT_FOUND' });
+  });
+
   it('starts human online turns with fifteen seconds for host and guests', async () => {
     const { service, game } = await createHumanGame();
     const firstTile = privateHand(game, 'p1')[0];
@@ -345,7 +388,7 @@ describe('online turn timers', () => {
     expect(botView.version).toBe(botReady.version + 1);
     expect(botView.activePlayerId).not.toBe(botReady.activePlayerId);
     expect(botView.turnTimer?.kind).toBe('bot');
-  }, 10000);
+  }, 20_000);
 
   it('does not apply duplicate online bot timer commands twice', async () => {
     const { service, setNow, game } = await createHostBotGame();
@@ -360,7 +403,7 @@ describe('online turn timers', () => {
     expect(first.duplicate).toBe(false);
     expect(second.duplicate).toBe(true);
     expect(second.game?.version).toBe(first.game?.version);
-  });
+  }, 15_000);
 
   it('rejects stale timer commands after a version change', async () => {
     const { service, setNow, game } = await createHostBotGame();

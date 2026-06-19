@@ -1,5 +1,6 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import { POST as issueIdentity } from '@/app/api/online/dev-identity/route';
+import { POST as turnTimerRoute } from '@/app/api/online/games/[gameId]/turn-timer/route';
 import { POST as createRoomRoute } from '@/app/api/online/rooms/route';
 import { POST as joinRoomRoute } from '@/app/api/online/rooms/join/route';
 import { verifyDevelopmentToken } from '@/online/server/dev-identity';
@@ -41,10 +42,13 @@ describe('route handlers', () => {
   it('creates a room with a bearer token', async () => {
     const token = await createToken('Ada');
     const response = await createRoomRoute(jsonRequest('/api/online/rooms', { displayName: 'Testspieler' }, bearer(token)));
-    const data = (await response.json()) as { room: { roomCode: string; hostMemberId: string; members: readonly { displayName: string }[] } };
+    const data = (await response.json()) as {
+      room: { roomCode: string; hostMemberId: string; gameId: string | null; members: readonly { displayName: string }[] };
+    };
 
     expect(response.status).toBe(201);
     expect(data.room.roomCode).toHaveLength(6);
+    expect(data.room.gameId).toBeNull();
     expect(data.room.hostMemberId).toMatch(/^dev-/);
     expect(data.room.members[0]?.displayName).toBe('Testspieler');
   });
@@ -60,6 +64,27 @@ describe('route handlers', () => {
     expect(joinResponse.status).toBe(200);
     expect(joinData.room.members).toHaveLength(2);
     expect(joinData.room.members[1]?.displayName).toBe('Gastname');
+  });
+
+  it('does not run the timer endpoint for a game that has not been started', async () => {
+    const token = await createToken('Ada');
+    const response = await turnTimerRoute(
+      jsonRequest(
+        '/api/online/games/missing-game/turn-timer',
+        {
+          commandId: 'cmd-missing-timer-route',
+          expectedVersion: 1,
+          activePlayerId: 'p1',
+          type: 'timeoutTurn',
+        },
+        bearer(token),
+      ),
+      { params: Promise.resolve({ gameId: 'missing-game' }) },
+    );
+    const data = (await response.json()) as { error: { code: string } };
+
+    expect(response.status).toBe(404);
+    expect(data.error.code).toBe('GAME_NOT_FOUND');
   });
 });
 

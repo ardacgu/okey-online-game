@@ -17,6 +17,28 @@ describe('Supabase persistence and realtime safety', () => {
     expect(parsePersistedGameState(persisted).state.activePlayerId).toBe(state.activePlayerId);
   });
 
+  it('loads legacy persisted GameState values without a turn timer', () => {
+    const state = createInitialGameState({ random: () => 0.5 });
+    const persisted = createPersistedGameState(state, 3);
+    const legacyPersisted = {
+      schemaVersion: persisted.schemaVersion,
+      version: persisted.version,
+      state: persisted.state,
+    };
+
+    expect(parsePersistedGameState(legacyPersisted).turnTimer).toBeNull();
+  });
+
+  it('sanitizes invalid persisted turn timers instead of crashing old games', () => {
+    const state = createInitialGameState({ random: () => 0.5 });
+    const persisted = {
+      ...createPersistedGameState(state, 3),
+      turnTimer: { activePlayerId: state.activePlayerId, kind: 'human', deadlineAt: 'broken' },
+    };
+
+    expect(parsePersistedGameState(persisted).turnTimer).toBeNull();
+  });
+
   it('rejects unsupported persisted GameState versions', () => {
     const state = createInitialGameState({ random: () => 0.5 });
     const persisted = { ...createPersistedGameState(state, 3), schemaVersion: 99 };

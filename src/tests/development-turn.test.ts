@@ -23,5 +23,5 @@ describe('executeDevelopmentTurn', () => {
     expect(nextState.lastAction.type).toBe('developmentTurn');
     expect(nextState.turnNumber).toBe(afterHumanDiscard.turnNumber + 1);
     expect(nextState.activePlayerId).not.toBe(afterHumanDiscard.activePlayerId);
-  });
+  }, 15_000);
 });

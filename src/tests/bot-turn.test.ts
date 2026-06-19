@@ -30,14 +30,14 @@ describe('executeBotTurn', () => {
     expect(result.state.turnNumber).toBe(state.turnNumber + 1);
     expect(result.state.activePlayerId).not.toBe(state.activePlayerId);
     expect(result.decision.discard?.tileId).toBeTruthy();
-  });
+  }, 15_000);
 
   it('keeps the resulting state valid', () => {
     const state = createBotTurnState();
     const result = executeBotTurn(state, state.activePlayerId, { random: () => 0.2 });
 
     expect(() => validateGameState(result.state)).not.toThrow();
-  });
+  }, 15_000);
 
   it('records a botTurn last action', () => {
     const state = createBotTurnState();

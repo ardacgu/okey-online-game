@@ -63,10 +63,58 @@ export function isOnlineTurnTimerCurrent(game: GameState, timer: Pick<OnlineTurn
   return game.activePlayerId === timer.activePlayerId && createOnlineTurnKey(game) === timer.turnKey;
 }
 
+export function parseOnlineTurnTimerState(value: unknown): OnlineTurnTimerState | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+
+  if (!isRecord(value)) {
+    return null;
+  }
+
+  if (
+    typeof value.turnKey !== 'string' ||
+    typeof value.activePlayerId !== 'string' ||
+    !isNonNegativeInteger(value.turnNumber) ||
+    !isFiniteNumber(value.startedAt) ||
+    !isFiniteNumber(value.deadlineAt) ||
+    !isPositiveInteger(value.durationMs) ||
+    (value.kind !== 'bot' && value.kind !== 'human')
+  ) {
+    return null;
+  }
+
+  return {
+    turnKey: value.turnKey,
+    activePlayerId: value.activePlayerId,
+    turnNumber: value.turnNumber,
+    startedAt: value.startedAt,
+    deadlineAt: value.deadlineAt,
+    durationMs: value.durationMs,
+    kind: value.kind,
+  };
+}
+
 export function getActivePlayer(game: GameState): Player | null {
   return game.players.find((player) => player.id === game.activePlayerId) ?? null;
 }
 
 function createOnlineTurnKey(game: GameState): string {
   return game.activePlayerId + ':' + game.turnNumber;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isNonNegativeInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+}
+
+function isPositiveInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0;
 }

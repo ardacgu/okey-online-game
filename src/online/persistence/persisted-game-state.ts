@@ -1,5 +1,5 @@
 import type { GameState } from '@/types/game';
-import type { OnlineTurnTimerState } from '../domain/turn-timer';
+import { parseOnlineTurnTimerState, type OnlineTurnTimerState } from '../domain/turn-timer';
 
 export const GAME_STATE_SCHEMA_VERSION = 1;
 
@@ -43,7 +43,12 @@ export function parsePersistedGameState(value: unknown): PersistedGameState {
     throw new Error('Persisted game state payload is invalid.');
   }
 
-  return value as PersistedGameState;
+  return {
+    schemaVersion: value.schemaVersion,
+    version: value.version,
+    state: value.state as GameState,
+    turnTimer: parseOnlineTurnTimerState(value.turnTimer),
+  };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

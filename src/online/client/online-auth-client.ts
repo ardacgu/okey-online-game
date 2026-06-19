@@ -88,7 +88,6 @@ export function onlineAuthHeaders(identity: OnlineClientIdentity): HeadersInit {
     'content-type': 'application/json',
   };
 }
-
 export async function saveOnlineProfileBestEffort(identity: OnlineClientIdentity, displayName: string): Promise<boolean> {
   if (identity.mode !== 'supabase') {
     return true;
