@@ -6,7 +6,7 @@ import {
   type DraggedTile,
   type TableDropTarget,
 } from '@/lib/table-interaction';
-import { createRackLayout } from '@/lib/rack-layout';
+import { createRackLayout, getRackTileIds, moveTileInRack, type RackLayout } from '@/lib/rack-layout';
 import { createInitialGameState, discardTile, getPreviousPlayerId } from '@/game-engine';
 import type { GameState, IndicatorTile, Tile, TileColor, TileNumber } from '@/types/game';
 
@@ -66,6 +66,16 @@ function sourceDiscard(tile: Tile): DraggedTile {
 
 function sourceRack(tile: Tile): DraggedTile {
   return { sourceType: 'rackTile', tileId: tile.id, tile, originRackPosition: { row: 0, index: 0 }, isFaceDown: false };
+}
+
+function moveFirstRackTileToGap(layout: RackLayout): RackLayout {
+  const tileId = layout.rows[0].find((candidate): candidate is string => Boolean(candidate));
+
+  if (!tileId) {
+    throw new Error('Missing rack tile.');
+  }
+
+  return moveTileInRack(layout, tileId, { row: 1, index: 8 });
 }
 
 const rackTarget: TableDropTarget = { type: 'rack', position: { row: 1, index: 2 } };
@@ -281,11 +291,53 @@ describe('table interaction logic', () => {
     expect(result.rackLayout.rows[1][2]).toBe(tile.id);
   });
 
+  it('reorders rack tiles while a bot is active without changing activePlayerId', () => {
+    const state = createInitialGameState({ random: createSeededRandom() });
+    const human = getHuman(state);
+    const bot = state.players.find((player) => player.id !== human.id);
+    const tile = human.hand[0];
+
+    if (!bot) {
+      throw new Error('Missing bot player.');
+    }
+
+    const botTurnState: GameState = {
+      ...state,
+      activePlayerId: bot.id,
+      phase: 'waitingForDraw',
+    };
+    const result = resolveTableDrop({
+      state: botTurnState,
+      humanPlayerId: human.id,
+      rackLayout: createRackLayout(human.hand),
+      source: sourceRack(tile),
+      target: rackTarget,
+    });
+
+    expect(result.applied).toBe(true);
+    expect(result.action).toBe('reorderRack');
+    expect(result.game).toBe(botTurnState);
+    expect(result.game.activePlayerId).toBe(bot.id);
+    expect(result.rackLayout.rows[1][2]).toBe(tile.id);
+  });
+
+  it('keeps manual rack gaps when drawing a tile', () => {
+    const state = createHumanDrawState();
+    const human = getHuman(state);
+    const layout = createRackLayout(human.hand);
+    const moved = moveFirstRackTileToGap(layout);
+    const result = resolveTableDrop({ state, humanPlayerId: human.id, rackLayout: moved, source: sourceDraw(), target: rackTarget });
+
+    expect(result.applied).toBe(true);
+    expect(result.rackLayout.rows[0][0]).toBeNull();
+    expect(result.rackLayout.rows[1][8]).toBe(human.hand[0].id);
+  });
+
   it('does not duplicate tiles when adding a drawn tile to the rack', () => {
     const state = createHumanDrawState();
     const human = getHuman(state);
     const result = resolveTableDrop({ state, humanPlayerId: human.id, rackLayout: createRackLayout(human.hand), source: sourceDraw(), target: rackTarget });
-    const ids = result.rackLayout.rows.flat();
+    const ids = getRackTileIds(result.rackLayout);
 
     expect(new Set(ids).size).toBe(ids.length);
   });

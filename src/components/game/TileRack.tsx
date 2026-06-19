@@ -2,9 +2,7 @@ import { useRef } from 'react';
 import type { Tile } from '@/types/game';
 import { de } from '@/i18n/de';
 import { TileView } from './TileView';
-import { createRackLayout, getRackTiles, moveTileInRack, toggleRackGroupBoundary, type RackLayout, type RackPosition, type RackRow } from '@/lib/rack-layout';
-
-const RACK_SLOTS_PER_ROW = 14;
+import { RACK_SLOTS_PER_ROW, createRackLayout, getRackTiles, moveTileInRack, toggleRackGroupBoundary, type RackLayout, type RackPosition, type RackRow } from '@/lib/rack-layout';
 
 type TileRackProps = Readonly<{
   tiles: readonly Tile[];
@@ -102,7 +100,13 @@ export function TileRack({ tiles, selectedTileId, disabled, invalidTileIds = [],
                 const tile = row[index] ?? null;
 
                 return (
-                  <div key={tile?.id ?? 'empty-' + rowIndex + '-' + index} className="okey-rack-slot">
+                  <div
+                    key={tile?.id ?? 'empty-' + rowIndex + '-' + index}
+                    className="okey-rack-slot"
+                    data-rack-slot
+                    data-rack-row-index={rowIndex}
+                    data-rack-slot-index={index}
+                  >
                     {tile ? (
                       <>
                         <TileView

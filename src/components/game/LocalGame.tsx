@@ -108,7 +108,7 @@ export function LocalGame() {
   const reducedMotion = usePrefersReducedMotion();
   const humanPlayer = localState.game.players.find((player) => !player.isBot) ?? localState.game.players[0];
   const activePlayer = localState.game.players.find((player) => player.id === localState.game.activePlayerId);
-  const sortedHumanTiles = useMemo(() => getRackTiles(createRackLayout(humanPlayer.hand, localState.rackLayout), humanPlayer.hand).flat(), [
+  const sortedHumanTiles = useMemo(() => getRackTiles(createRackLayout(humanPlayer.hand, localState.rackLayout), humanPlayer.hand).flat().filter(isTile), [
     humanPlayer.hand,
     localState.rackLayout,
   ]);
@@ -198,7 +198,7 @@ export function LocalGame() {
   }
 
   function startRackTileDrag(event: React.PointerEvent<HTMLButtonElement>, tile: Tile, position: RackPosition) {
-    if (!isHumanTurn || localState.game.phase !== 'waitingForDiscard' || animationLockedRef.current) {
+    if (localState.game.status === 'finished' || animationLockedRef.current) {
       return;
     }
 
@@ -526,7 +526,7 @@ export function LocalGame() {
             <TileRack
               tiles={sortedHumanTiles}
               selectedTileId={localState.selectedTileId}
-              disabled={localState.game.activePlayerId !== humanPlayer.id || localState.game.phase !== 'waitingForDiscard'}
+              disabled={localState.game.status === 'finished'}
               invalidTileIds={localState.invalidMeldTileIds}
               layout={localState.rackLayout}
               onSelect={(tileId) => dispatchSafely({ type: 'selectTile', tileId })}
@@ -787,6 +787,10 @@ function getHumanPlayer(game: GameState): Player {
   return game.players.find((player) => !player.isBot) ?? game.players[0];
 }
 
+function isTile(tile: Tile | null): tile is Tile {
+  return Boolean(tile);
+}
+
 function createSeededRandom(seed: number) {
   let state = seed;
 
@@ -1015,17 +1019,17 @@ function usePrefersReducedMotion(): boolean {
 }
 
 function getRackIndexFromPoint(row: HTMLElement, x: number): number {
-  const tileElements = [...row.querySelectorAll<HTMLElement>('[data-tile-id]')];
+  const slotElements = [...row.querySelectorAll<HTMLElement>('[data-rack-slot]')];
 
-  for (const [index, tileElement] of tileElements.entries()) {
-    const rect = tileElement.getBoundingClientRect();
+  for (const [index, slotElement] of slotElements.entries()) {
+    const rect = slotElement.getBoundingClientRect();
 
-    if (x < rect.left + rect.width / 2) {
+    if (x <= rect.right) {
       return index;
     }
   }
 
-  return tileElements.length;
+  return Math.max(0, slotElements.length - 1);
 }
 
 function createRackTargetRect(row: HTMLElement, index: number): DOMRect {

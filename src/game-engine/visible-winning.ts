@@ -1,5 +1,5 @@
 import type { Meld, OkeyTile, Tile, WinningArrangement, WinningRackValidation, VisibleMeldValidation, InvalidMeldReason } from '@/types/game';
-import { getRackGroups, type RackLayout } from '@/lib/rack-layout';
+import { getRackGroups, getRackTileIds, type RackLayout } from '@/lib/rack-layout';
 import { InvalidGameActionError, InvalidGameSetupError } from './errors';
 import { findMeldAssignments } from './melds';
 
@@ -21,7 +21,7 @@ export function validateVisibleWinningArrangement(
   okeyTile: OkeyTile,
 ): WinningRackValidation {
   const handById = new Map(hand.map((tile) => [tile.id, tile]));
-  const tileIds = rackLayout.rows.flat();
+  const tileIds = getRackTileIds(rackLayout);
   const duplicateIds = findDuplicateIds(tileIds);
 
   if (hand.length !== REQUIRED_VISIBLE_WIN_TILE_COUNT || tileIds.length !== REQUIRED_VISIBLE_WIN_TILE_COUNT) {

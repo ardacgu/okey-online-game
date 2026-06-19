@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createRackLayout, moveTileInRack, removeTileFromRack, type RackLayout, type RackPosition } from '@/lib/rack-layout';
+import { createRackLayout, getRackTileIds, moveTileInRack, normalizeRackLayout, removeTileFromRack, type RackLayout, type RackPosition } from '@/lib/rack-layout';
 import { hasPassedDragThreshold, type DraggedTile, type PointerPosition, type TableDropTarget } from '@/lib/table-interaction';
 import { GameTable } from '@/components/game/GameTable';
 import { TileRack } from '@/components/game/TileRack';
@@ -27,6 +27,8 @@ type DragPreviewState = Readonly<{
   position: PointerPosition;
 }>;
 
+const RACK_LAYOUT_STORAGE_PREFIX = 'okey-online-rack-layout:';
+
 export function OnlineGameClient({ gameId }: { gameId: string }) {
   const [identity, setIdentity] = useState<OnlineClientIdentity | null>(null);
   const [game, setGame] = useState<PlayerGameViewResponse | null>(null);
@@ -47,9 +49,15 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
     const selfPlayer = nextGame.players.find((player) => player.id === nextGame.selfPlayerId);
 
     if (selfPlayer && hasHand(selfPlayer)) {
-      setRackLayout((current) => createRackLayout(selfPlayer.hand, current));
+      setRackLayout((current) => {
+        const previousLayout = getRackTileIds(current).length > 0 ? current : readStoredRackLayout(gameId, nextGame.selfPlayerId);
+        const nextLayout = createRackLayout(selfPlayer.hand, previousLayout);
+        writeStoredRackLayout(gameId, nextGame.selfPlayerId, nextLayout);
+
+        return nextLayout;
+      });
     }
-  }, []);
+  }, [gameId]);
 
   const loadGame = useCallback(async () => {
     const stored = await readOnlineIdentity();
@@ -136,7 +144,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Der Spielzug wurde abgelehnt.');
       if (type === 'discardAndDeclareWin' && tileId) {
-        setInvalidTileIds(removeTileFromRack(rackLayout, tileId).rows.flat());
+        setInvalidTileIds(getRackTileIds(removeTileFromRack(rackLayout, tileId)));
       }
     } finally {
       commandInFlightRef.current = false;
@@ -210,7 +218,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   }
 
   function startRackTileDrag(event: React.PointerEvent<HTMLButtonElement>, tile: Tile, position: RackPosition) {
-    if (!canDropRackTile || busy || commandInFlightRef.current) {
+    if (busy || commandInFlightRef.current || game?.status === 'finished') {
       return;
     }
 
@@ -302,7 +310,21 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
       }
 
       if (rackTileCommand === 'reorderRack' && target.type === 'rack') {
-        setRackLayout((current) => moveTileInRack(current, tileId, target.position));
+        setRackLayout((current) => {
+          const nextLayout = moveTileInRack(current, tileId, target.position);
+
+          if (game) {
+            writeStoredRackLayout(gameId, game.selfPlayerId, nextLayout);
+          }
+
+          return nextLayout;
+        });
+        flushDeferredGame();
+        return;
+      }
+
+      if (!canDropRackTile) {
+        setMessage('Du kannst deine Steine sortieren, aber erst in der Ablegephase ablegen.');
         flushDeferredGame();
         return;
       }
@@ -467,7 +489,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
                 <TileRack
                   tiles={self.hand}
                   selectedTileId={selectedTileId}
-                  disabled={busy || !isOwnTurn || game?.phase !== 'waitingForDiscard'}
+                  disabled={busy || game?.status === 'finished'}
                   invalidTileIds={invalidTileIds}
                   layout={rackLayout}
                   onSelect={(tileId) => {
@@ -476,6 +498,9 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
                   }}
                   onLayoutChange={(layout) => {
                     setRackLayout(layout);
+                    if (game) {
+                      writeStoredRackLayout(gameId, game.selfPlayerId, layout);
+                    }
                     setInvalidTileIds([]);
                   }}
                   onStartTileDrag={startRackTileDrag}
@@ -584,18 +609,50 @@ function createHiddenTiles(prefix: string, count: number): readonly Tile[] {
   }));
 }
 
+function readStoredRackLayout(gameId: string, selfPlayerId: string): RackLayout | undefined {
+  try {
+    const rawValue = window.sessionStorage.getItem(getRackLayoutStorageKey(gameId, selfPlayerId));
+
+    if (!rawValue) {
+      return undefined;
+    }
+
+    const parsed = JSON.parse(rawValue) as RackLayout;
+
+    if (!Array.isArray(parsed.rows) || parsed.rows.length !== 2) {
+      return undefined;
+    }
+
+    return normalizeRackLayout(parsed);
+  } catch {
+    return undefined;
+  }
+}
+
+function writeStoredRackLayout(gameId: string, selfPlayerId: string, layout: RackLayout): void {
+  try {
+    window.sessionStorage.setItem(getRackLayoutStorageKey(gameId, selfPlayerId), JSON.stringify(normalizeRackLayout(layout)));
+  } catch {
+    // Session storage is only a convenience for reloads; gameplay must not depend on it.
+  }
+}
+
+function getRackLayoutStorageKey(gameId: string, selfPlayerId: string): string {
+  return RACK_LAYOUT_STORAGE_PREFIX + gameId + ':' + selfPlayerId;
+}
+
 function getRackIndexFromPoint(row: HTMLElement, x: number): number {
-  const tileElements = [...row.querySelectorAll<HTMLElement>('[data-tile-id]')];
+  const slotElements = [...row.querySelectorAll<HTMLElement>('[data-rack-slot]')];
 
-  for (const [index, tileElement] of tileElements.entries()) {
-    const rect = tileElement.getBoundingClientRect();
+  for (const [index, slotElement] of slotElements.entries()) {
+    const rect = slotElement.getBoundingClientRect();
 
-    if (x < rect.left + rect.width / 2) {
+    if (x <= rect.right) {
       return index;
     }
   }
 
-  return tileElements.length;
+  return Math.max(0, slotElements.length - 1);
 }
 
 function getNearbyRackDropTarget(position: PointerPosition): TableDropTarget | null {
