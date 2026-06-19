@@ -56,14 +56,19 @@ export function PlayerSeat({
     </div>
   );
   const discard = (
-    <DiscardPile
-      tiles={discardPile}
-      compact={isHorizontal}
-      interactive={discardInteractive}
-      disabled={!discardInteractive}
-      onTakeTop={onTakeDiscard}
-      onPointerDownTop={onStartDiscardDrag}
-    />
+    <div
+      className={['okey-seat-discard-zone', discardDropTarget ? 'okey-seat-discard-zone-active' : ''].join(' ')}
+      data-discard-zone={discardDropEnabled ? 'discard' : undefined}
+    >
+      <DiscardPile
+        tiles={discardPile}
+        compact={isHorizontal}
+        interactive={discardInteractive}
+        disabled={!discardInteractive}
+        onTakeTop={onTakeDiscard}
+        onPointerDownTop={onStartDiscardDrag}
+      />
+    </div>
   );
 
   return (

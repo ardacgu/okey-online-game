@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRackLayout, getRackTileIds, moveTileInRack, normalizeRackLayout, removeTileFromRack, type RackLayout, type RackPosition } from '@/lib/rack-layout';
-import { hasPassedDragThreshold, type DraggedTile, type PointerPosition, type TableDropTarget } from '@/lib/table-interaction';
+import { findNearestRackPosition, type RectLike, type RackRowGeometry } from '@/lib/rack-drop-target';
+import { areTableDropTargetsEqual, hasPassedDragThreshold, type DraggedTile, type PointerPosition, type TableDropTarget } from '@/lib/table-interaction';
 import { GameTable } from '@/components/game/GameTable';
 import { TileRack } from '@/components/game/TileRack';
 import { TileView } from '@/components/game/TileView';
@@ -40,6 +41,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   const [dragTarget, setDragTarget] = useState<TableDropTarget>({ type: 'none' });
   const [dragPreview, setDragPreview] = useState<DragPreviewState | null>(null);
   const dragSession = useRef<DragSession | null>(null);
+  const rackGeometryRef = useRef<RackRowGeometry[] | null>(null);
   const deferredGameRef = useRef<PlayerGameViewResponse | null>(null);
   const commandInFlightRef = useRef(false);
   const suppressClickRef = useRef(false);
@@ -244,6 +246,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
       start: { x: event.clientX, y: event.clientY },
       isActive: false,
     };
+    rackGeometryRef.current = getRackRowGeometries();
     window.addEventListener('pointermove', handlePointerMove, { passive: false });
     window.addEventListener('pointerup', handlePointerUp);
     window.addEventListener('pointercancel', handlePointerCancel);
@@ -269,9 +272,11 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
     }
 
     event.preventDefault();
-    scrollWindowForDrag(current);
+    if (scrollWindowForDrag(current)) {
+      rackGeometryRef.current = getRackRowGeometries();
+    }
     setDragPreview({ source: session.source, position: current });
-    setDragTarget(getDropTargetFromPoint(current));
+    updateDropTarget(getDropTargetFromPoint(current));
   }
 
   function handlePointerUp(event: PointerEvent) {
@@ -283,10 +288,11 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
 
     cleanupPointerListeners();
     dragSession.current = null;
-    setDragPreview(null);
-    setDragTarget({ type: 'none' });
 
     if (!session.isActive) {
+      rackGeometryRef.current = null;
+      setDragPreview(null);
+      setDragTarget({ type: 'none' });
       flushDeferredGame();
       return;
     }
@@ -298,6 +304,9 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
     }, 350);
 
     const target = getDropTargetFromPoint({ x: event.clientX, y: event.clientY });
+    rackGeometryRef.current = null;
+    setDragPreview(null);
+    setDragTarget({ type: 'none' });
 
     if (session.source.sourceType === 'rackTile') {
       const rackTileCommand = resolveOnlineRackTileDragCommand(session.source, target);
@@ -366,6 +375,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   function handlePointerCancel() {
     cleanupPointerListeners();
     dragSession.current = null;
+    rackGeometryRef.current = null;
     setDragPreview(null);
     setDragTarget({ type: 'none' });
     flushDeferredGame();
@@ -375,6 +385,10 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
     window.removeEventListener('pointermove', handlePointerMove);
     window.removeEventListener('pointerup', handlePointerUp);
     window.removeEventListener('pointercancel', handlePointerCancel);
+  }
+
+  function updateDropTarget(target: TableDropTarget) {
+    setDragTarget((current) => (areTableDropTargetsEqual(current, target) ? current : target));
   }
 
   function getDropTargetFromPoint(position: PointerPosition): TableDropTarget {
@@ -391,23 +405,12 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
       return { type: 'declareWin' };
     }
 
-    const nearbyRackTarget = getNearbyRackDropTarget(position);
+    const nearbyRackPosition = findNearestRackPosition(position, rackGeometryRef.current ?? getRackRowGeometries());
 
-    if (nearbyRackTarget) {
-      return nearbyRackTarget;
-    }
-
-    const row = elements
-      .map((element) => element.closest<HTMLElement>('[data-rack-row]'))
-      .find((element): element is HTMLElement => Boolean(element));
-
-    if (row) {
+    if (nearbyRackPosition) {
       return {
         type: 'rack',
-        position: {
-          row: Number(row.dataset.rackRow) === 0 ? 0 : 1,
-          index: getRackIndexFromPoint(row, position.x),
-        },
+        position: nearbyRackPosition,
       };
     }
 
@@ -492,6 +495,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
                   disabled={busy || game?.status === 'finished'}
                   invalidTileIds={invalidTileIds}
                   layout={rackLayout}
+                  activeDropPosition={dragTarget.type === 'rack' ? dragTarget.position : null}
                   onSelect={(tileId) => {
                     setSelectedTileId((current) => (current === tileId ? null : tileId));
                     setInvalidTileIds([]);
@@ -641,47 +645,7 @@ function getRackLayoutStorageKey(gameId: string, selfPlayerId: string): string {
   return RACK_LAYOUT_STORAGE_PREFIX + gameId + ':' + selfPlayerId;
 }
 
-function getRackIndexFromPoint(row: HTMLElement, x: number): number {
-  const slotElements = [...row.querySelectorAll<HTMLElement>('[data-rack-slot]')];
-
-  for (const [index, slotElement] of slotElements.entries()) {
-    const rect = slotElement.getBoundingClientRect();
-
-    if (x <= rect.right) {
-      return index;
-    }
-  }
-
-  return Math.max(0, slotElements.length - 1);
-}
-
-function getNearbyRackDropTarget(position: PointerPosition): TableDropTarget | null {
-  const tolerancePx = 44;
-  const rows = [...document.querySelectorAll<HTMLElement>('[data-rack-row]')];
-
-  for (const row of rows) {
-    const rect = row.getBoundingClientRect();
-    const isInsideExpandedRack =
-      position.x >= rect.left - tolerancePx &&
-      position.x <= rect.right + tolerancePx &&
-      position.y >= rect.top - tolerancePx &&
-      position.y <= rect.bottom + tolerancePx;
-
-    if (isInsideExpandedRack) {
-      return {
-        type: 'rack',
-        position: {
-          row: Number(row.dataset.rackRow) === 0 ? 0 : 1,
-          index: getRackIndexFromPoint(row, position.x),
-        },
-      };
-    }
-  }
-
-  return null;
-}
-
-function scrollWindowForDrag(position: PointerPosition): void {
+function scrollWindowForDrag(position: PointerPosition): boolean {
   const edgeSize = 96;
   const maxStep = 180;
   const rackRow = document.querySelector<HTMLElement>('[data-rack-row]');
@@ -693,7 +657,7 @@ function scrollWindowForDrag(position: PointerPosition): void {
       : 24;
 
     window.scrollBy({ top: step, behavior: 'auto' });
-    return;
+    return true;
   }
 
   if (position.y < edgeSize) {
@@ -703,7 +667,35 @@ function scrollWindowForDrag(position: PointerPosition): void {
       : 24;
 
     window.scrollBy({ top: -step, behavior: 'auto' });
+    return true;
   }
+
+  return false;
+}
+
+function getRackRowGeometries(): RackRowGeometry[] {
+  return [...document.querySelectorAll<HTMLElement>('[data-rack-row]')].map((rowElement) => {
+    const row = Number(rowElement.dataset.rackRow) === 0 ? 0 : 1;
+
+    return {
+      row,
+      rect: toRectLike(rowElement.getBoundingClientRect()),
+      slots: [...rowElement.querySelectorAll<HTMLElement>('[data-rack-slot]')].map((slotElement) => ({
+        row,
+        index: Number(slotElement.dataset.rackSlotIndex),
+        rect: toRectLike(slotElement.getBoundingClientRect()),
+      })),
+    };
+  });
+}
+
+function toRectLike(rect: DOMRect): RectLike {
+  return {
+    left: rect.left,
+    right: rect.right,
+    top: rect.top,
+    bottom: rect.bottom,
+  };
 }
 
 function OnlineDragPreview({ preview }: Readonly<{ preview: DragPreviewState }>) {

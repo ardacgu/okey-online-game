@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  areTableDropTargetsEqual,
   createBotMovementSequence,
   hasPassedDragThreshold,
   resolveTableDrop,
@@ -84,6 +85,13 @@ describe('table interaction logic', () => {
   it('distinguishes a tap from a drag by threshold', () => {
     expect(hasPassedDragThreshold({ x: 10, y: 10 }, { x: 13, y: 13 })).toBe(false);
     expect(hasPassedDragThreshold({ x: 10, y: 10 }, { x: 20, y: 10 })).toBe(true);
+  });
+
+  it('reports equal rack drop targets only when the target slot is unchanged', () => {
+    expect(areTableDropTargetsEqual({ type: 'rack', position: { row: 1, index: 8 } }, { type: 'rack', position: { row: 1, index: 8 } })).toBe(true);
+    expect(areTableDropTargetsEqual({ type: 'rack', position: { row: 1, index: 8 } }, { type: 'rack', position: { row: 1, index: 9 } })).toBe(false);
+    expect(areTableDropTargetsEqual({ type: 'discard' }, { type: 'discard' })).toBe(true);
+    expect(areTableDropTargetsEqual({ type: 'discard' }, { type: 'declareWin' })).toBe(false);
   });
 
   it('accepts draw pile drags only to rack targets', () => {
@@ -222,6 +230,10 @@ describe('table interaction logic', () => {
     expect(result.applied).toBe(true);
     expect(result.action).toBe('discardFromRack');
     expect(result.game.discardPiles[human.id].at(-1)?.id).toBe(tile.id);
+    if (!result.applied) {
+      throw new Error('Expected discard drop to be applied.');
+    }
+    expect(result.movement.targetType).toBe('discard');
   });
 
   it('removes a normally discarded tile from the visual rack layout', () => {

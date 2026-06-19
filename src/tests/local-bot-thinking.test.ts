@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  LOCAL_BOT_THINKING_MAX_MS,
-  LOCAL_BOT_THINKING_MIN_MS,
-  LOCAL_BOT_THINKING_REDUCED_MOTION_MS,
+  LOCAL_BOT_THINKING_MS,
   createLocalBotThinkingTimer,
   getLocalBotThinkingDelay,
   getLocalBotThinkingPlayerId,
@@ -17,14 +15,14 @@ afterEach(() => {
 });
 
 describe('local bot thinking timing', () => {
-  it('uses a short but visible delay for normal motion', () => {
-    expect(getLocalBotThinkingDelay({ random: () => 0 })).toBe(LOCAL_BOT_THINKING_MIN_MS);
-    expect(getLocalBotThinkingDelay({ random: () => 1 })).toBe(LOCAL_BOT_THINKING_MAX_MS);
-    expect(getLocalBotThinkingDelay({ random: () => 0.5 })).toBe(1050);
+  it('uses a three second delay for local bots', () => {
+    expect(getLocalBotThinkingDelay({ random: () => 0 })).toBe(LOCAL_BOT_THINKING_MS);
+    expect(getLocalBotThinkingDelay({ random: () => 1 })).toBe(LOCAL_BOT_THINKING_MS);
+    expect(getLocalBotThinkingDelay({ random: () => 0.5 })).toBe(3000);
   });
 
-  it('uses a compact delay when reduced motion is requested', () => {
-    expect(getLocalBotThinkingDelay({ reducedMotion: true, random: () => 1 })).toBe(LOCAL_BOT_THINKING_REDUCED_MOTION_MS);
+  it('keeps the three second turn delay when reduced motion is requested', () => {
+    expect(getLocalBotThinkingDelay({ reducedMotion: true, random: () => 1 })).toBe(LOCAL_BOT_THINKING_MS);
   });
 
   it('sets thinking only for the active local bot', () => {
@@ -81,7 +79,7 @@ describe('local bot thinking timing', () => {
     expect(execute).toHaveBeenCalledTimes(1);
     expect(thinkingPlayerId).toBeNull();
 
-    vi.advanceTimersByTime(LOCAL_BOT_THINKING_MAX_MS);
+    vi.advanceTimersByTime(LOCAL_BOT_THINKING_MS);
     expect(execute).toHaveBeenCalledTimes(1);
   });
 
@@ -171,7 +169,7 @@ describe('local bot thinking timing', () => {
     vi.advanceTimersByTime(1);
     expect(executed).toEqual([firstBotId]);
 
-    vi.advanceTimersByTime(LOCAL_BOT_THINKING_MIN_MS - 1);
+    vi.advanceTimersByTime(LOCAL_BOT_THINKING_MS - 1);
     expect(executed).toEqual([firstBotId]);
 
     vi.advanceTimersByTime(1);

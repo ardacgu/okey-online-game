@@ -27,7 +27,9 @@ import {
   isLocalBotTurnStillCurrent,
   type LocalBotThinkingTimer,
 } from '@/lib/local-bot-thinking';
+import { findNearestRackPosition, type RectLike, type RackRowGeometry } from '@/lib/rack-drop-target';
 import {
+  areTableDropTargetsEqual,
   hasPassedDragThreshold,
   resolveTableDrop,
   type DraggedTile,
@@ -107,6 +109,7 @@ export function LocalGame() {
   const [botThinking, setBotThinking] = useState<LocalBotThinkingTimer | null>(null);
   const dragSession = useRef<DragSession | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
+  const rackGeometryRef = useRef<RackRowGeometry[] | null>(null);
   const rafRef = useRef<number | null>(null);
   const visualTimerRef = useRef<number | null>(null);
   const botTimerRef = useRef<(LocalBotThinkingTimer & { timeoutId: number }) | null>(null);
@@ -199,6 +202,7 @@ export function LocalGame() {
       originRect: event.currentTarget.getBoundingClientRect(),
       isActive: false,
     };
+    rackGeometryRef.current = getRackRowGeometries();
     window.addEventListener('pointermove', handlePointerMove, { passive: false });
     window.addEventListener('pointerup', handlePointerUp);
     window.addEventListener('pointercancel', handlePointerCancel);
@@ -239,6 +243,7 @@ export function LocalGame() {
 
     if (!session.isActive) {
       dragSession.current = null;
+      rackGeometryRef.current = null;
       setDragPreview(null);
       setDragTarget({ type: 'none' });
       return;
@@ -251,6 +256,7 @@ export function LocalGame() {
     }, 0);
 
     const target = getDropTargetFromPoint({ x: event.clientX, y: event.clientY });
+    rackGeometryRef.current = null;
     const result = resolveTableDrop({
       state: localState.game,
       humanPlayerId: humanPlayer.id,
@@ -259,7 +265,8 @@ export function LocalGame() {
       target,
       reducedMotion,
     });
-    const toRect = result.applied ? getTargetRect(target) ?? session.originRect : session.originRect;
+    const targetRect = result.applied ? getTargetRect(target) : null;
+    const toRect = targetRect ? createCenteredMovementRect(targetRect, session.originRect) : session.originRect;
 
     dragSession.current = null;
     setDragPreview(null);
@@ -289,6 +296,7 @@ export function LocalGame() {
   function cancelDrag() {
     cleanupPointerListeners();
     dragSession.current = null;
+    rackGeometryRef.current = null;
     setDragPreview(null);
     setDragTarget({ type: 'none' });
   }
@@ -312,7 +320,7 @@ export function LocalGame() {
   }
 
   function updateDropTarget(target: TableDropTarget) {
-    setDragTarget((current) => (areDropTargetsEqual(current, target) ? current : target));
+    setDragTarget((current) => (areTableDropTargetsEqual(current, target) ? current : target));
   }
 
   function getDropTargetFromPoint(position: PointerPosition): TableDropTarget {
@@ -329,17 +337,12 @@ export function LocalGame() {
       return { type: 'declareWin' };
     }
 
-    const row = elements
-      .map((element) => element.closest<HTMLElement>('[data-rack-row]'))
-      .find((element): element is HTMLElement => Boolean(element));
+    const rackPosition = findNearestRackPosition(position, rackGeometryRef.current ?? getRackRowGeometries());
 
-    if (row) {
+    if (rackPosition) {
       return {
         type: 'rack',
-        position: {
-          row: Number(row.dataset.rackRow) === 0 ? 0 : 1,
-          index: getRackIndexFromPoint(row, position.x),
-        },
+        position: rackPosition,
       };
     }
 
@@ -353,7 +356,7 @@ export function LocalGame() {
     }
 
     if (target.type === 'discard') {
-      return document.querySelector<HTMLElement>('[data-drop-target="discard"]')?.getBoundingClientRect() ?? null;
+      return document.querySelector<HTMLElement>('[data-discard-zone="discard"]')?.getBoundingClientRect() ?? document.querySelector<HTMLElement>('[data-drop-target="discard"]')?.getBoundingClientRect() ?? null;
     }
 
     if (target.type === 'declareWin') {
@@ -534,6 +537,7 @@ export function LocalGame() {
               disabled={localState.game.status === 'finished'}
               invalidTileIds={localState.invalidMeldTileIds}
               layout={localState.rackLayout}
+              activeDropPosition={dragTarget.type === 'rack' ? dragTarget.position : null}
               onSelect={(tileId) => dispatchSafely({ type: 'selectTile', tileId })}
               onLayoutChange={(layout) => dispatchSafely({ type: 'setRackLayout', layout })}
               onStartTileDrag={startRackTileDrag}
@@ -1023,40 +1027,49 @@ function usePrefersReducedMotion(): boolean {
   return reducedMotion;
 }
 
-function getRackIndexFromPoint(row: HTMLElement, x: number): number {
-  const slotElements = [...row.querySelectorAll<HTMLElement>('[data-rack-slot]')];
+function createRackTargetRect(row: HTMLElement, index: number): DOMRect {
+  const slot = row.querySelector<HTMLElement>('[data-rack-slot-index="' + index + '"]');
+  const slotRect = slot?.getBoundingClientRect();
 
-  for (const [index, slotElement] of slotElements.entries()) {
-    const rect = slotElement.getBoundingClientRect();
-
-    if (x <= rect.right) {
-      return index;
-    }
+  if (slotRect) {
+    return slotRect;
   }
 
-  return Math.max(0, slotElements.length - 1);
+  return row.getBoundingClientRect();
 }
 
-function createRackTargetRect(row: HTMLElement, index: number): DOMRect {
-  const tileElements = [...row.querySelectorAll<HTMLElement>('[data-tile-id]')];
-  const rowRect = row.getBoundingClientRect();
-  const reference = tileElements[Math.min(index, Math.max(0, tileElements.length - 1))];
-  const referenceRect = reference?.getBoundingClientRect();
-  const width = referenceRect?.width ?? 56;
-  const height = referenceRect?.height ?? 80;
-  const left =
-    referenceRect && index < tileElements.length
-      ? referenceRect.left
-      : referenceRect
-        ? referenceRect.right + 8
-        : rowRect.left;
-
+function createCenteredMovementRect(target: DOMRect, source: DOMRect): DOMRect {
   return DOMRect.fromRect({
-    x: left,
-    y: referenceRect?.top ?? rowRect.top,
-    width,
-    height,
+    x: target.left + Math.max(0, target.width - source.width) / 2,
+    y: target.top + Math.max(0, target.height - source.height) / 2,
+    width: source.width,
+    height: source.height,
   });
+}
+
+function getRackRowGeometries(): RackRowGeometry[] {
+  return [...document.querySelectorAll<HTMLElement>('[data-rack-row]')].map((rowElement) => {
+    const row = Number(rowElement.dataset.rackRow) === 0 ? 0 : 1;
+
+    return {
+      row,
+      rect: toRectLike(rowElement.getBoundingClientRect()),
+      slots: [...rowElement.querySelectorAll<HTMLElement>('[data-rack-slot]')].map((slotElement) => ({
+        row,
+        index: Number(slotElement.dataset.rackSlotIndex),
+        rect: toRectLike(slotElement.getBoundingClientRect()),
+      })),
+    };
+  });
+}
+
+function toRectLike(rect: DOMRect): RectLike {
+  return {
+    left: rect.left,
+    right: rect.right,
+    top: rect.top,
+    bottom: rect.bottom,
+  };
 }
 
 function toPlainRect(rect: DOMRect): PlainRect {
@@ -1066,18 +1079,6 @@ function toPlainRect(rect: DOMRect): PlainRect {
     width: rect.width,
     height: rect.height,
   };
-}
-
-function areDropTargetsEqual(left: TableDropTarget, right: TableDropTarget): boolean {
-  if (left.type !== right.type) {
-    return false;
-  }
-
-  if (left.type === 'rack' && right.type === 'rack') {
-    return left.position.row === right.position.row && left.position.index === right.position.index;
-  }
-
-  return true;
 }
 
 function getActionHint(game: GameState, isOpponentTurn: boolean, humanPlayerId: string): string {

@@ -10,12 +10,13 @@ type TileRackProps = Readonly<{
   disabled: boolean;
   invalidTileIds?: readonly string[];
   layout?: RackLayout;
+  activeDropPosition?: RackPosition | null;
   onSelect: (tileId: string) => void;
   onLayoutChange?: (layout: RackLayout) => void;
   onStartTileDrag?: (event: React.PointerEvent<HTMLButtonElement>, tile: Tile, position: RackPosition) => void;
 }>;
 
-export function TileRack({ tiles, selectedTileId, disabled, invalidTileIds = [], layout, onSelect, onLayoutChange, onStartTileDrag }: TileRackProps) {
+export function TileRack({ tiles, selectedTileId, disabled, invalidTileIds = [], layout, activeDropPosition = null, onSelect, onLayoutChange, onStartTileDrag }: TileRackProps) {
   const rackLayout = createRackLayout(tiles, layout);
   const rows = getRackTiles(rackLayout, tiles);
   const draggedTileId = useRef<string | null>(null);
@@ -102,7 +103,10 @@ export function TileRack({ tiles, selectedTileId, disabled, invalidTileIds = [],
                 return (
                   <div
                     key={tile?.id ?? 'empty-' + rowIndex + '-' + index}
-                    className="okey-rack-slot"
+                    className={[
+                      'okey-rack-slot',
+                      activeDropPosition?.row === rowIndex && activeDropPosition.index === index ? 'okey-rack-slot-drop-target' : '',
+                    ].join(' ')}
                     data-rack-slot
                     data-rack-row-index={rowIndex}
                     data-rack-slot-index={index}

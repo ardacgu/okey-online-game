@@ -74,6 +74,18 @@ export type ResolveTableDropInput = Readonly<{
 
 export const DEFAULT_DRAG_THRESHOLD_PX = 7;
 
+export function areTableDropTargetsEqual(left: TableDropTarget, right: TableDropTarget): boolean {
+  if (left.type !== right.type) {
+    return false;
+  }
+
+  if (left.type === 'rack' && right.type === 'rack') {
+    return left.position.row === right.position.row && left.position.index === right.position.index;
+  }
+
+  return true;
+}
+
 export function hasPassedDragThreshold(
   start: PointerPosition,
   current: PointerPosition,
