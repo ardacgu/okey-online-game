@@ -20,6 +20,14 @@ import {
 } from '@/game-engine';
 import type { BotDifficulty, GameState, IndicatorTile, Player, Tile, TileColor, TileNumber } from '@/types/game';
 import { createRackLayout, getRackTiles, removeTileFromRack, type RackLayout, type RackPosition } from '@/lib/rack-layout';
+import {
+  clearLocalGameSession,
+  createInitialLocalRackLayout,
+  createRandomLocalGame,
+  loadLocalGameSession,
+  saveLocalGameSession,
+  type LocalSortMode,
+} from '@/lib/local-game-session';
 import { getOkeyLabel } from '@/lib/tile-format';
 import {
   createLocalBotThinkingTimer,
@@ -45,7 +53,7 @@ import { TileRack } from './TileRack';
 import { TileView } from './TileView';
 import { WinDialog } from './WinDialog';
 
-type SortMode = 'dealt' | 'color' | 'number';
+type SortMode = LocalSortMode;
 
 type LocalGameState = Readonly<{
   game: GameState;
@@ -57,10 +65,12 @@ type LocalGameState = Readonly<{
   nextBotDifficulty: BotDifficulty;
   showWinDialog: boolean;
   invalidMeldTileIds: readonly string[];
+  isInitialized: boolean;
 }>;
 
 type LocalGameAction =
   | { type: 'newGame' }
+  | { type: 'restoreSession'; session: Pick<LocalGameState, 'game' | 'rackLayout' | 'sortMode' | 'nextBotDifficulty' | 'showWinDialog'> }
   | { type: 'applyGame'; game: GameState; rackLayout: RackLayout; botDecision?: BotTurnDecision | null; showWinDialog?: boolean; message?: string | null }
   | { type: 'setMessage'; message: string | null }
   | { type: 'setInvalidMelds'; tileIds: readonly string[]; message: string | null }
@@ -102,7 +112,7 @@ type VisualMovement = Readonly<{
 }>;
 
 export function LocalGame() {
-  const [localState, dispatch] = useReducer(localGameReducer, undefined, createLocalGameState);
+  const [localState, dispatch] = useReducer(localGameReducer, undefined, createLocalGamePlaceholderState);
   const [dragTarget, setDragTarget] = useState<TableDropTarget>({ type: 'none' });
   const [dragPreview, setDragPreview] = useState<DraggedTile | null>(null);
   const [visualMovement, setVisualMovement] = useState<VisualMovement | null>(null);
@@ -135,6 +145,7 @@ export function LocalGame() {
     if (action.type === 'newGame') {
       cancelDrag();
       clearRuntimeEffects();
+      clearLocalGameSession(window.sessionStorage);
     }
 
     dispatch(action);
@@ -446,7 +457,32 @@ export function LocalGame() {
   }, [localState]);
 
   useEffect(() => {
-    const thinkingPlayerId = getLocalBotThinkingPlayerId(localState.game, animationLockedRef.current);
+    const savedSession = loadLocalGameSession(window.sessionStorage);
+
+    if (savedSession) {
+      dispatch({ type: 'restoreSession', session: savedSession });
+      return;
+    }
+
+    dispatch({ type: 'newGame' });
+  }, []);
+
+  useEffect(() => {
+    if (!localState.isInitialized) {
+      return;
+    }
+
+    saveLocalGameSession(window.sessionStorage, {
+      game: localState.game,
+      rackLayout: localState.rackLayout,
+      sortMode: localState.sortMode,
+      nextBotDifficulty: localState.nextBotDifficulty,
+      showWinDialog: localState.showWinDialog,
+    });
+  }, [localState.game, localState.rackLayout, localState.sortMode, localState.nextBotDifficulty, localState.showWinDialog, localState.isInitialized]);
+
+  useEffect(() => {
+    const thinkingPlayerId = localState.isInitialized ? getLocalBotThinkingPlayerId(localState.game, animationLockedRef.current) : null;
 
     if (!thinkingPlayerId) {
       clearBotThinkingTimer();
@@ -586,7 +622,17 @@ function localGameReducer(state: LocalGameState, action: LocalGameAction): Local
   try {
     switch (action.type) {
       case 'newGame':
-        return createLocalGameState(Math.floor(Math.random() * 1_000_000_000), state.nextBotDifficulty);
+        return createLocalGameState(state.nextBotDifficulty);
+      case 'restoreSession':
+        return {
+          ...state,
+          ...action.session,
+          selectedTileId: null,
+          message: null,
+          botDecision: null,
+          invalidMeldTileIds: [],
+          isInitialized: true,
+        };
       case 'applyGame':
         return {
           ...state,
@@ -610,7 +656,7 @@ function localGameReducer(state: LocalGameState, action: LocalGameAction): Local
           message: action.message,
         };
       case 'loadStandardWinHand':
-        return createLocalGameStateWithHand(createStandardWinTestHand(), state.nextBotDifficulty);
+        return { ...createLocalGameStateWithHand(createStandardWinTestHand(), state.nextBotDifficulty), isInitialized: true };
       case 'selectTile':
         return {
           ...state,
@@ -714,20 +760,25 @@ function localGameReducer(state: LocalGameState, action: LocalGameAction): Local
   }
 }
 
-function createLocalGameState(seed = 20260617, difficulty: BotDifficulty = 'medium'): LocalGameState {
-  const game = createInitialGameState({ players: createPlayers(difficulty), random: createSeededRandom(seed) });
-  const human = getHumanPlayer(game);
+function createLocalGamePlaceholderState(): LocalGameState {
+  return { ...createLocalGameState('medium', createSeededRandom(20260617)), isInitialized: false };
+}
+
+function createLocalGameState(difficulty: BotDifficulty = 'medium', random: () => number = Math.random): LocalGameState {
+  const game = createRandomLocalGame(createPlayers(difficulty), random);
+  const rackLayout = createInitialLocalRackLayout(game);
 
   return {
     game,
     selectedTileId: null,
     sortMode: 'dealt',
-    rackLayout: createRackLayout(human.hand),
+    rackLayout,
     message: null,
     botDecision: null,
     nextBotDifficulty: difficulty,
     showWinDialog: false,
     invalidMeldTileIds: [],
+    isInitialized: true,
   };
 }
 
@@ -771,6 +822,7 @@ function createLocalGameStateWithHand(hand: readonly Tile[], difficulty: BotDiff
     nextBotDifficulty: difficulty,
     showWinDialog: false,
     invalidMeldTileIds: [],
+    isInitialized: true,
   };
 }
 
