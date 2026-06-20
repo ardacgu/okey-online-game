@@ -6,7 +6,10 @@ import { useCallback, useEffect, useState } from 'react';
 import type { BotDifficulty } from '@/types/game';
 import type { RoomView } from '../domain/types';
 import { onlineAuthHeaders, readOnlineIdentity, type OnlineClientIdentity } from './online-auth-client';
+import { formatOnlineErrorMessage, type OnlineErrorContext } from './online-error-message';
 import { useOnlineRealtime } from './useOnlineRealtime';
+
+type RoomAction = 'seat' | 'botAdd' | 'botRemove' | 'start' | 'leave';
 
 export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
   const router = useRouter();
@@ -15,6 +18,7 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
   const [room, setRoom] = useState<RoomView | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [pendingAction, setPendingAction] = useState<RoomAction | null>(null);
 
   const loadRoom = useCallback(async () => {
     const stored = await readOnlineIdentity();
@@ -44,7 +48,7 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
-      void loadRoom().catch((error) => setMessage(error instanceof Error ? error.message : 'Raum konnte nicht geladen werden.'));
+      void loadRoom().catch((error) => setMessage(formatOnlineErrorMessage(error, 'roomLoad')));
     }, 0);
     const intervalId = window.setInterval(() => {
       void loadRoom().catch(() => undefined);
@@ -56,22 +60,24 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
     };
   }, [loadRoom, realtime.pollingIntervalMs]);
 
-  async function run(action: () => Promise<void>) {
+  async function run(actionName: Exclude<RoomAction, 'leave'>, action: () => Promise<void>) {
     if (!identity) {
       setMessage('Bitte erst eine lokale Identitaet erstellen.');
       return;
     }
 
     setBusy(true);
+    setPendingAction(actionName);
     setMessage('');
 
     try {
       await action();
       await loadRoom();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Die Aktion konnte nicht ausgefuehrt werden.');
+      setMessage(formatOnlineErrorMessage(error, getRoomActionContext(actionName)));
     } finally {
       setBusy(false);
+      setPendingAction(null);
     }
   }
 
@@ -95,15 +101,17 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
     }
 
     setBusy(true);
+    setPendingAction('leave');
     setMessage('');
 
     try {
       await post('/api/online/rooms/' + roomCode + '/leave');
       router.replace('/online');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Der Raum konnte nicht verlassen werden.');
+      setMessage(formatOnlineErrorMessage(error, 'roomLeave'));
     } finally {
       setBusy(false);
+      setPendingAction(null);
     }
   }
 
@@ -133,7 +141,7 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
               Zur Lobby
             </Link>
             <button className="okey-button-ghost px-4 py-2 text-sm text-[#b9312d]" disabled={busy} onClick={() => void leaveRoom()}>
-              Raum verlassen
+              {pendingAction === 'leave' ? 'Raum wird verlassen ...' : 'Raum verlassen'}
             </button>
           </div>
         </div>
@@ -151,17 +159,17 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
               <button
                 className="okey-button-secondary mt-3 w-full px-3 py-2 text-sm"
                 disabled={busy || !canManageLobby || Boolean(seat.member)}
-                onClick={() => run(() => post('/api/online/rooms/' + roomCode + '/seat', { seatIndex: seat.seatIndex }))}
+                onClick={() => run('seat', () => post('/api/online/rooms/' + roomCode + '/seat', { seatIndex: seat.seatIndex }))}
               >
-                Setzen
+                {pendingAction === 'seat' ? 'Platz wird gewählt ...' : 'Setzen'}
               </button>
               {isHost && seat.member?.type === 'bot' ? (
                 <button
                   className="okey-button-ghost mt-2 w-full px-3 py-2 text-sm text-[#b9312d]"
                   disabled={busy || !canManageLobby}
-                  onClick={() => run(() => deleteBot(seat.seatIndex))}
+                  onClick={() => run('botRemove', () => deleteBot(seat.seatIndex))}
                 >
-                  Bot entfernen
+                  {pendingAction === 'botRemove' ? 'Bot wird entfernt ...' : 'Bot entfernen'}
                 </button>
               ) : null}
             </div>
@@ -173,17 +181,17 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
               key={difficulty}
               className="okey-button-secondary px-4 py-3 text-sm"
               disabled={busy || !isHost || !canManageLobby}
-              onClick={() => run(() => post('/api/online/rooms/' + roomCode + '/bots', { difficulty }))}
+              onClick={() => run('botAdd', () => post('/api/online/rooms/' + roomCode + '/bots', { difficulty }))}
             >
-              Bot {difficulty}
+              {pendingAction === 'botAdd' ? 'Bot wird hinzugefügt ...' : 'Bot ' + difficulty}
             </button>
           ))}
           <button
             className="okey-button px-5 py-3 text-sm sm:ml-auto"
             disabled={busy || !canStartGame}
-            onClick={() => run(() => post('/api/online/rooms/' + roomCode + '/start'))}
+            onClick={() => run('start', () => post('/api/online/rooms/' + roomCode + '/start'))}
           >
-            {room?.status === 'finished' ? 'Neue Partie starten' : 'Spiel starten'}
+            {pendingAction === 'start' ? 'Spiel startet ...' : room?.status === 'finished' ? 'Neue Partie starten' : 'Spiel starten'}
           </button>
         </div>
         {room?.status === 'finished' ? (
@@ -225,4 +233,8 @@ async function readApiResponse<T = unknown>(response: Response): Promise<T> {
   }
 
   return data;
+}
+
+function getRoomActionContext(action: Exclude<RoomAction, 'leave'>): OnlineErrorContext {
+  return action === 'start' ? 'gameStart' : 'roomAction';
 }

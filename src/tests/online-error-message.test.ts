@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+import { formatOnlineErrorMessage } from '@/online/client/online-error-message';
+
+describe('online user-facing error messages', () => {
+  it('hides Supabase and schema-cache details behind a connection message', () => {
+    const message = formatOnlineErrorMessage(new Error('PGRST002: schema cache could not be loaded from Supabase storage'), 'roomCreate');
+
+    expect(message).toBe('Online-Verbindung ist gerade langsam. Bitte warte kurz und versuche es erneut.');
+    expect(message).not.toMatch(/pgrst|schema|supabase|storage/i);
+  });
+
+  it('uses short room-specific messages', () => {
+    expect(formatOnlineErrorMessage(new Error('Dieser Raum wurde nicht gefunden.'), 'roomJoin')).toBe('Raum wurde nicht gefunden. Prüfe den Code.');
+    expect(formatOnlineErrorMessage(new Error('Der Raum ist voll.'), 'roomJoin')).toBe('Der Raum ist bereits voll.');
+    expect(formatOnlineErrorMessage(new Error('Nur die Raumleitung darf diese Aktion ausfuehren.'), 'gameStart')).toBe('Nur der Host kann das Spiel starten.');
+  });
+
+  it('maps game state errors without exposing server terminology', () => {
+    expect(formatOnlineErrorMessage(new Error('Nur die aktive Person darf handeln.'), 'gameAction')).toBe('Du bist gerade nicht am Zug.');
+    expect(formatOnlineErrorMessage(new Error('Das Spiel ist bereits beendet.'), 'gameAction')).toBe('Das Spiel ist bereits beendet.');
+    expect(formatOnlineErrorMessage(new Error('Deine Hand enthält ungültige Gruppen.'), 'gameAction')).toBe('Diese Hand ist noch nicht gültig.');
+  });
+
+  it('uses a friendly profile fallback', () => {
+    expect(formatOnlineErrorMessage(new Error('AbortError'), 'profile')).toBe('Online-Verbindung ist gerade langsam. Bitte warte kurz und versuche es erneut.');
+  });
+});

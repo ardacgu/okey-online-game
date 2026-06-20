@@ -10,6 +10,7 @@ import {
   type OnlineClientIdentity,
 } from './online-auth-client';
 import { submitRoomRequestWithProfileSave } from './online-lobby-flow';
+import { formatOnlineErrorMessage } from './online-error-message';
 
 const profileRequestTimeoutMs = 900;
 
@@ -20,6 +21,7 @@ export function OnlineLobby() {
   const [message, setMessage] = useState('');
   const [profileNotice, setProfileNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [pendingAction, setPendingAction] = useState<'create' | 'join' | null>(null);
   const displayNameDirtyRef = useRef(false);
 
   useEffect(() => {
@@ -38,7 +40,7 @@ export function OnlineLobby() {
         if (data) {
           setDisplayName(data.profile.displayName);
         } else {
-          setProfileNotice('Profil konnte nicht geladen werden. Du kannst trotzdem weiterspielen.');
+          setProfileNotice('Name konnte nicht geladen werden. Du kannst trotzdem spielen.');
         }
       }
     }
@@ -50,8 +52,18 @@ export function OnlineLobby() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!profileNotice) {
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => setProfileNotice(''), 6000);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [profileNotice]);
+
   async function createRoom() {
-    await run(async () => {
+    await run('create', async () => {
       const currentDisplayName = displayName.trim() || 'Spieler';
       const identity = await ensureOnlineIdentity(currentDisplayName);
       const data = await submitRoomRequestWithProfileSave({
@@ -61,14 +73,14 @@ export function OnlineLobby() {
           body: JSON.stringify({ displayName: currentDisplayName }),
         }).then(readApiResponse<{ room: { roomCode: string } }>),
         saveProfile: () => saveOnlineProfileBestEffort(identity, currentDisplayName),
-        onProfileFailure: () => setProfileNotice('Profil konnte nicht gespeichert werden. Der Raum funktioniert trotzdem.'),
+        onProfileFailure: () => setProfileNotice('Name konnte nicht gespeichert werden. Das Spiel funktioniert trotzdem.'),
       });
       router.push('/online/room/' + data.room.roomCode);
     });
   }
 
   async function joinRoom() {
-    await run(async () => {
+    await run('join', async () => {
       const currentDisplayName = displayName.trim() || 'Spieler';
       const identity = await ensureOnlineIdentity(currentDisplayName);
       const data = await submitRoomRequestWithProfileSave({
@@ -78,22 +90,24 @@ export function OnlineLobby() {
           body: JSON.stringify({ roomCode, displayName: currentDisplayName }),
         }).then(readApiResponse<{ room: { roomCode: string } }>),
         saveProfile: () => saveOnlineProfileBestEffort(identity, currentDisplayName),
-        onProfileFailure: () => setProfileNotice('Profil konnte nicht gespeichert werden. Der Raum funktioniert trotzdem.'),
+        onProfileFailure: () => setProfileNotice('Name konnte nicht gespeichert werden. Das Spiel funktioniert trotzdem.'),
       });
       router.push('/online/room/' + data.room.roomCode);
     });
   }
 
-  async function run(action: () => Promise<void>) {
+  async function run(actionName: 'create' | 'join', action: () => Promise<void>) {
     setBusy(true);
+    setPendingAction(actionName);
     setMessage('');
 
     try {
       await action();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Die Aktion konnte nicht ausgefuehrt werden.');
+      setMessage(formatOnlineErrorMessage(error, actionName === 'create' ? 'roomCreate' : 'roomJoin'));
     } finally {
       setBusy(false);
+      setPendingAction(null);
     }
   }
 
@@ -127,7 +141,7 @@ export function OnlineLobby() {
             disabled={busy}
             onClick={createRoom}
           >
-            Raum erstellen
+            {pendingAction === 'create' ? 'Raum wird erstellt ...' : 'Raum erstellen'}
           </button>
           <div className="mt-5 rounded-2xl border border-[#7a4b25]/12 bg-[#fff8ea]/45 p-3">
             <label className="block text-sm font-black text-[#3b2415]" htmlFor="roomCode">
@@ -145,13 +159,13 @@ export function OnlineLobby() {
               disabled={busy}
               onClick={joinRoom}
             >
-              Raum beitreten
+            {pendingAction === 'join' ? 'Beitreten ...' : 'Raum beitreten'}
             </button>
           </div>
           <p className="mt-3 min-h-5 text-sm font-semibold text-[#b9312d]" aria-live="polite">
             {message}
           </p>
-          <p className="min-h-5 text-sm font-semibold text-[#7a5a2e]" aria-live="polite">
+          <p className="min-h-5 text-xs font-medium text-[#7a5a2e]" aria-live="polite">
             {profileNotice}
           </p>
         </div>

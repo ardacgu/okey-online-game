@@ -21,6 +21,7 @@ import {
   shouldSuppressClickAfterOnlineDrag,
 } from './online-table-drag';
 import { useOnlineRealtime } from './useOnlineRealtime';
+import { formatOnlineErrorMessage } from './online-error-message';
 
 type CommandType = 'drawFromPile' | 'takePreviousDiscard' | 'discardTile' | 'discardAndDeclareWin';
 
@@ -103,7 +104,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
-      void loadGame().catch((error) => setMessage(error instanceof Error ? error.message : 'Spiel konnte nicht geladen werden.'));
+      void loadGame().catch((error) => setMessage(formatOnlineErrorMessage(error, 'gameLoad')));
     }, 0);
     const intervalId = window.setInterval(() => {
       void loadGame().catch(() => undefined);
@@ -170,7 +171,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
       setSelectedTileId(null);
       setInvalidTileIds([]);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Der Spielzug wurde abgelehnt.');
+      setMessage(formatOnlineErrorMessage(error, 'gameAction'));
       if (type === 'discardAndDeclareWin' && commandTileId) {
         setInvalidTileIds(getRackTileIds(removeTileFromRack(rackLayout, commandTileId)));
       }
@@ -205,7 +206,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
       const messageText = error instanceof Error ? error.message : '';
 
       if (messageText && !/Spielstand|aktiven Spieler|bereits/.test(messageText)) {
-        setMessage(messageText);
+        setMessage(formatOnlineErrorMessage(error, 'gameAction'));
       }
 
       void loadGame().catch(() => undefined);
@@ -647,8 +648,8 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
               </button>
             </div>
           </details>
-          <p className={['okey-toast rounded-2xl border border-[#d9a04d]/45 bg-[#fff3cf] px-4 py-3 text-sm font-semibold text-[#563313] shadow-xl', message ? '' : 'hidden'].join(' ')} aria-live="polite">
-            {message}
+          <p className={['okey-toast rounded-2xl border border-[#d9a04d]/45 bg-[#fff3cf] px-4 py-3 text-sm font-semibold text-[#563313] shadow-xl', busy || message ? '' : 'hidden'].join(' ')} aria-live="polite">
+            {busy ? 'Zug wird gesendet ...' : message}
           </p>
         </div>
         {dragPreview ? <OnlineDragPreview preview={dragPreview} /> : null}
