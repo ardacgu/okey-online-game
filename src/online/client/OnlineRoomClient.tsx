@@ -31,7 +31,7 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
     const data = await readApiResponse<{ room: RoomView }>(response);
     setRoom(data.room);
 
-    if (data.room.gameId && data.room.status !== 'waiting') {
+    if (data.room.gameId && data.room.status === 'playing') {
       router.push('/online/game/' + data.room.gameId);
     }
   }, [roomCode, router]);
@@ -88,6 +88,8 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
   }
 
   const isHost = room?.hostMemberId === room?.ownMemberId;
+  const canManageLobby = room?.status === 'waiting';
+  const canStartGame = Boolean(isHost && (room?.status === 'waiting' || room?.status === 'finished') && !room?.seats.some((seat) => !seat.member));
 
   return (
     <main className="okey-page">
@@ -117,7 +119,7 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
               <p className="text-sm font-semibold text-[#72573d]">{seat.member?.type === 'bot' ? 'Bot ' + (seat.member.botDifficulty ?? 'medium') : seat.member ? 'Mensch' : 'Offen'}</p>
               <button
                 className="okey-button-secondary mt-3 w-full px-3 py-2 text-sm"
-                disabled={busy || Boolean(seat.member)}
+                disabled={busy || !canManageLobby || Boolean(seat.member)}
                 onClick={() => run(() => post('/api/online/rooms/' + roomCode + '/seat', { seatIndex: seat.seatIndex }))}
               >
                 Setzen
@@ -125,7 +127,7 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
               {isHost && seat.member?.type === 'bot' ? (
                 <button
                   className="okey-button-ghost mt-2 w-full px-3 py-2 text-sm text-[#b9312d]"
-                  disabled={busy}
+                  disabled={busy || !canManageLobby}
                   onClick={() => run(() => deleteBot(seat.seatIndex))}
                 >
                   Bot entfernen
@@ -139,7 +141,7 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
             <button
               key={difficulty}
               className="okey-button-secondary px-4 py-3 text-sm"
-              disabled={busy || !isHost}
+              disabled={busy || !isHost || !canManageLobby}
               onClick={() => run(() => post('/api/online/rooms/' + roomCode + '/bots', { difficulty }))}
             >
               Bot {difficulty}
@@ -147,12 +149,17 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
           ))}
           <button
             className="okey-button px-5 py-3 text-sm sm:ml-auto"
-            disabled={busy || !isHost || room?.seats.some((seat) => !seat.member)}
+            disabled={busy || !canStartGame}
             onClick={() => run(() => post('/api/online/rooms/' + roomCode + '/start'))}
           >
-            Spiel starten
+            {room?.status === 'finished' ? 'Neue Partie starten' : 'Spiel starten'}
           </button>
         </div>
+        {room?.status === 'finished' ? (
+          <p className="mt-4 text-sm font-semibold text-[#72573d]" aria-live="polite">
+            {isHost ? 'Das Spiel ist beendet. Du kannst mit denselben Mitspielern eine neue Partie starten.' : 'Das Spiel ist beendet. Die Raumleitung kann eine neue Partie starten.'}
+          </p>
+        ) : null}
         <p className="mt-4 min-h-5 text-sm font-semibold text-[#b9312d]" aria-live="polite">
           {message}
         </p>

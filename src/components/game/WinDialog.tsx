@@ -12,9 +12,10 @@ type WinDialogProps = Readonly<{
   players: readonly Player[];
   onClose: () => void;
   onNewGame: () => void;
+  newGameLabel?: string;
 }>;
 
-export function WinDialog({ result, players, onClose, onNewGame }: WinDialogProps) {
+export function WinDialog({ result, players, onClose, onNewGame, newGameLabel = de.common.newGame }: WinDialogProps) {
   const winnerName = players.find((player) => player.id === result.winnerId)?.name ?? result.winnerId;
 
   useEffect(() => {
@@ -59,7 +60,7 @@ export function WinDialog({ result, players, onClose, onNewGame }: WinDialogProp
               className="okey-button px-4 py-2 text-sm"
               onClick={onNewGame}
             >
-              {de.common.newGame}
+              {newGameLabel}
             </button>
           </div>
         </div>

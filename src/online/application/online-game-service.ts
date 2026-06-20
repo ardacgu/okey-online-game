@@ -223,7 +223,7 @@ export class OnlineGameService {
   async startGame(roomCode: string, identity: OnlinePlayerIdentity): Promise<{ room: RoomView; game: PlayerGameViewResponse }> {
     const room = await this.loadRoomByCode(roomCode);
     assertHost(room, identity.playerId);
-    assertRoomAcceptsLobbyChanges(room);
+    assertRoomCanStartGame(room);
 
     if (room.seats.some((seat) => !seat.memberId)) {
       throw new OnlineGameError('VALIDATION_ERROR', 'Ein Online-Spiel braucht genau vier besetzte Plaetze.');
@@ -556,6 +556,16 @@ function assertRoomAcceptsLobbyChanges(room: OnlineRoom): void {
 
   if (room.status !== 'waiting') {
     throw new OnlineGameError('ROOM_ALREADY_STARTED', 'Dieser Raum hat bereits ein Spiel gestartet.');
+  }
+}
+
+function assertRoomCanStartGame(room: OnlineRoom): void {
+  if (room.status === 'closed') {
+    throw new OnlineGameError('ROOM_CLOSED', 'Dieser Raum ist geschlossen.');
+  }
+
+  if (room.status === 'playing' || room.status === 'starting') {
+    throw new OnlineGameError('ROOM_ALREADY_STARTED', 'Dieser Raum hat bereits ein laufendes Spiel.');
   }
 }
 

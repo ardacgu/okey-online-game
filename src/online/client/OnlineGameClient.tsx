@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRackLayout, getRackTileIds, moveTileInRack, normalizeRackLayout, removeTileFromRack, type RackLayout, type RackPosition } from '@/lib/rack-layout';
 import { findNearestRackPosition, type RectLike, type RackRowGeometry } from '@/lib/rack-drop-target';
@@ -8,6 +9,7 @@ import { areTableDropTargetsEqual, hasPassedDragThreshold, type DraggedTile, typ
 import { GameTable } from '@/components/game/GameTable';
 import { TileRack } from '@/components/game/TileRack';
 import { TileView } from '@/components/game/TileView';
+import { WinDialog } from '@/components/game/WinDialog';
 import type { GameState, Player, Tile } from '@/types/game';
 import type { PlayerGameView, PlayerGameViewResponse, PrivatePlayerView } from '../domain/types';
 import { onlineAuthHeaders, readOnlineIdentity, type OnlineClientIdentity } from './online-auth-client';
@@ -31,6 +33,7 @@ type DragPreviewState = Readonly<{
 const RACK_LAYOUT_STORAGE_PREFIX = 'okey-online-rack-layout:';
 
 export function OnlineGameClient({ gameId }: { gameId: string }) {
+  const router = useRouter();
   const [identity, setIdentity] = useState<OnlineClientIdentity | null>(null);
   const [game, setGame] = useState<PlayerGameViewResponse | null>(null);
   const [selectedTileId, setSelectedTileId] = useState<string | null>(null);
@@ -38,6 +41,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   const [invalidTileIds, setInvalidTileIds] = useState<readonly string[]>([]);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [dismissedWinGameId, setDismissedWinGameId] = useState<string | null>(null);
   const [dragTarget, setDragTarget] = useState<TableDropTarget>({ type: 'none' });
   const [dragPreview, setDragPreview] = useState<DragPreviewState | null>(null);
   const dragSession = useRef<DragSession | null>(null);
@@ -123,6 +127,8 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   const turnTimerRemainingMs = turnTimer ? Math.max(0, turnTimer.deadlineAt - nowMs) : 0;
   const botThinkingPlayerId = turnTimer?.kind === 'bot' ? turnTimer.activePlayerId : null;
   const humanTimerPlayerId = turnTimer?.kind === 'human' ? turnTimer.activePlayerId : null;
+  const isFinished = game?.status === 'finished';
+  const showWinDialog = Boolean(game?.result && dismissedWinGameId !== game.gameId);
 
   async function sendCommand(type: CommandType, tileId?: string) {
     if (!identity || !game || commandInFlightRef.current) {
@@ -510,8 +516,8 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
       <section className="okey-page-shell okey-game-screen">
         <div className="okey-game-topbar">
           <div className="flex min-w-0 items-center gap-2">
-            <Link className="okey-button-ghost inline-flex min-h-9 items-center justify-center px-3 py-1.5 text-xs" href="/online">
-              Zur Lobby
+            <Link className="okey-button-ghost inline-flex min-h-9 items-center justify-center px-3 py-1.5 text-xs" href={game?.roomCode ? '/online/room/' + game.roomCode : '/online'}>
+              Zum Raum
             </Link>
             <Link className="okey-button-secondary inline-flex min-h-9 items-center justify-center px-3 py-1.5 text-xs" href="/">
               Startseite
@@ -541,6 +547,16 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
             </div>
           </div>
         </div>
+        {isFinished ? (
+          <div className="okey-card mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3">
+            <p className="text-sm font-black text-[#23180f]">
+              {game?.result ? 'Spiel beendet. ' + (game.players.find((player) => player.id === game.result?.winnerId)?.name ?? game.result.winnerId) + ' hat gewonnen.' : 'Spiel beendet.'}
+            </p>
+            <Link className="okey-button-secondary px-3 py-2 text-sm" href={game?.roomCode ? '/online/room/' + game.roomCode : '/online'}>
+              Zum Raum
+            </Link>
+          </div>
+        ) : null}
         <div className="okey-game-table-wrap">
           {tableState && tableHuman && self ? (
             <GameTable
@@ -624,6 +640,15 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
           </p>
         </div>
         {dragPreview ? <OnlineDragPreview preview={dragPreview} /> : null}
+        {game?.result && showWinDialog ? (
+          <WinDialog
+            result={game.result}
+            players={game.players.map(toTablePlayer)}
+            onClose={() => setDismissedWinGameId(game.gameId)}
+            onNewGame={() => router.push('/online/room/' + game.roomCode)}
+            newGameLabel="Zum Raum"
+          />
+        ) : null}
       </section>
     </main>
   );

@@ -53,6 +53,34 @@ async function createHostBotGame() {
   return { repository, service, setNow, roomCode: room.roomCode, game: started.game };
 }
 
+async function markGameFinished(repository: InMemoryOnlineGameRepository, game: PlayerGameViewResponse) {
+  const session = await repository.loadGame(game.gameId);
+  const room = await repository.findRoomByCode(game.roomCode);
+
+  if (!session || !room) {
+    throw new Error('Missing test game or room.');
+  }
+
+  const finishedState = {
+    ...session.state,
+    status: 'finished' as const,
+    phase: 'finished' as const,
+    finishReason: 'drawPileEmpty' as const,
+    result: null,
+    revision: session.state.revision + 1,
+    lastAction: {
+      type: 'finishGame' as const,
+      playerId: session.state.activePlayerId,
+      tileId: null,
+      turnNumber: session.state.turnNumber,
+      message: 'Testspiel beendet.',
+    },
+  };
+
+  await repository.saveGame({ ...session, status: 'finished', version: session.version + 1, state: finishedState, turnTimer: null }, null);
+  await repository.saveRoom({ ...room, status: 'finished' });
+}
+
 function privateHand(view: PlayerGameViewResponse, playerId: string): readonly Tile[] {
   const player = view.players.find((candidate) => candidate.id === playerId);
   const privatePlayer = player as { hand?: unknown } | undefined;
@@ -447,6 +475,41 @@ describe('online turn timers', () => {
     expect(drawnTile).toBeTruthy();
     expect(timeoutView.discardPiles.find((pile) => pile.playerId === 'p2')?.topTile?.id).toBe(drawnTile?.id);
     expect(timeoutView.activePlayerId).toBe('p3');
+  });
+
+  it('stops timers and rejects timer commands after the game is finished', async () => {
+    const { repository, service, game } = await createHostBotGame();
+    await markGameFinished(repository, game);
+    const finishedView = await service.getPlayerGameView(game.gameId, players[0]);
+
+    expect(finishedView.status).toBe('finished');
+    expect(finishedView.turnTimer).toBeNull();
+    await expect(service.submitTurnTimerCommand(timerCommand(finishedView, 'botTurn', 'cmd-finished-timer'), players[0])).rejects.toMatchObject({
+      code: 'GAME_ALREADY_FINISHED',
+    });
+  });
+});
+
+describe('online rematch flow', () => {
+  it('lets the host start a new game in the same finished room', async () => {
+    const { repository, service, roomCode, game } = await createHumanGame();
+    await markGameFinished(repository, game);
+
+    const restarted = await service.startGame(roomCode, players[0]);
+
+    expect(restarted.room.status).toBe('playing');
+    expect(restarted.room.members).toHaveLength(4);
+    expect(restarted.room.gameId).not.toBe(game.gameId);
+    expect(restarted.game.gameId).toBe(restarted.room.gameId);
+    expect(restarted.game.status).toBe('active');
+    expect(restarted.game.turnTimer).toMatchObject({ kind: 'human', durationMs: ONLINE_HUMAN_TURN_MS });
+  });
+
+  it('does not let guests start a new game in a finished room', async () => {
+    const { repository, service, roomCode, game } = await createHumanGame();
+    await markGameFinished(repository, game);
+
+    await expect(service.startGame(roomCode, players[1])).rejects.toMatchObject({ code: 'NOT_ROOM_HOST' });
   });
 });
 
