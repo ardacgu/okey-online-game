@@ -21,6 +21,7 @@ type GameTableProps = Readonly<{
   canDraw: boolean;
   canTakeDiscard: boolean;
   canDropRackTile: boolean;
+  stableDiscardSize?: boolean;
   previousPlayerId: string;
   onDraw: () => void;
   onTakeDiscard: () => void;
@@ -43,6 +44,7 @@ export function GameTable({
   canDraw,
   canTakeDiscard,
   canDropRackTile,
+  stableDiscardSize = false,
   previousPlayerId,
   onDraw,
   onTakeDiscard,
@@ -66,6 +68,7 @@ export function GameTable({
             humanTimerDurationMs={humanTimerDurationMs}
             humanTimerRemainingMs={humanTimerRemainingMs}
             position="top"
+            stableDiscardSize={stableDiscardSize}
             discardInteractive={canTakeDiscard && topPlayer.id === previousPlayerId}
             onTakeDiscard={onTakeDiscard}
             onStartDiscardDrag={onStartDiscardDrag}
@@ -83,6 +86,7 @@ export function GameTable({
             humanTimerDurationMs={humanTimerDurationMs}
             humanTimerRemainingMs={humanTimerRemainingMs}
             position="left"
+            stableDiscardSize={stableDiscardSize}
             discardInteractive={canTakeDiscard && leftPlayer.id === previousPlayerId}
             onTakeDiscard={onTakeDiscard}
             onStartDiscardDrag={onStartDiscardDrag}
@@ -134,6 +138,7 @@ export function GameTable({
             humanTimerDurationMs={humanTimerDurationMs}
             humanTimerRemainingMs={humanTimerRemainingMs}
             position="right"
+            stableDiscardSize={stableDiscardSize}
             discardInteractive={canTakeDiscard && rightPlayer.id === previousPlayerId}
             onTakeDiscard={onTakeDiscard}
             onStartDiscardDrag={onStartDiscardDrag}
@@ -150,6 +155,7 @@ export function GameTable({
             humanTimerDurationMs={humanTimerDurationMs}
             humanTimerRemainingMs={humanTimerRemainingMs}
             position="bottom"
+            stableDiscardSize={stableDiscardSize}
             discardInteractive={canTakeDiscard && humanPlayer.id === previousPlayerId}
             discardDropEnabled={canDropRackTile}
             discardDropTarget={activeDropTarget.type === 'discard'}

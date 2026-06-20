@@ -16,6 +16,7 @@ type PlayerSeatProps = Readonly<{
   discardInteractive?: boolean;
   discardDropEnabled?: boolean;
   discardDropTarget?: boolean;
+  stableDiscardSize?: boolean;
   onTakeDiscard?: () => void;
   onStartDiscardDrag?: (event: React.PointerEvent<HTMLButtonElement>, tile: Tile) => void;
 }>;
@@ -33,6 +34,7 @@ export function PlayerSeat({
   discardInteractive = false,
   discardDropEnabled = false,
   discardDropTarget = false,
+  stableDiscardSize = false,
   onTakeDiscard,
   onStartDiscardDrag,
 }: PlayerSeatProps) {
@@ -82,6 +84,7 @@ export function PlayerSeat({
       <DiscardPile
         tiles={discardPile}
         compact={isHorizontal}
+        stableSize={stableDiscardSize}
         interactive={discardInteractive}
         disabled={!discardInteractive}
         onTakeTop={onTakeDiscard}

@@ -112,6 +112,25 @@ input {
   gap: 0.55rem;
 }
 
+.okey-local-game-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.okey-local-game-topbar .okey-difficulty-card {
+  flex: 0 1 auto;
+  width: fit-content;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.okey-local-header-actions {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
 .okey-game-table-wrap {
   min-width: 0;
   min-height: 0;
@@ -872,6 +891,19 @@ input {
   width: min(100%, 3.15rem);
   height: clamp(3.65rem, 7.6vw, 4.7rem);
   border-radius: 0.55rem;
+}
+
+.okey-discard-pad-stable {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  width: 5.7rem;
+  height: 7.2rem;
+  overflow: hidden;
+}
+
+.okey-discard-pad-stable.okey-discard-pad-compact {
+  width: 9.6rem;
+  height: 5.2rem;
 }
 
 .okey-discard-pad {

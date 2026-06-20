@@ -28,7 +28,6 @@ import {
   saveLocalGameSession,
   type LocalSortMode,
 } from '@/lib/local-game-session';
-import { getOkeyLabel } from '@/lib/tile-format';
 import {
   createLocalBotThinkingTimer,
   getLocalBotThinkingPlayerId,
@@ -139,7 +138,6 @@ export function LocalGame() {
   const canDraw = isHumanTurn && localState.game.phase === 'waitingForDraw';
   const canTakeDiscard = canDraw && humanPreviousDiscard.canTake;
   const canDropRackTile = isHumanTurn && localState.game.phase === 'waitingForDiscard';
-  const actionHint = getActionHint(localState.game, Boolean(activePlayer?.isBot), humanPlayer.id);
 
   function dispatchSafely(action: LocalGameAction) {
     if (action.type === 'newGame') {
@@ -530,8 +528,12 @@ export function LocalGame() {
 
   return (
     <div className="okey-page-shell okey-game-screen">
-      <div className="okey-game-topbar">
-        <div className="flex min-w-0 items-center gap-2">
+      <div className="okey-game-topbar okey-local-game-topbar">
+        <DifficultySelector
+          value={localState.nextBotDifficulty}
+          onChange={(difficulty) => dispatchSafely({ type: 'setBotDifficulty', difficulty })}
+        />
+        <div className="okey-local-header-actions flex min-w-0 items-center gap-2">
           <Link className="okey-button-ghost inline-flex min-h-9 items-center justify-center px-3 py-1.5 text-xs" href="/">
             Zurueck
           </Link>
@@ -543,11 +545,6 @@ export function LocalGame() {
             {de.common.newGame}
           </button>
         </div>
-        <CompactLocalStatus state={localState.game} actionHint={actionHint} />
-        <DifficultySelector
-          value={localState.nextBotDifficulty}
-          onChange={(difficulty) => dispatchSafely({ type: 'setBotDifficulty', difficulty })}
-        />
       </div>
       <div className="okey-game-table-wrap">
         <GameTable
@@ -560,6 +557,7 @@ export function LocalGame() {
           canDraw={canDraw}
           canTakeDiscard={canTakeDiscard}
           canDropRackTile={canDropRackTile}
+          stableDiscardSize
           previousPlayerId={previousPlayerId}
           onDraw={() => dispatchClickAlternative({ type: 'drawTile' })}
           onTakeDiscard={() => dispatchClickAlternative({ type: 'takeDiscard' })}
@@ -581,7 +579,7 @@ export function LocalGame() {
           }
         />
       </div>
-      <div className="okey-game-actionbar">
+      <div className="sr-only">
         <GameControls
           phase={localState.game.phase}
           isHumanTurn={isHumanTurn}
@@ -599,9 +597,6 @@ export function LocalGame() {
           onDevelopmentTurn={() => dispatchSafely({ type: 'developmentTurn' })}
           onNewGame={() => dispatchSafely({ type: 'newGame' })}
         />
-        <div className="okey-game-feedback">
-          <BotAnalysis decision={localState.botDecision} activePlayerName={activePlayer?.isBot ? activePlayer.name : null} />
-        </div>
       </div>
       <GameMessage message={localState.message} />
       {localState.game.result && localState.showWinDialog ? (
@@ -942,20 +937,6 @@ function t(color: TileColor, number: TileNumber, copy = 1, id = 'test-' + color 
   };
 }
 
-function CompactLocalStatus({ state, actionHint }: Readonly<{ state: GameState; actionHint: string }>) {
-  return (
-    <section className="okey-compact-status" aria-label="Spielstatus">
-      <div className="min-w-0">
-        <p className="okey-eyebrow">Lokales Spiel</p>
-        <p className="truncate text-sm font-black text-[#23180f]">{de.game.phases[state.phase]}</p>
-      </div>
-      <span>Zug {state.turnNumber}</span>
-      <span>Joker {getOkeyLabel(state.okeyTile)}</span>
-      <p className="min-w-0 truncate text-xs font-semibold text-[#72573d]">{actionHint}</p>
-    </section>
-  );
-}
-
 function DifficultySelector({
   value,
   onChange,
@@ -989,35 +970,6 @@ function DifficultySelector({
         </div>
       </div>
     </section>
-  );
-}
-
-function BotAnalysis({
-  decision,
-  activePlayerName,
-}: Readonly<{
-  decision: BotTurnDecision | null;
-  activePlayerName: string | null;
-}>) {
-  return (
-    <details className="okey-card rounded-2xl p-3 text-sm">
-      <summary className="cursor-pointer font-black text-[#3b2415]">{de.game.botAnalysis}</summary>
-      <div className="mt-3 grid gap-2 font-semibold text-[#72573d]">
-        {activePlayerName ? <p>{activePlayerName}: {de.game.botThinking}</p> : null}
-        {decision ? (
-          <>
-            <p>
-              {decision.playerId} ({decision.difficulty}) · Score {Math.round(decision.before.score)}
-              {decision.afterDraw ? ' -> ' + Math.round(decision.afterDraw.score) : ''}
-            </p>
-            <p>Ziehen: {decision.draw?.source ?? 'nicht nötig'} · {decision.draw?.reason ?? '-'}</p>
-            <p>Ablegen: {decision.discard?.tileId ?? '-'} · {decision.discard?.reason ?? '-'}</p>
-          </>
-        ) : (
-          <p>{de.game.noBotDecision}</p>
-        )}
-      </div>
-    </details>
   );
 }
 
@@ -1131,20 +1083,4 @@ function toPlainRect(rect: DOMRect): PlainRect {
     width: rect.width,
     height: rect.height,
   };
-}
-
-function getActionHint(game: GameState, isOpponentTurn: boolean, humanPlayerId: string): string {
-  if (game.phase === 'finished') {
-    return de.game.hints.finished;
-  }
-
-  if (isOpponentTurn) {
-    return de.game.hints.opponent;
-  }
-
-  if (game.activePlayerId !== humanPlayerId) {
-    return de.game.hints.opponent;
-  }
-
-  return game.phase === 'waitingForDraw' ? de.game.hints.humanDraw : de.game.hints.humanDiscard;
 }

@@ -5,13 +5,14 @@ import { TileView } from './TileView';
 type DiscardPileProps = Readonly<{
   tiles: readonly Tile[];
   compact?: boolean;
+  stableSize?: boolean;
   interactive?: boolean;
   disabled?: boolean;
   onTakeTop?: () => void;
   onPointerDownTop?: (event: React.PointerEvent<HTMLButtonElement>, tile: Tile) => void;
 }>;
 
-export function DiscardPile({ tiles, compact = false, interactive = false, disabled = false, onTakeTop, onPointerDownTop }: DiscardPileProps) {
+export function DiscardPile({ tiles, compact = false, stableSize = false, interactive = false, disabled = false, onTakeTop, onPointerDownTop }: DiscardPileProps) {
   const topTile = tiles.at(-1);
   const tile = topTile ? (
     <TileView tile={topTile} />
@@ -22,7 +23,7 @@ export function DiscardPile({ tiles, compact = false, interactive = false, disab
   );
 
   return (
-    <div className={['okey-discard-pad', compact ? 'flex items-center gap-2' : 'flex flex-col items-center gap-2'].join(' ')}>
+    <div className={['okey-discard-pad', stableSize ? 'okey-discard-pad-stable' : '', compact ? 'okey-discard-pad-compact flex items-center gap-2' : 'flex flex-col items-center gap-2'].join(' ')}>
       <span className="text-[10px] font-black uppercase tracking-[0.12em] text-[#fff8ea]/68">{de.game.discardPile}</span>
       {interactive && topTile ? (
         <button
