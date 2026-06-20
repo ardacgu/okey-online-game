@@ -72,7 +72,6 @@ export class OnlineGameService {
 
   async joinRoom(roomCode: string, identity: OnlinePlayerIdentity): Promise<RoomView> {
     const room = await this.loadRoomByCode(roomCode);
-    assertRoomAcceptsLobbyChanges(room);
     const existingMember = room.members.find((member) => member.memberId === identity.playerId);
 
     if (existingMember) {
@@ -85,6 +84,8 @@ export class OnlineGameService {
 
       return createRoomView(nextRoom, identity.playerId);
     }
+
+    assertRoomAcceptsLobbyChanges(room);
 
     const freeSeat = findFreeSeat(room);
 
@@ -116,10 +117,16 @@ export class OnlineGameService {
     assertRoomMember(room, identity.playerId);
 
     if (room.status === 'playing') {
+      const nextHost =
+        room.hostMemberId === identity.playerId
+          ? room.members.find((member) => member.memberId !== identity.playerId && member.type === 'human' && member.connected)?.memberId ?? room.hostMemberId
+          : room.hostMemberId;
       const nextRoom = this.updateRoom(room, {
         members: room.members.map((member) => (member.memberId === identity.playerId ? { ...member, connected: false } : member)),
+        hostMemberId: nextHost,
       });
       await this.repository.saveRoom(nextRoom);
+      await this.repository.appendEvents([this.createEvent(nextRoom, room.gameId, 0, 'playerLeft', { memberId: identity.playerId })]);
 
       return createRoomView(nextRoom, identity.playerId);
     }

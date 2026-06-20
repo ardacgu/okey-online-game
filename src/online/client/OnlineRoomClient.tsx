@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import type { BotDifficulty } from '@/types/game';
 import type { RoomView } from '../domain/types';
@@ -10,6 +10,7 @@ import { useOnlineRealtime } from './useOnlineRealtime';
 
 export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [identity, setIdentity] = useState<OnlineClientIdentity | null>(null);
   const [room, setRoom] = useState<RoomView | null>(null);
   const [message, setMessage] = useState('');
@@ -31,10 +32,10 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
     const data = await readApiResponse<{ room: RoomView }>(response);
     setRoom(data.room);
 
-    if (data.room.gameId && data.room.status === 'playing') {
+    if (data.room.gameId && data.room.status === 'playing' && searchParams.get('view') !== 'lobby') {
       router.push('/online/game/' + data.room.gameId);
     }
-  }, [roomCode, router]);
+  }, [roomCode, router, searchParams]);
   const realtime = useOnlineRealtime({
     roomId: room?.roomId ?? null,
     currentVersion: room?.updatedAt ?? null,
@@ -87,9 +88,29 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
     await readApiResponse(response);
   }
 
+  async function leaveRoom() {
+    if (!identity) {
+      setMessage('Bitte erst eine lokale Identitaet erstellen.');
+      return;
+    }
+
+    setBusy(true);
+    setMessage('');
+
+    try {
+      await post('/api/online/rooms/' + roomCode + '/leave');
+      router.replace('/online');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Der Raum konnte nicht verlassen werden.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const isHost = room?.hostMemberId === room?.ownMemberId;
   const canManageLobby = room?.status === 'waiting';
   const canStartGame = Boolean(isHost && (room?.status === 'waiting' || room?.status === 'finished') && !room?.seats.some((seat) => !seat.member));
+  const canResumeGame = Boolean(room?.status === 'playing' && room.gameId);
 
   return (
     <main className="okey-page">
@@ -102,9 +123,19 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
               Verbindung: {realtime.status}
             </p>
           </div>
-          <Link className="okey-button-secondary inline-flex items-center justify-center px-4 py-2 text-sm" href="/online">
-            Zur Lobby
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            {canResumeGame ? (
+              <Link className="okey-button inline-flex items-center justify-center px-4 py-2 text-sm" href={'/online/game/' + room?.gameId}>
+                Zum Spiel
+              </Link>
+            ) : null}
+            <Link className="okey-button-secondary inline-flex items-center justify-center px-4 py-2 text-sm" href="/online">
+              Zur Lobby
+            </Link>
+            <button className="okey-button-ghost px-4 py-2 text-sm text-[#b9312d]" disabled={busy} onClick={() => void leaveRoom()}>
+              Raum verlassen
+            </button>
+          </div>
         </div>
         <div className="mt-6 grid gap-4 md:grid-cols-4">
           {room?.seats.map((seat) => (
@@ -158,6 +189,11 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
         {room?.status === 'finished' ? (
           <p className="mt-4 text-sm font-semibold text-[#72573d]" aria-live="polite">
             {isHost ? 'Das Spiel ist beendet. Du kannst mit denselben Mitspielern eine neue Partie starten.' : 'Das Spiel ist beendet. Die Raumleitung kann eine neue Partie starten.'}
+          </p>
+        ) : null}
+        {canResumeGame ? (
+          <p className="mt-4 text-sm font-semibold text-[#72573d]" aria-live="polite">
+            Die Partie laeuft weiter. Mit dem Button Zum Spiel kannst du jederzeit zurueckkehren.
           </p>
         ) : null}
         <p className="mt-4 min-h-5 text-sm font-semibold text-[#b9312d]" aria-live="polite">

@@ -528,7 +528,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
       <section className="okey-page-shell okey-game-screen">
         <div className="okey-game-topbar">
           <div className="flex min-w-0 items-center gap-2">
-            <Link className="okey-button-ghost inline-flex min-h-9 items-center justify-center px-3 py-1.5 text-xs" href={game?.roomCode ? '/online/room/' + game.roomCode : '/online'}>
+            <Link className="okey-button-ghost inline-flex min-h-9 items-center justify-center px-3 py-1.5 text-xs" href={game?.roomCode ? '/online/room/' + game.roomCode + '?view=lobby' : '/online'}>
               Zum Raum
             </Link>
             <Link className="okey-button-secondary inline-flex min-h-9 items-center justify-center px-3 py-1.5 text-xs" href="/">
@@ -564,7 +564,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
             <p className="text-sm font-black text-[#23180f]">
               {game?.result ? 'Spiel beendet. ' + (game.players.find((player) => player.id === game.result?.winnerId)?.name ?? game.result.winnerId) + ' hat gewonnen.' : 'Spiel beendet.'}
             </p>
-            <Link className="okey-button-secondary px-3 py-2 text-sm" href={game?.roomCode ? '/online/room/' + game.roomCode : '/online'}>
+            <Link className="okey-button-secondary px-3 py-2 text-sm" href={game?.roomCode ? '/online/room/' + game.roomCode + '?view=lobby' : '/online'}>
               Zum Raum
             </Link>
           </div>
@@ -657,7 +657,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
             result={game.result}
             players={game.players.map(toTablePlayer)}
             onClose={() => setDismissedWinGameId(game.gameId)}
-            onNewGame={() => router.push('/online/room/' + game.roomCode)}
+            onNewGame={() => router.push('/online/room/' + game.roomCode + '?view=lobby')}
             newGameLabel="Zum Raum"
           />
         ) : null}

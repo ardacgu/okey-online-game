@@ -155,6 +155,43 @@ describe('online room service', () => {
     expect(joined.members).toHaveLength(2);
   });
 
+  it('lets a guest leave a waiting room and frees the seat for a bot', async () => {
+    const { service } = createService();
+    const room = await service.createRoom(players[0]);
+    await service.joinRoom(room.roomCode, players[1]);
+
+    await service.leaveRoom(room.roomCode, players[1]);
+    const hostView = await service.getRoomView(room.roomCode, players[0]);
+
+    expect(hostView.members.some((member) => member.memberId === 'p2')).toBe(false);
+    expect(hostView.seats[1]?.member).toBeNull();
+
+    const withBot = await service.addBot(room.roomCode, players[0], 'medium');
+    expect(withBot.seats[1]?.member?.type).toBe('bot');
+  });
+
+  it('transfers the waiting-room host role to the next human when the host leaves', async () => {
+    const { service } = createService();
+    const room = await service.createRoom(players[0]);
+    await service.joinRoom(room.roomCode, players[1]);
+
+    await service.leaveRoom(room.roomCode, players[0]);
+    const guestView = await service.getRoomView(room.roomCode, players[1]);
+
+    expect(guestView.hostMemberId).toBe('p2');
+    expect(guestView.ownMemberId).toBe('p2');
+  });
+
+  it('closes a waiting room that has no humans after its host leaves', async () => {
+    const { repository, service } = createService();
+    const room = await service.createRoom(players[0]);
+    await service.addBot(room.roomCode, players[0], 'easy');
+
+    await service.leaveRoom(room.roomCode, players[0]);
+
+    expect((await repository.findRoomByCode(room.roomCode))?.status).toBe('closed');
+  });
+
   it('updates an existing waiting-room membership with the current display name on reconnect', async () => {
     const { service } = createService();
     const room = await service.createRoom({ playerId: 'p1', displayName: 'Arda' });
@@ -210,6 +247,22 @@ describe('online room service', () => {
     expect(game.drawPileCount).toBeGreaterThan(0);
     expect(ownPlayer && 'hand' in ownPlayer).toBe(true);
     expect(opponent && 'hand' in opponent).toBe(false);
+  });
+
+  it('keeps an active game intact when a host leaves and lets that member rejoin', async () => {
+    const { service, roomCode, game } = await createHumanGame();
+
+    await service.leaveRoom(roomCode, players[0]);
+    const afterHostLeave = await service.getRoomView(roomCode, players[1]);
+
+    expect(afterHostLeave.hostMemberId).toBe('p2');
+    expect(afterHostLeave.gameId).toBe(game.gameId);
+    expect(afterHostLeave.status).toBe('playing');
+    expect(afterHostLeave.members.find((member) => member.memberId === 'p1')?.connected).toBe(false);
+
+    const resumed = await service.joinRoom(roomCode, players[0]);
+    expect(resumed.status).toBe('playing');
+    expect(resumed.members.find((member) => member.memberId === 'p1')?.connected).toBe(true);
   });
 
   it('exposes the viewer previous discard from the server-side player order', async () => {
@@ -528,6 +581,22 @@ describe('online turn timers', () => {
     expect(timeoutView.discardPiles.find((pile) => pile.playerId === 'p1')?.topTile).toBeNull();
     expect(timeoutView.discardPiles.find((pile) => pile.playerId === 'p2')?.topTile?.id).toBe(discarded.id);
     expect(timeoutView.activePlayerId).toBe('p3');
+  });
+
+  it('continues with the existing human timeout after the active guest leaves', async () => {
+    const { service, setNow, roomCode, game } = await createHumanGame();
+    const discarded = privateHand(game, 'p1')[0];
+
+    const afterDiscard = await service.submitGameCommand(command(game, 'discardTile', 'cmd-leave-timeout-1', discarded.id), players[0]);
+    const activeGuestView = afterDiscard.game as PlayerGameViewResponse;
+    await service.leaveRoom(roomCode, players[1]);
+    setNow(activeGuestView.turnTimer?.deadlineAt ?? 0);
+
+    const timeout = await service.submitTurnTimerCommand(timerCommand(activeGuestView, 'timeoutTurn', 'cmd-leave-timeout-2'), players[0]);
+    const timeoutView = timeout.game as PlayerGameViewResponse;
+
+    expect(timeoutView.activePlayerId).toBe('p3');
+    expect((await service.getRoomView(roomCode, players[0])).members.find((member) => member.memberId === 'p2')?.connected).toBe(false);
   });
 
   it('times out a human by discarding the tile drawn earlier in the same turn', async () => {
