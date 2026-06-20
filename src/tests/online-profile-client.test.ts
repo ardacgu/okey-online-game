@@ -32,7 +32,7 @@ describe('online profile persistence client', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((_input: RequestInfo | URL, init?: RequestInit) =>
-        new Promise<Response>((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(new Error('aborted')))),
+        new Promise<Response>((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(Object.assign(new Error('Fetch is aborted'), { name: 'AbortError' })))),
       ),
     );
 
@@ -40,7 +40,7 @@ describe('online profile persistence client', () => {
     await vi.advanceTimersByTimeAsync(900);
 
     await expect(saving).resolves.toBe(false);
-    expect(warning).toHaveBeenCalled();
+    expect(warning).not.toHaveBeenCalled();
     vi.useRealTimers();
   });
 

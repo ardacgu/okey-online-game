@@ -111,11 +111,19 @@ export async function saveOnlineProfileBestEffort(identity: OnlineClientIdentity
 
     return true;
   } catch (error) {
+    if (isAbortError(error)) {
+      return false;
+    }
+
     console.warn('Online profile save failed', error);
     return false;
   } finally {
     globalThis.clearTimeout(timeout);
   }
+}
+
+function isAbortError(error: unknown): boolean {
+  return error instanceof Error && error.name === 'AbortError';
 }
 
 async function readProfileError(response: Response): Promise<string> {

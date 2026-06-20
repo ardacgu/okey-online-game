@@ -9,6 +9,7 @@ import {
   saveOnlineProfileBestEffort,
   type OnlineClientIdentity,
 } from './online-auth-client';
+import { submitRoomRequestWithProfileSave } from './online-lobby-flow';
 
 const profileRequestTimeoutMs = 900;
 
@@ -51,40 +52,36 @@ export function OnlineLobby() {
 
   async function createRoom() {
     await run(async () => {
-      const currentDisplayName = displayName;
+      const currentDisplayName = displayName.trim() || 'Spieler';
       const identity = await ensureOnlineIdentity(currentDisplayName);
-      void persistProfile(identity, currentDisplayName);
-      const response = await fetch('/api/online/rooms', {
-        method: 'POST',
-        headers: onlineAuthHeaders(identity),
-        body: JSON.stringify({ displayName: currentDisplayName }),
+      const data = await submitRoomRequestWithProfileSave({
+        requestRoom: () => fetch('/api/online/rooms', {
+          method: 'POST',
+          headers: onlineAuthHeaders(identity),
+          body: JSON.stringify({ displayName: currentDisplayName }),
+        }).then(readApiResponse<{ room: { roomCode: string } }>),
+        saveProfile: () => saveOnlineProfileBestEffort(identity, currentDisplayName),
+        onProfileFailure: () => setProfileNotice('Profil konnte nicht gespeichert werden. Der Raum funktioniert trotzdem.'),
       });
-      const data = await readApiResponse<{ room: { roomCode: string } }>(response);
       router.push('/online/room/' + data.room.roomCode);
     });
   }
 
   async function joinRoom() {
     await run(async () => {
-      const currentDisplayName = displayName;
+      const currentDisplayName = displayName.trim() || 'Spieler';
       const identity = await ensureOnlineIdentity(currentDisplayName);
-      void persistProfile(identity, currentDisplayName);
-      const response = await fetch('/api/online/rooms/join', {
-        method: 'POST',
-        headers: onlineAuthHeaders(identity),
-        body: JSON.stringify({ roomCode, displayName: currentDisplayName }),
+      const data = await submitRoomRequestWithProfileSave({
+        requestRoom: () => fetch('/api/online/rooms/join', {
+          method: 'POST',
+          headers: onlineAuthHeaders(identity),
+          body: JSON.stringify({ roomCode, displayName: currentDisplayName }),
+        }).then(readApiResponse<{ room: { roomCode: string } }>),
+        saveProfile: () => saveOnlineProfileBestEffort(identity, currentDisplayName),
+        onProfileFailure: () => setProfileNotice('Profil konnte nicht gespeichert werden. Der Raum funktioniert trotzdem.'),
       });
-      const data = await readApiResponse<{ room: { roomCode: string } }>(response);
       router.push('/online/room/' + data.room.roomCode);
     });
-  }
-
-  async function persistProfile(identity: OnlineClientIdentity, currentDisplayName: string) {
-    const wasSaved = await saveOnlineProfileBestEffort(identity, currentDisplayName);
-
-    if (!wasSaved) {
-      setProfileNotice('Profil konnte nicht gespeichert werden. Der Raum funktioniert trotzdem.');
-    }
   }
 
   async function run(action: () => Promise<void>) {
