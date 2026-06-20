@@ -2,6 +2,10 @@ import type { DraggedTile, TableDropTarget } from '@/lib/table-interaction';
 
 export type OnlineDragCommand = 'drawFromPile' | 'takePreviousDiscard';
 export type OnlineRackTileDragCommand = 'reorderRack' | 'discardTile' | 'discardAndDeclareWin';
+export type OnlineRackTileDragAction = Readonly<{
+  command: OnlineRackTileDragCommand;
+  tileId: string;
+}>;
 
 export function resolveOnlineDragCommand(
   source: DraggedTile,
@@ -49,4 +53,15 @@ export function resolveOnlineRackTileDragCommand(source: DraggedTile, target: Ta
   }
 
   return null;
+}
+
+export function resolveOnlineRackTileDragAction(source: DraggedTile, target: TableDropTarget): OnlineRackTileDragAction | null {
+  const command = resolveOnlineRackTileDragCommand(source, target);
+  const tileId = source.tileId?.trim();
+
+  return command && tileId ? { command, tileId } : null;
+}
+
+export function hasRequiredOnlineCommandTileId(_type: 'discardTile' | 'discardAndDeclareWin', tileId: string | undefined): tileId is string {
+  return Boolean(tileId?.trim());
 }

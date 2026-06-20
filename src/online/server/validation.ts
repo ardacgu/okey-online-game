@@ -1,5 +1,5 @@
 import type { BotDifficulty } from '@/types/game';
-import type { RackLayout } from '@/lib/rack-layout';
+import type { RackLayout, RackSlot } from '@/lib/rack-layout';
 import { OnlineGameError } from '../domain/errors';
 import { normalizeRoomCode } from '../domain/room-code';
 import type { OnlineGameCommand, OnlinePlayerIdentity, OnlineTurnTimerCommand, RoomSeat } from '../domain/types';
@@ -147,8 +147,8 @@ export function parseRackLayout(value: unknown): RackLayout {
       throw new OnlineGameError('VALIDATION_ERROR', 'Die Rack-Reihe ist ungueltig.');
     }
 
-    return row.map((tileId) => parseStringField(tileId, 'tileId', 64));
-  }) as [string[], string[]];
+    return row.map((tileId) => (tileId === null ? null : parseStringField(tileId, 'tileId', 64)));
+  }) as [RackSlot[], RackSlot[]];
   const rawBoundaries = Array.isArray(data.groupBoundaries) ? data.groupBoundaries : [[], []];
   const groupBoundaries = [0, 1].map((rowIndex) => {
     const row = rawBoundaries[rowIndex];

@@ -13,7 +13,13 @@ import { WinDialog } from '@/components/game/WinDialog';
 import type { GameState, Player, Tile } from '@/types/game';
 import type { PlayerGameView, PlayerGameViewResponse, PrivatePlayerView } from '../domain/types';
 import { onlineAuthHeaders, readOnlineIdentity, type OnlineClientIdentity } from './online-auth-client';
-import { resolveOnlineDragCommand, resolveOnlineRackTileDragCommand, shouldDeferOnlineRefetchDuringDrag, shouldSuppressClickAfterOnlineDrag } from './online-table-drag';
+import {
+  hasRequiredOnlineCommandTileId,
+  resolveOnlineDragCommand,
+  resolveOnlineRackTileDragAction,
+  shouldDeferOnlineRefetchDuringDrag,
+  shouldSuppressClickAfterOnlineDrag,
+} from './online-table-drag';
 import { useOnlineRealtime } from './useOnlineRealtime';
 
 type CommandType = 'drawFromPile' | 'takePreviousDiscard' | 'discardTile' | 'discardAndDeclareWin';
@@ -135,6 +141,13 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
       return;
     }
 
+    if ((type === 'discardTile' || type === 'discardAndDeclareWin') && !hasRequiredOnlineCommandTileId(type, tileId)) {
+      setMessage(type === 'discardAndDeclareWin' ? 'Gewinn nicht moeglich: Der gezogene Stein konnte nicht bestimmt werden.' : 'Dieser Stein kann nicht abgelegt werden.');
+      return;
+    }
+
+    const commandTileId = tileId?.trim();
+
     commandInFlightRef.current = true;
     setBusy(true);
     setMessage('');
@@ -147,8 +160,8 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
           commandId: crypto.randomUUID(),
           type,
           expectedVersion: game.version,
-          tileId,
-          visibleArrangement: type === 'discardAndDeclareWin' && tileId ? removeTileFromRack(rackLayout, tileId) : undefined,
+          tileId: commandTileId,
+          visibleArrangement: type === 'discardAndDeclareWin' && commandTileId ? removeTileFromRack(rackLayout, commandTileId) : undefined,
         }),
       });
       const data = await readApiResponse<{ game: PlayerGameViewResponse }>(response);
@@ -158,8 +171,8 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
       setInvalidTileIds([]);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Der Spielzug wurde abgelehnt.');
-      if (type === 'discardAndDeclareWin' && tileId) {
-        setInvalidTileIds(getRackTileIds(removeTileFromRack(rackLayout, tileId)));
+      if (type === 'discardAndDeclareWin' && commandTileId) {
+        setInvalidTileIds(getRackTileIds(removeTileFromRack(rackLayout, commandTileId)));
       }
     } finally {
       commandInFlightRef.current = false;
@@ -384,18 +397,17 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
     setDragTarget({ type: 'none' });
 
     if (session.source.sourceType === 'rackTile') {
-      const rackTileCommand = resolveOnlineRackTileDragCommand(session.source, target);
-      const tileId = session.source.tileId;
+      const rackTileAction = resolveOnlineRackTileDragAction(session.source, target);
 
-      if (!rackTileCommand || !tileId) {
+      if (!rackTileAction) {
         setMessage('Dieser Stein kann nicht bewegt werden.');
         flushDeferredGame();
         return;
       }
 
-      if (rackTileCommand === 'reorderRack' && target.type === 'rack') {
+      if (rackTileAction.command === 'reorderRack' && target.type === 'rack') {
         setRackLayout((current) => {
-          const nextLayout = moveTileInRack(current, tileId, target.position);
+          const nextLayout = moveTileInRack(current, rackTileAction.tileId, target.position);
 
           if (game) {
             writeStoredRackLayout(gameId, game.selfPlayerId, nextLayout);
@@ -413,13 +425,13 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
         return;
       }
 
-      if (rackTileCommand === 'discardTile') {
-        discardTileAction(tileId);
+      if (rackTileAction.command === 'discardTile') {
+        discardTileAction(rackTileAction.tileId);
         return;
       }
 
-      if (rackTileCommand === 'discardAndDeclareWin') {
-        declareVisibleWinAction(tileId);
+      if (rackTileAction.command === 'discardAndDeclareWin') {
+        declareVisibleWinAction(rackTileAction.tileId);
         return;
       }
 

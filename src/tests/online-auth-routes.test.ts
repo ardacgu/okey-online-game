@@ -125,6 +125,26 @@ describe('online validation', () => {
       }),
     ).toThrow();
   });
+
+  it('accepts empty rack slots in a visible win arrangement while retaining the command tile id', () => {
+    const command = parseOnlineCommand(
+      {
+        commandId: 'c1',
+        type: 'discardAndDeclareWin',
+        expectedVersion: 1,
+        tileId: 'red-8-1',
+        visibleArrangement: {
+          rows: [['blue-1-1', null], ['yellow-3-1']],
+          groupBoundaries: [[], []],
+        },
+      },
+      'g1',
+      { playerId: 'p1', displayName: 'Ada' },
+    );
+
+    expect(command).toMatchObject({ type: 'discardAndDeclareWin', tileId: 'red-8-1' });
+    expect(command.type === 'discardAndDeclareWin' && command.visibleArrangement.rows[0]).toEqual(['blue-1-1', null]);
+  });
 });
 
 async function createToken(displayName: string): Promise<string> {

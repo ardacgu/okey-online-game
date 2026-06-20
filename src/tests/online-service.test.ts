@@ -3,7 +3,7 @@ import { OnlineGameService } from '@/online/application/online-game-service';
 import { ONLINE_BOT_TURN_MS, ONLINE_HUMAN_TURN_MS } from '@/online/domain/turn-timer';
 import type { OnlineGameCommand, OnlinePlayerIdentity, OnlineTurnTimerCommand, PlayerGameViewResponse } from '@/online/domain/types';
 import { InMemoryOnlineGameRepository } from '@/online/repository/in-memory-online-game-repository';
-import type { Tile } from '@/types/game';
+import type { Tile, TileColor, TileNumber } from '@/types/game';
 import { createRackLayout, removeTileFromRack } from '@/lib/rack-layout';
 
 const players: readonly OnlinePlayerIdentity[] = [
@@ -90,6 +90,30 @@ function privateHand(view: PlayerGameViewResponse, playerId: string): readonly T
   }
 
   return privatePlayer.hand as readonly Tile[];
+}
+
+function createStandardWinTestHand(): readonly Tile[] {
+  return [
+    tile('red', 1), tile('blue', 1), tile('black', 1),
+    tile('red', 2), tile('red', 3), tile('red', 4),
+    tile('blue', 5), tile('blue', 6), tile('blue', 7), tile('blue', 8),
+    tile('red', 9), tile('blue', 9, 2), tile('black', 9), tile('yellow', 9),
+    tile('yellow', 13, 1, 'online-winning-discard'),
+  ];
+}
+
+function createWinningRackLayoutWithSlots(hand: readonly Tile[]) {
+  return {
+    rows: [
+      [...hand.slice(0, 10).map((tile) => tile.id), null, null, null, null],
+      [...hand.slice(10, 14).map((tile) => tile.id), hand[14]?.id ?? null, null, null, null, null, null, null, null, null],
+    ] as [Array<string | null>, Array<string | null>],
+    groupBoundaries: [[3, 6, 10], [4]] as [number[], number[]],
+  };
+}
+
+function tile(color: TileColor, number: TileNumber, copy = 1, id = 'online-win-' + color + '-' + number + '-' + copy): Tile {
+  return { id, kind: 'number', color, number, copy: copy as 1 | 2 };
 }
 
 describe('online room service', () => {
@@ -262,15 +286,62 @@ describe('online game commands', () => {
     expect(opponentViews.every((player) => !('hand' in player))).toBe(true);
   });
 
-  it('rejects invalid win declarations without changing the version', async () => {
+  it('rejects invalid win declarations without changing the version or removing the rack tile', async () => {
     const { service, game } = await createHumanGame();
     const tile = privateHand(game, 'p1')[0];
+    const handBefore = privateHand(game, 'p1').map((candidate) => candidate.id);
 
     await expect(service.submitGameCommand(command(game, 'discardAndDeclareWin', 'cmd-win', tile.id), players[0])).rejects.toMatchObject({
       code: 'INVALID_COMMAND',
     });
 
-    expect((await service.getPlayerGameView(game.gameId, players[0])).version).toBe(game.version);
+    const afterRejectedWin = await service.getPlayerGameView(game.gameId, players[0]);
+
+    expect(afterRejectedWin.version).toBe(game.version);
+    expect(privateHand(afterRejectedWin, 'p1').map((candidate) => candidate.id)).toEqual(handBefore);
+  });
+
+  it('finishes a valid online win from a 28-slot rack layout with empty slots', async () => {
+    const { repository, service, game } = await createHumanGame();
+    const session = await repository.loadGame(game.gameId);
+
+    if (!session) {
+      throw new Error('Missing test game session.');
+    }
+
+    const winningHand = createStandardWinTestHand();
+    const winningState: typeof session.state = {
+      ...session.state,
+      phase: 'waitingForDiscard',
+      activePlayerId: 'p1',
+      indicatorTile: { id: 'online-winning-indicator', kind: 'number', color: 'red', number: 5, copy: 1 },
+      okeyTile: { color: 'red', number: 6 },
+      players: session.state.players.map((player) => (player.id === 'p1' ? { ...player, hand: winningHand } : player)),
+    };
+    await repository.saveGame({ ...session, state: winningState }, null);
+
+    const winningView = await service.getPlayerGameView(game.gameId, players[0]);
+    const discardedTile = winningHand.at(-1);
+
+    if (!discardedTile) {
+      throw new Error('Missing winning discard tile.');
+    }
+
+    const result = await service.submitGameCommand(
+      {
+        commandId: 'cmd-valid-win',
+        gameId: winningView.gameId,
+        playerId: winningView.selfPlayerId,
+        expectedVersion: winningView.version,
+        type: 'discardAndDeclareWin',
+        tileId: discardedTile.id,
+        visibleArrangement: removeTileFromRack(createWinningRackLayoutWithSlots(winningHand), discardedTile.id),
+      },
+      players[0],
+    );
+
+    expect(result.game).toMatchObject({ status: 'finished', result: { winnerId: 'p1' }, turnTimer: null });
+    expect((await service.getPlayerGameView(game.gameId, players[0])).status).toBe('finished');
   });
 
   it('returns duplicate results idempotently', async () => {

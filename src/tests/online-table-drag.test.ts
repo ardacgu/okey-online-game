@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { hasPassedDragThreshold, type DraggedTile, type TableDropTarget } from '@/lib/table-interaction';
 import {
+  hasRequiredOnlineCommandTileId,
   resolveOnlineDragCommand,
+  resolveOnlineRackTileDragAction,
   resolveOnlineRackTileDragCommand,
   shouldDeferOnlineRefetchDuringDrag,
   shouldSuppressClickAfterOnlineDrag,
@@ -85,6 +87,19 @@ describe('online table drag command resolution', () => {
 
   it('uses discardAndDeclareWin for rack drops on the win target', () => {
     expect(resolveOnlineRackTileDragCommand(rackTileSource(topTile), { type: 'declareWin' })).toBe('discardAndDeclareWin');
+  });
+
+  it('keeps the dragged tile id with the online win action', () => {
+    expect(resolveOnlineRackTileDragAction(rackTileSource(topTile), { type: 'declareWin' })).toEqual({
+      command: 'discardAndDeclareWin',
+      tileId: topTile.id,
+    });
+  });
+
+  it('prevents discard and win commands without a tile id', () => {
+    expect(hasRequiredOnlineCommandTileId('discardTile', undefined)).toBe(false);
+    expect(hasRequiredOnlineCommandTileId('discardAndDeclareWin', '')).toBe(false);
+    expect(hasRequiredOnlineCommandTileId('discardAndDeclareWin', topTile.id)).toBe(true);
   });
 
   it('sends no rack command for invalid drops or cancelled pointers', () => {
