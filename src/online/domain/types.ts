@@ -38,6 +38,7 @@ export type OnlineGameSession = Readonly<{
   version: GameVersion;
   state: GameState;
   turnTimer: OnlineTurnTimerState | null;
+  updatedAt?: number;
 }>;
 
 export type OnlineTurnTimerCommand = Readonly<{

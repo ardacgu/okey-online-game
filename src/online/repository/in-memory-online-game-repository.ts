@@ -1,6 +1,6 @@
 import { OnlineGameError } from '../domain/errors';
 import type { OnlineGameEvent, OnlineGameSession, OnlineRoom, OnlineCommandResult } from '../domain/types';
-import type { OnlineGameRepository, PersistCommandInput } from './online-game-repository';
+import type { OnlineCleanupDeleteInput, OnlineCleanupDeleteResult, OnlineGameRepository, PersistCommandInput } from './online-game-repository';
 
 export class InMemoryOnlineGameRepository implements OnlineGameRepository {
   private rooms = new Map<string, OnlineRoom>();
@@ -44,7 +44,7 @@ export class InMemoryOnlineGameRepository implements OnlineGameRepository {
       throw new OnlineGameError('VERSION_CONFLICT', 'Der Spielstand wurde bereits verändert.');
     }
 
-    this.games.set(game.gameId, clone(game));
+    this.games.set(game.gameId, clone({ ...game, updatedAt: game.updatedAt ?? Date.now() }));
   }
 
   async appendEvents(events: readonly OnlineGameEvent[]): Promise<void> {
@@ -76,6 +76,45 @@ export class InMemoryOnlineGameRepository implements OnlineGameRepository {
     await this.saveCommandResult(input.commandId, input.result);
 
     return input.result;
+  }
+
+  async listRoomsForCleanup(): Promise<readonly OnlineRoom[]> {
+    return clone([...this.rooms.values()]);
+  }
+
+  async listGamesForCleanup(): Promise<readonly OnlineGameSession[]> {
+    return clone([...this.games.values()]);
+  }
+
+  async deleteCleanupData(input: OnlineCleanupDeleteInput): Promise<OnlineCleanupDeleteResult> {
+    const roomIds = new Set(input.roomIds);
+    const gameIds = new Set(input.gameIds);
+
+    for (const game of this.games.values()) {
+      if (roomIds.has(game.roomId)) {
+        gameIds.add(game.gameId);
+      }
+    }
+
+    const deletedGameIds = [...gameIds].filter((gameId) => this.games.has(gameId));
+    const deletedRoomIds = [...roomIds].filter((roomId) => this.rooms.has(roomId));
+
+    deletedGameIds.forEach((gameId) => this.games.delete(gameId));
+    deletedRoomIds.forEach((roomId) => {
+      const room = this.rooms.get(roomId);
+
+      if (room) {
+        this.roomIdsByCode.delete(room.roomCode);
+      }
+
+      this.rooms.delete(roomId);
+    });
+    this.events = this.events.filter((event) => !gameIds.has(event.gameId ?? '') && !roomIds.has(event.roomId));
+    this.commandResults = new Map(
+      [...this.commandResults].filter(([, result]) => !gameIds.has(result.game?.gameId ?? '') && !roomIds.has(result.room.roomId)),
+    );
+
+    return { deletedGameIds, deletedRoomIds };
   }
 
   async clear(): Promise<void> {

@@ -17,6 +17,16 @@ export type PersistCommandInput = Readonly<{
   result: OnlineCommandResult;
 }>;
 
+export type OnlineCleanupDeleteInput = Readonly<{
+  gameIds: readonly string[];
+  roomIds: readonly string[];
+}>;
+
+export type OnlineCleanupDeleteResult = Readonly<{
+  deletedGameIds: readonly string[];
+  deletedRoomIds: readonly string[];
+}>;
+
 export type OnlineGameRepository = Readonly<{
   createRoom: (room: OnlineRoom) => Promise<void>;
   findRoomByCode: (roomCode: string) => Promise<OnlineRoom | null>;
@@ -29,5 +39,8 @@ export type OnlineGameRepository = Readonly<{
   getCommandResult: (commandId: CommandId) => Promise<OnlineCommandResult | null>;
   saveCommandResult: (commandId: CommandId, result: OnlineCommandResult) => Promise<void>;
   persistCommand: (input: PersistCommandInput) => Promise<OnlineCommandResult>;
+  listRoomsForCleanup: () => Promise<readonly OnlineRoom[]>;
+  listGamesForCleanup: () => Promise<readonly OnlineGameSession[]>;
+  deleteCleanupData: (input: OnlineCleanupDeleteInput) => Promise<OnlineCleanupDeleteResult>;
   clear: () => Promise<void>;
 }>;

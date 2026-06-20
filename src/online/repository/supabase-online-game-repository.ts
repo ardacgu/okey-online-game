@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { OnlineGameError } from '../domain/errors';
 import type { OnlineGameEvent, OnlineGameSession, OnlineRoom, OnlineCommandResult, RoomMember, RoomSeat } from '../domain/types';
-import type { OnlineGameRepository, PersistCommandInput } from './online-game-repository';
+import type { OnlineCleanupDeleteInput, OnlineCleanupDeleteResult, OnlineGameRepository, PersistCommandInput } from './online-game-repository';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { logSafeSupabaseError } from '@/lib/supabase/safe-error';
 import { createPersistedGameState, GAME_STATE_SCHEMA_VERSION, parsePersistedGameState } from '../persistence/persisted-game-state';
@@ -220,6 +220,60 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
     return data ? (data as unknown as OnlineCommandResult) : input.result;
   }
 
+  async listRoomsForCleanup(): Promise<readonly OnlineRoom[]> {
+    const [{ data: rooms, error: roomsError }, { data: members, error: membersError }] = await Promise.all([
+      withSupabaseStorageRetry(() => this.client.from('online_rooms').select('*')),
+      withSupabaseStorageRetry(() => this.client.from('online_room_members').select('*')),
+    ]);
+
+    if (roomsError || membersError) {
+      throw toOnlineStorageError(roomsError ?? membersError ?? 'Room cleanup query failed.');
+    }
+
+    return (rooms ?? []).map((room) => fromRoomRows(room, (members ?? []).filter((member) => member.room_id === room.room_id)));
+  }
+
+  async listGamesForCleanup(): Promise<readonly OnlineGameSession[]> {
+    const [{ data: games, error: gamesError }, { data: privateStates, error: privateStatesError }] = await Promise.all([
+      withSupabaseStorageRetry(() => this.client.from('online_games').select('*')),
+      withSupabaseStorageRetry(() => this.client.from('online_game_private_states').select('*')),
+    ]);
+
+    if (gamesError || privateStatesError) {
+      throw toOnlineStorageError(gamesError ?? privateStatesError ?? 'Game cleanup query failed.');
+    }
+
+    const stateByGameId = new Map((privateStates ?? []).map((state) => [state.game_id, state]));
+
+    return (games ?? []).flatMap((game) => {
+      const privateState = stateByGameId.get(game.game_id);
+
+      return privateState ? [fromGameRows(game, privateState)] : [];
+    });
+  }
+
+  async deleteCleanupData(input: OnlineCleanupDeleteInput): Promise<OnlineCleanupDeleteResult> {
+    const gameIds = [...new Set(input.gameIds)];
+    const roomIds = [...new Set(input.roomIds)];
+
+    if (gameIds.length > 0) {
+      await this.deleteByGameIds('online_game_events', gameIds);
+      await this.deleteByGameIds('online_game_commands', gameIds);
+      await this.deleteByGameIds('online_game_private_states', gameIds);
+      await this.deleteByGameIds('online_games', gameIds);
+    }
+
+    if (roomIds.length > 0) {
+      const { error } = await withSupabaseStorageRetry(() => this.client.from('online_rooms').delete().in('room_id', roomIds));
+
+      if (error) {
+        throw toOnlineStorageError(error);
+      }
+    }
+
+    return { deletedGameIds: gameIds, deletedRoomIds: roomIds };
+  }
+
   async clear(): Promise<void> {
     await this.client.from('online_game_events').delete().neq('event_id', '');
     await this.client.from('online_game_commands').delete().neq('command_id', '');
@@ -227,6 +281,17 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
     await this.client.from('online_games').delete().neq('game_id', '');
     await this.client.from('online_room_members').delete().neq('room_id', '');
     await this.client.from('online_rooms').delete().neq('room_id', '');
+  }
+
+  private async deleteByGameIds(
+    table: 'online_game_events' | 'online_game_commands' | 'online_game_private_states' | 'online_games',
+    gameIds: readonly string[],
+  ): Promise<void> {
+    const { error } = await withSupabaseStorageRetry(() => this.client.from(table).delete().in('game_id', gameIds));
+
+    if (error) {
+      throw toOnlineStorageError(error);
+    }
   }
 }
 
@@ -267,9 +332,10 @@ function fromGameRows(game: GameRow, privateState: PrivateStateRow): OnlineGameS
       gameId: game.game_id,
       roomId: game.room_id,
       status: game.status as OnlineGameSession['status'],
-      version: game.version,
-      state: persisted.state,
-      turnTimer: persisted.turnTimer ?? null,
+    version: game.version,
+    state: persisted.state,
+    turnTimer: persisted.turnTimer ?? null,
+    updatedAt: fromIso(game.updated_at),
     };
 }
 
@@ -328,7 +394,7 @@ function toGameInsert(game: OnlineGameSession): Database['public']['Tables']['on
     ended_at: game.state.status === 'finished' ? new Date().toISOString() : null,
     finish_reason: game.state.finishReason,
     winner_id: game.state.result?.winnerId ?? null,
-    updated_at: new Date().toISOString(),
+    updated_at: toIso(game.updatedAt ?? Date.now()),
   };
 }
 
@@ -338,7 +404,7 @@ function toPrivateStateInsert(game: OnlineGameSession): Database['public']['Tabl
     schema_version: GAME_STATE_SCHEMA_VERSION,
     state: toJson(createPersistedGameState(game.state, game.version, game.turnTimer)),
     version: game.version,
-    updated_at: new Date().toISOString(),
+    updated_at: toIso(game.updatedAt ?? Date.now()),
   };
 }
 

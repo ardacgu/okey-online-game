@@ -273,6 +273,7 @@ export class OnlineGameService {
       version: 1,
       state,
       turnTimer: createOnlineTurnTimerState(state, this.now()),
+      updatedAt: this.now(),
     };
     const nextRoom = this.updateRoom(room, { status: 'playing', gameId });
 
@@ -325,6 +326,7 @@ export class OnlineGameService {
       version: nextVersion,
       state: nextState,
       turnTimer: updateOnlineTurnTimerState(session.turnTimer, nextState, this.now()),
+      updatedAt: this.now(),
     };
     const nextRoom = this.updateRoom(room, { status: nextState.status === 'finished' ? 'finished' : room.status });
 
@@ -399,6 +401,7 @@ export class OnlineGameService {
       version: nextVersion,
       state: nextState,
       turnTimer: updateOnlineTurnTimerState(session.turnTimer, nextState, this.now()),
+      updatedAt: this.now(),
     };
     const nextRoom = this.updateRoom(room, { status: nextState.status === 'finished' ? 'finished' : room.status });
     const result: OnlineCommandResult = {
