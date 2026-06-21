@@ -15,6 +15,12 @@ import { useMobileDebug } from '@/components/debug/use-mobile-debug';
 
 const profileRequestTimeoutMs = 900;
 
+declare global {
+  interface Window {
+    __okeyOnlineLobbyReady?: boolean;
+  }
+}
+
 export function OnlineLobby() {
   const router = useRouter();
   const [displayName, setDisplayName] = useState('Spieler');
@@ -25,11 +31,14 @@ export function OnlineLobby() {
   const [pendingAction, setPendingAction] = useState<'create' | 'join' | null>(null);
   const displayNameDirtyRef = useRef(false);
   const mobileDebug = useMobileDebug();
-  const { markMounted } = mobileDebug;
+  const { markMounted, record } = mobileDebug;
 
   useEffect(() => {
+    window.__okeyOnlineLobbyReady = true;
+    window.dispatchEvent(new Event('okey-online-lobby-ready'));
     markMounted('onlineLobby', 'OnlineLobby mounted: yes');
-  }, [markMounted]);
+    record('OnlineLobby ready: yes');
+  }, [markMounted, record]);
 
   useEffect(() => {
     let disposed = false;

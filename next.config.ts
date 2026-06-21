@@ -1,7 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Allow React/HMR resources when the development server is opened from a phone on the local network.
+  allowedDevOrigins: [
+    '192.168.178.52',
+    '172.20.10.3',
+    '192.168.2.74',
+  ],
 };
 
 export default nextConfig;

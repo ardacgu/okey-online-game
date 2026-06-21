@@ -14,6 +14,7 @@ export function MobileDebugBootstrap({ enabled }: MobileDebugBootstrapProps) {
         <div id="okey-mobile-debug-inline">Inline debug script: waiting</div>
         <div id="okey-mobile-debug-hydration">React hydrated: no</div>
         <div id="okey-mobile-debug-probe">React probe mounted: no</div>
+        <div id="okey-mobile-debug-client-smoke">Client smoke mounted: no</div>
         <div id="okey-mobile-debug-online-lobby">OnlineLobby mounted: no</div>
         <div id="okey-mobile-debug-local-game">LocalGame mounted: no</div>
         <div id="okey-mobile-debug-online-game">OnlineGame mounted: no</div>
@@ -36,6 +37,7 @@ export function MobileDebugBootstrap({ enabled }: MobileDebugBootstrapProps) {
   var inline = document.getElementById('okey-mobile-debug-inline');
   var hydration = document.getElementById('okey-mobile-debug-hydration');
   var probe = document.getElementById('okey-mobile-debug-probe');
+  var clientSmoke = document.getElementById('okey-mobile-debug-client-smoke');
   var onlineLobby = document.getElementById('okey-mobile-debug-online-lobby');
   var localGame = document.getElementById('okey-mobile-debug-local-game');
   var onlineGame = document.getElementById('okey-mobile-debug-online-game');
@@ -70,6 +72,7 @@ export function MobileDebugBootstrap({ enabled }: MobileDebugBootstrapProps) {
     if (inline) inline.textContent = 'Inline debug script: active';
     if (hydration) hydration.textContent = 'React hydrated: ' + (state.hydrated ? 'yes' : 'no');
     statusText(probe, 'React probe mounted', 'reactProbe');
+    statusText(clientSmoke, 'Client smoke mounted', 'clientSmoke');
     statusText(onlineLobby, 'OnlineLobby mounted', 'onlineLobby');
     statusText(localGame, 'LocalGame mounted', 'localGame');
     statusText(onlineGame, 'OnlineGame mounted', 'onlineGame');
@@ -133,7 +136,7 @@ export function MobileDebugBootstrap({ enabled }: MobileDebugBootstrapProps) {
     state.scripts[key] = 'pending';
     script.addEventListener('load', function () { state.setScriptStatus(key, 'loaded'); state.record('script load: ' + shortUrl(src)); }, true);
     script.addEventListener('error', function () { state.setScriptStatus(key, 'error'); state.record('script error: ' + shortUrl(src)); }, true);
-    var resources = performance && performance.getEntriesByType ? performance.getEntriesByType('resource') : [];
+    var resources = window.performance && window.performance.getEntriesByType ? window.performance.getEntriesByType('resource') : [];
     if (resources.some(function (entry) { return entry.name === script.src; })) state.scripts[key] = 'fetched';
   }
   function watchKnownScripts() {
@@ -141,14 +144,18 @@ export function MobileDebugBootstrap({ enabled }: MobileDebugBootstrapProps) {
     render();
   }
   watchKnownScripts();
-  new MutationObserver(function (records) {
-    records.forEach(function (record) {
-      Array.prototype.forEach.call(record.addedNodes, function (node) {
-        if (node.tagName === 'SCRIPT') watchScript(node);
+  if (window.MutationObserver) {
+    new window.MutationObserver(function (records) {
+      records.forEach(function (record) {
+        Array.prototype.forEach.call(record.addedNodes, function (node) {
+          if (node.tagName === 'SCRIPT') watchScript(node);
+        });
       });
-    });
-    render();
-  }).observe(document.documentElement, { childList: true, subtree: true });
+      render();
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  } else {
+    state.record('MutationObserver is unavailable');
+  }
   try {
     state.nativeScripts.inline = 'ok';
     var classic = document.createElement('script');
@@ -163,10 +170,11 @@ export function MobileDebugBootstrap({ enabled }: MobileDebugBootstrapProps) {
     module.type = 'module';
     module.__okeyMobileDebugKey = 'native:module';
     var moduleSource = 'window.__okeyMobileDebug.nativeScripts.module = "ok"; window.__okeyMobileDebug.record("native module script ok");';
-    var moduleUrl = URL.createObjectURL(new Blob([moduleSource], { type: 'text/javascript' }));
+    if (!window.URL || !window.URL.createObjectURL || !window.Blob) throw new Error('Blob module test is unavailable');
+    var moduleUrl = window.URL.createObjectURL(new window.Blob([moduleSource], { type: 'text/javascript' }));
     module.src = moduleUrl;
-    module.addEventListener('load', function () { URL.revokeObjectURL(moduleUrl); if (state.nativeScripts.module !== 'ok') state.nativeScripts.module = 'loaded'; render(); });
-    module.addEventListener('error', function () { URL.revokeObjectURL(moduleUrl); state.nativeScripts.module = 'error'; render(); });
+    module.addEventListener('load', function () { window.URL.revokeObjectURL(moduleUrl); if (state.nativeScripts.module !== 'ok') state.nativeScripts.module = 'loaded'; render(); });
+    module.addEventListener('error', function () { window.URL.revokeObjectURL(moduleUrl); state.nativeScripts.module = 'error'; render(); });
     document.head.appendChild(module);
   } catch (error) {
     state.nativeScripts.module = 'error: ' + (error && error.message ? error.message : String(error));
@@ -178,7 +186,12 @@ export function MobileDebugBootstrap({ enabled }: MobileDebugBootstrapProps) {
       render();
       return;
     }
-    fetch(firstChunk.src, { cache: 'no-store' }).then(function (response) {
+    if (!window.fetch) {
+      state.chunkFetch = 'fetch is unavailable';
+      render();
+      return;
+    }
+    window.fetch(firstChunk.src, { cache: 'no-store' }).then(function (response) {
       return response.text().then(function (text) {
         state.chunkFetch = 'status=' + response.status + ', type=' + (response.headers.get('content-type') || 'missing') + ', body=' + text.slice(0, 80).replace(/\\s+/g, ' ');
         render();

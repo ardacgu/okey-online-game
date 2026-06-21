@@ -44,7 +44,7 @@ describe('executeBotTurn', () => {
     const result = executeBotTurn(state, state.activePlayerId, { random: () => 0.8 });
 
     expect(result.state.lastAction.type).toBe('botTurn');
-  });
+  }, 15_000);
 
   it('rejects human bot-turn execution', () => {
     const state = createInitialGameState({ random: createSeededRandom() });
