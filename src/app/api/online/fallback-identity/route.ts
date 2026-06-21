@@ -1,0 +1,33 @@
+import { shouldUseSupabaseRepository } from '@/lib/supabase/config';
+import { createCookieSupabaseServerClient } from '@/lib/supabase/server';
+import { issueDevelopmentIdentity } from '@/online/server/dev-identity';
+import { errorJson, okJson, readJson } from '@/online/server/http';
+import { assertRecord, parseDisplayNameOrDefault } from '@/online/server/validation';
+
+export async function POST(request: Request) {
+  try {
+    const body = assertRecord(await readJson(request));
+    const displayName = parseDisplayNameOrDefault(body.displayName, 'Spieler');
+
+    if (!shouldUseSupabaseRepository()) {
+      const identity = issueDevelopmentIdentity(displayName);
+
+      return okJson({ ok: true, mode: 'memory', token: identity.token });
+    }
+
+    const supabase = await createCookieSupabaseServerClient();
+    const { data: existing } = await supabase.auth.getUser();
+
+    if (!existing.user) {
+      const { error } = await supabase.auth.signInAnonymously({ options: { data: { display_name: displayName } } });
+
+      if (error) {
+        throw new Error(error.message || 'Anonyme Anmeldung fehlgeschlagen.');
+      }
+    }
+
+    return okJson({ ok: true, mode: 'supabase' });
+  } catch (error) {
+    return errorJson(error);
+  }
+}

@@ -51,6 +51,7 @@ import { TileBack } from './TileBack';
 import { TileRack } from './TileRack';
 import { TileView } from './TileView';
 import { WinDialog } from './WinDialog';
+import { useMobileDebug } from '@/components/debug/use-mobile-debug';
 
 type SortMode = LocalSortMode;
 
@@ -126,6 +127,12 @@ export function LocalGame() {
   const suppressClickRef = useRef(false);
   const animationLockedRef = useRef(false);
   const reducedMotion = usePrefersReducedMotion();
+  const mobileDebug = useMobileDebug();
+  const { markMounted } = mobileDebug;
+
+  useEffect(() => {
+    markMounted('localGame', 'LocalGame mounted: yes');
+  }, [markMounted]);
   const humanPlayer = localState.game.players.find((player) => !player.isBot) ?? localState.game.players[0];
   const activePlayer = localState.game.players.find((player) => player.id === localState.game.activePlayerId);
   const sortedHumanTiles = useMemo(() => getRackTiles(createRackLayout(humanPlayer.hand, localState.rackLayout), humanPlayer.hand).flat().filter(isTile), [
@@ -149,6 +156,14 @@ export function LocalGame() {
     dispatch(action);
   }
 
+  function reportTileTouchStart(event: React.TouchEvent<HTMLDivElement>) {
+    const target = event.target as HTMLElement;
+
+    if (target.closest('[data-testid="tile-button"]')) {
+      mobileDebug.record('Tile touchstart reached');
+    }
+  }
+
   function dispatchClickAlternative(action: Extract<LocalGameAction, { type: 'drawTile' | 'takeDiscard' | 'discardSelected' | 'declareWin' }>) {
     if (suppressClickRef.current) {
       suppressClickRef.current = false;
@@ -163,6 +178,7 @@ export function LocalGame() {
       return;
     }
 
+    mobileDebug.record('Tile React pointerdown reached: draw pile');
     startTableDrag(event, {
       sourceType: 'drawPile',
       tileId: null,
@@ -177,6 +193,7 @@ export function LocalGame() {
       return;
     }
 
+    mobileDebug.record('Tile React pointerdown reached: discard');
     startTableDrag(event, {
       sourceType: 'previousDiscard',
       tileId: tile.id,
@@ -191,6 +208,7 @@ export function LocalGame() {
       return;
     }
 
+    mobileDebug.record('Tile React pointerdown reached: rack tile');
     startTableDrag(event, {
       sourceType: 'rackTile',
       tileId: tile.id,
@@ -203,7 +221,11 @@ export function LocalGame() {
   function startTableDrag(event: React.PointerEvent<HTMLButtonElement>, source: DraggedTile) {
     const start = { x: event.clientX, y: event.clientY };
 
-    event.currentTarget.setPointerCapture(event.pointerId);
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Safari can reject pointer capture after an interrupted touch; window listeners still receive the drag.
+    }
     dragSession.current = {
       pointerId: event.pointerId,
       source,
@@ -211,6 +233,7 @@ export function LocalGame() {
       originRect: event.currentTarget.getBoundingClientRect(),
       isActive: false,
     };
+    mobileDebug.record('Drag start reached: ' + source.sourceType);
     rackGeometryRef.current = getRackRowGeometries();
     window.addEventListener('pointermove', handlePointerMove, { passive: false });
     window.addEventListener('pointerup', handlePointerUp);
@@ -234,6 +257,7 @@ export function LocalGame() {
       dragSession.current = { ...session, isActive: true };
       setDragPreview(session.source);
       suppressClickRef.current = true;
+      mobileDebug.record('Drag threshold reached');
     }
 
     event.preventDefault();
@@ -265,6 +289,7 @@ export function LocalGame() {
     }, 0);
 
     const target = getDropTargetFromPoint({ x: event.clientX, y: event.clientY });
+    mobileDebug.record('Drop reached: ' + target.type);
     rackGeometryRef.current = null;
     const result = resolveTableDrop({
       state: localState.game,
@@ -282,7 +307,10 @@ export function LocalGame() {
     setDragTarget({ type: 'none' });
 
     if (!result.applied) {
+      mobileDebug.record('Lokal: Drop ungültig');
       dispatch({ type: 'setInvalidMelds', tileIds: result.invalidTileIds ?? [], message: result.message });
+    } else {
+      mobileDebug.record('Lokal: Drop ausgeführt');
     }
 
     runVisualMovement(result.movement, session.originRect, toRect, () => {
@@ -527,7 +555,7 @@ export function LocalGame() {
   }, []);
 
   return (
-    <div className="okey-page-shell okey-game-screen">
+    <div className="okey-page-shell okey-game-screen" onTouchStartCapture={reportTileTouchStart}>
       <div className="okey-game-topbar okey-local-game-topbar">
         <DifficultySelector
           value={localState.nextBotDifficulty}

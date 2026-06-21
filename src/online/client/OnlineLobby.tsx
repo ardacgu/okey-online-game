@@ -11,6 +11,7 @@ import {
 } from './online-auth-client';
 import { submitRoomRequestWithProfileSave } from './online-lobby-flow';
 import { formatOnlineErrorMessage } from './online-error-message';
+import { useMobileDebug } from '@/components/debug/use-mobile-debug';
 
 const profileRequestTimeoutMs = 900;
 
@@ -23,6 +24,12 @@ export function OnlineLobby() {
   const [busy, setBusy] = useState(false);
   const [pendingAction, setPendingAction] = useState<'create' | 'join' | null>(null);
   const displayNameDirtyRef = useRef(false);
+  const mobileDebug = useMobileDebug();
+  const { markMounted } = mobileDebug;
+
+  useEffect(() => {
+    markMounted('onlineLobby', 'OnlineLobby mounted: yes');
+  }, [markMounted]);
 
   useEffect(() => {
     let disposed = false;
@@ -63,15 +70,23 @@ export function OnlineLobby() {
   }, [profileNotice]);
 
   async function createRoom() {
+    mobileDebug.record('Create button React handler reached');
+    mobileDebug.record('Create room flow started');
     await run('create', async () => {
       const currentDisplayName = displayName.trim() || 'Spieler';
       const identity = await ensureOnlineIdentity(currentDisplayName);
       const data = await submitRoomRequestWithProfileSave({
-        requestRoom: () => fetch('/api/online/rooms', {
-          method: 'POST',
-          headers: onlineAuthHeaders(identity),
-          body: JSON.stringify({ displayName: currentDisplayName }),
-        }).then(readApiResponse<{ room: { roomCode: string } }>),
+        requestRoom: async () => {
+          mobileDebug.record('Create room request started');
+          const response = await fetch('/api/online/rooms', {
+            method: 'POST',
+            headers: onlineAuthHeaders(identity),
+            body: JSON.stringify({ displayName: currentDisplayName }),
+          });
+          const data = await readApiResponse<{ room: { roomCode: string } }>(response);
+          mobileDebug.record('Create room success');
+          return data;
+        },
         saveProfile: () => saveOnlineProfileBestEffort(identity, currentDisplayName),
         onProfileFailure: () => setProfileNotice('Name konnte nicht gespeichert werden. Das Spiel funktioniert trotzdem.'),
       });
@@ -80,15 +95,22 @@ export function OnlineLobby() {
   }
 
   async function joinRoom() {
+    mobileDebug.record('Lobby: Join-Room-Handler gestartet');
     await run('join', async () => {
       const currentDisplayName = displayName.trim() || 'Spieler';
       const identity = await ensureOnlineIdentity(currentDisplayName);
       const data = await submitRoomRequestWithProfileSave({
-        requestRoom: () => fetch('/api/online/rooms/join', {
-          method: 'POST',
-          headers: onlineAuthHeaders(identity),
-          body: JSON.stringify({ roomCode, displayName: currentDisplayName }),
-        }).then(readApiResponse<{ room: { roomCode: string } }>),
+        requestRoom: async () => {
+          mobileDebug.record('Lobby: Join-Room-Request gestartet');
+          const response = await fetch('/api/online/rooms/join', {
+            method: 'POST',
+            headers: onlineAuthHeaders(identity),
+            body: JSON.stringify({ roomCode, displayName: currentDisplayName }),
+          });
+          const data = await readApiResponse<{ room: { roomCode: string } }>(response);
+          mobileDebug.record('Lobby: Join-Room-Request erfolgreich');
+          return data;
+        },
         saveProfile: () => saveOnlineProfileBestEffort(identity, currentDisplayName),
         onProfileFailure: () => setProfileNotice('Name konnte nicht gespeichert werden. Das Spiel funktioniert trotzdem.'),
       });
@@ -104,6 +126,7 @@ export function OnlineLobby() {
     try {
       await action();
     } catch (error) {
+      mobileDebug.record((actionName === 'create' ? 'Create room error: ' : 'Join room error: ') + getErrorMessage(error));
       setMessage(formatOnlineErrorMessage(error, actionName === 'create' ? 'roomCreate' : 'roomJoin'));
     } finally {
       setBusy(false);
@@ -172,6 +195,10 @@ export function OnlineLobby() {
       </section>
     </main>
   );
+}
+
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : 'unbekannter Fehler';
 }
 
 async function readStoredProfile(identity: OnlineClientIdentity) {

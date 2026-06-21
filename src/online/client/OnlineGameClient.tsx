@@ -22,6 +22,7 @@ import {
 } from './online-table-drag';
 import { useOnlineRealtime } from './useOnlineRealtime';
 import { formatOnlineErrorMessage } from './online-error-message';
+import { useMobileDebug } from '@/components/debug/use-mobile-debug';
 
 type CommandType = 'drawFromPile' | 'takePreviousDiscard' | 'discardTile' | 'discardAndDeclareWin';
 
@@ -58,6 +59,12 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   const suppressClickRef = useRef(false);
   const turnTimerCommandRef = useRef<string | null>(null);
   const nowMs = useNowMs(250);
+  const mobileDebug = useMobileDebug();
+  const { markMounted } = mobileDebug;
+
+  useEffect(() => {
+    markMounted('onlineGame', 'OnlineGame mounted: yes');
+  }, [markMounted]);
 
   const applyGameView = useCallback((nextGame: PlayerGameViewResponse) => {
     setGame(nextGame);
@@ -252,6 +259,14 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
     action();
   }
 
+  function reportTileTouchStart(event: React.TouchEvent<HTMLElement>) {
+    const target = event.target as HTMLElement;
+
+    if (target.closest('[data-testid="tile-button"]')) {
+      mobileDebug.record('Tile touchstart reached');
+    }
+  }
+
   function drawFromPileAction() {
     void sendCommand('drawFromPile');
   }
@@ -285,6 +300,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
       return;
     }
 
+    mobileDebug.record('Online: Ziehstapel Pointerdown erkannt');
     startTableDrag(event, {
       sourceType: 'drawPile',
       tileId: null,
@@ -299,6 +315,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
       return;
     }
 
+    mobileDebug.record('Online: Ablagestein Pointerdown erkannt');
     startTableDrag(event, {
       sourceType: 'previousDiscard',
       tileId: tile.id,
@@ -313,6 +330,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
       return;
     }
 
+    mobileDebug.record('Online: Rack-Stein Pointerdown erkannt');
     startTableDrag(event, {
       sourceType: 'rackTile',
       tileId: tile.id,
@@ -335,6 +353,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
       start: { x: event.clientX, y: event.clientY },
       isActive: false,
     };
+    mobileDebug.record('Online: Drag-Start ' + source.sourceType);
     rackGeometryRef.current = getRackRowGeometries();
     window.addEventListener('pointermove', handlePointerMove, { passive: false });
     window.addEventListener('pointerup', handlePointerUp);
@@ -358,6 +377,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
       dragSession.current = { ...session, isActive: true };
       setDragPreview({ source: session.source, position: current });
       suppressClickRef.current = true;
+      mobileDebug.record('Online: Drag-Schwelle erreicht');
     }
 
     event.preventDefault();
@@ -393,6 +413,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
     }, 350);
 
     const target = getDropTargetFromPoint({ x: event.clientX, y: event.clientY });
+    mobileDebug.record('Online: Drop-Ziel ' + target.type);
     rackGeometryRef.current = null;
     setDragPreview(null);
     setDragTarget({ type: 'none' });
@@ -526,7 +547,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
 
   return (
     <main className="okey-page">
-      <section className="okey-page-shell okey-game-screen">
+      <section className="okey-page-shell okey-game-screen" onTouchStartCapture={reportTileTouchStart}>
         <div className="okey-game-topbar">
           <div className="flex min-w-0 items-center gap-2">
             <Link className="okey-button-ghost inline-flex min-h-9 items-center justify-center px-3 py-1.5 text-xs" href={game?.roomCode ? '/online/room/' + game.roomCode + '?view=lobby' : '/online'}>
@@ -811,12 +832,16 @@ function toRectLike(rect: DOMRect): RectLike {
 }
 
 function useNowMs(intervalMs: number): number {
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(0);
 
   useEffect(() => {
+    const initialTimerId = window.setTimeout(() => setNow(Date.now()), 0);
     const intervalId = window.setInterval(() => setNow(Date.now()), intervalMs);
 
-    return () => window.clearInterval(intervalId);
+    return () => {
+      window.clearTimeout(initialTimerId);
+      window.clearInterval(intervalId);
+    };
   }, [intervalMs]);
 
   return now;
