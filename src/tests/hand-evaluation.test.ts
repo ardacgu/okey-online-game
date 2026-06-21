@@ -54,10 +54,16 @@ describe('evaluateHandPotential', () => {
     expect(evaluation.nearGroupCount).toBeGreaterThan(0);
   });
 
-  it('counts pairs', () => {
-    const evaluation = evaluateHandPotential([t('black', 4, 1), t('black', 4, 2), t('red', 12)], okeyTile);
+  it('counts same-number different-color group potential', () => {
+    const evaluation = evaluateHandPotential([t('black', 4, 1), t('blue', 4, 1), t('red', 12)], okeyTile);
 
     expect(evaluation.pairCount).toBe(1);
+  });
+
+  it('does not count exact duplicates as group potential', () => {
+    const evaluation = evaluateHandPotential([t('black', 4, 1), t('black', 4, 2), t('red', 12)], okeyTile);
+
+    expect(evaluation.pairCount).toBe(0);
   });
 
   it('marks a standard winning hand', () => {

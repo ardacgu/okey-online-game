@@ -66,12 +66,12 @@ export function evaluateHandPotential(
   const okeyCount = hand.filter((tile) => isOkeyTile(tile, okeyTile)).length;
   const falseJokerCount = hand.filter(isFalseJoker).length;
   const completeMelds = findCompleteMelds(hand, okeyTile);
-  const pairKeys = countPairs(hand, okeyTile);
+  const pairKeys = countGroupPotentialPairs(hand, okeyTile);
   const nearRunKeys = countNearRuns(hand, okeyTile);
   const nearGroupKeys = countNearGroups(hand, okeyTile);
   const isWinning = isWinningShape(hand, okeyTile);
   const completeMeldTileIds = new Set(completeMelds.flatMap((meld) => meld.tileIds));
-  const pairTileIds = collectPairTileIds(hand, okeyTile);
+  const pairTileIds = collectGroupPotentialTileIds(hand, okeyTile);
   const nearTileIds = collectNearTileIds(hand, okeyTile);
   const tiles = hand.map((tile) =>
     evaluateTile(tile, {
@@ -188,8 +188,8 @@ function isWinningShape(hand: readonly Tile[], okeyTile: OkeyTile): boolean {
   }
 }
 
-function countPairs(hand: readonly Tile[], okeyTile: OkeyTile): number {
-  return countIdentityGroups(hand, okeyTile).filter((tiles) => tiles.length >= 2).length;
+function countGroupPotentialPairs(hand: readonly Tile[], okeyTile: OkeyTile): number {
+  return countGroupPotentialTilesByNumber(hand, okeyTile).length;
 }
 
 function countNearGroups(hand: readonly Tile[], okeyTile: OkeyTile): number {
@@ -218,8 +218,8 @@ function countNearRuns(hand: readonly Tile[], okeyTile: OkeyTile): number {
   return count;
 }
 
-function collectPairTileIds(hand: readonly Tile[], okeyTile: OkeyTile): ReadonlySet<string> {
-  return new Set(countIdentityGroups(hand, okeyTile).filter((tiles) => tiles.length >= 2).flat().map((tile) => tile.id));
+function collectGroupPotentialTileIds(hand: readonly Tile[], okeyTile: OkeyTile): ReadonlySet<string> {
+  return new Set(countGroupPotentialTilesByNumber(hand, okeyTile).flat().map((tile) => tile.id));
 }
 
 function collectNearTileIds(hand: readonly Tile[], okeyTile: OkeyTile): ReadonlySet<string> {
@@ -235,8 +235,8 @@ function collectNearTileIds(hand: readonly Tile[], okeyTile: OkeyTile): Readonly
       }
 
       const sameNumberDifferentColor = left.identity.number === right.identity.number && left.identity.color !== right.identity.color;
-      const sameColorNearNumber =
-        left.identity.color === right.identity.color && Math.abs(left.identity.number - right.identity.number) <= 2;
+      const distance = Math.abs(left.identity.number - right.identity.number);
+      const sameColorNearNumber = left.identity.color === right.identity.color && distance >= 1 && distance <= 2;
 
       if (sameNumberDifferentColor || sameColorNearNumber) {
         tileIds.add(left.tile.id);
@@ -248,8 +248,8 @@ function collectNearTileIds(hand: readonly Tile[], okeyTile: OkeyTile): Readonly
   return tileIds;
 }
 
-function countIdentityGroups(hand: readonly Tile[], okeyTile: OkeyTile): readonly Tile[][] {
-  const groups = new Map<string, Tile[]>();
+function countGroupPotentialTilesByNumber(hand: readonly Tile[], okeyTile: OkeyTile): readonly Tile[][] {
+  const groups = new Map<TileNumber, Map<TileColor, Tile[]>>();
 
   for (const tile of hand) {
     const identity = getEffectiveTileIdentity(tile, okeyTile);
@@ -258,11 +258,14 @@ function countIdentityGroups(hand: readonly Tile[], okeyTile: OkeyTile): readonl
       continue;
     }
 
-    const key = identity.color + ':' + identity.number;
-    groups.set(key, [...(groups.get(key) ?? []), tile]);
+    const colors = groups.get(identity.number) ?? new Map<TileColor, Tile[]>();
+    colors.set(identity.color, [...(colors.get(identity.color) ?? []), tile]);
+    groups.set(identity.number, colors);
   }
 
-  return [...groups.values()];
+  return [...groups.values()]
+    .filter((colors) => colors.size >= 2)
+    .map((colors) => [...colors.values()].map((tiles) => tiles[0]));
 }
 
 function naturalIdentities(hand: readonly Tile[], okeyTile: OkeyTile): Array<{ color: TileColor; number: TileNumber }> {

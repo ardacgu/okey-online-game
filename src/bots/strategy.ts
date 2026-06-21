@@ -16,6 +16,15 @@ export type BotDrawDecision = Readonly<{
   source: BotDrawSource;
   reason: string;
   visibleTileId: string | null;
+  bestDiscardTileId: string | null;
+}>;
+
+export type BotTakeDiscardOutcome = Readonly<{
+  scoreAfterBestDiscard: number;
+  improvementAfterDiscard: number;
+  bestDiscardTileId: string;
+  wouldDiscardTakenTile: boolean;
+  isWinningAfterDiscard: boolean;
 }>;
 
 export type BotDiscardCandidate = Readonly<{
@@ -65,30 +74,94 @@ export function chooseDrawSource(view: BotGameView, difficulty: BotDifficulty = 
   const visibleDiscard = view.previousDiscard.topTile;
 
   if (!visibleDiscard || view.phase !== 'waitingForDraw') {
-    return { source: 'drawPile', reason: 'no-visible-discard', visibleTileId: null };
+    return { source: 'drawPile', reason: 'no-visible-discard', visibleTileId: null, bestDiscardTileId: null };
   }
 
-  const current = evaluateHandPotential(view.self.hand, view.okeyTile);
-  const withDiscard = evaluateHandPotential([...view.self.hand, visibleDiscard], view.okeyTile);
-  const improvement = withDiscard.score - current.score;
+  const outcome = evaluateTakeDiscardOutcome(view.self.hand, visibleDiscard, view.okeyTile);
+
+  if (outcome.wouldDiscardTakenTile) {
+    return {
+      source: 'drawPile',
+      reason: 'visible-discard-would-be-discarded',
+      visibleTileId: visibleDiscard.id,
+      bestDiscardTileId: outcome.bestDiscardTileId,
+    };
+  }
+
+  if (!outcome.isWinningAfterDiscard && outcome.improvementAfterDiscard <= 0) {
+    return {
+      source: 'drawPile',
+      reason: 'visible-discard-no-net-improvement',
+      visibleTileId: visibleDiscard.id,
+      bestDiscardTileId: outcome.bestDiscardTileId,
+    };
+  }
 
   if (difficulty === 'easy') {
-    return random() < 0.25
-      ? { source: 'previousDiscard', reason: 'easy-random-visible-tile', visibleTileId: visibleDiscard.id }
-      : { source: 'drawPile', reason: 'easy-prefers-hidden-pile', visibleTileId: visibleDiscard.id };
+    if (outcome.isWinningAfterDiscard || outcome.improvementAfterDiscard >= 14 || random() < 0.25) {
+      return {
+        source: 'previousDiscard',
+        reason: outcome.isWinningAfterDiscard || outcome.improvementAfterDiscard >= 14
+          ? 'easy-obvious-visible-improvement'
+          : 'easy-random-real-improvement',
+        visibleTileId: visibleDiscard.id,
+        bestDiscardTileId: outcome.bestDiscardTileId,
+      };
+    }
+
+    return {
+      source: 'drawPile',
+      reason: 'easy-prefers-hidden-pile',
+      visibleTileId: visibleDiscard.id,
+      bestDiscardTileId: outcome.bestDiscardTileId,
+    };
   }
 
   const threshold = difficulty === 'hard' ? 5 : 14;
 
-  if (withDiscard.isWinning || improvement >= threshold) {
+  if (outcome.isWinningAfterDiscard || outcome.improvementAfterDiscard >= threshold) {
     return {
       source: 'previousDiscard',
-      reason: withDiscard.isWinning ? 'visible-discard-can-complete-win' : 'visible-discard-improves-hand',
+      reason: outcome.isWinningAfterDiscard ? 'visible-discard-can-complete-win' : 'visible-discard-improves-hand',
       visibleTileId: visibleDiscard.id,
+      bestDiscardTileId: outcome.bestDiscardTileId,
     };
   }
 
-  return { source: 'drawPile', reason: 'visible-discard-not-worth-taking', visibleTileId: visibleDiscard.id };
+  return {
+    source: 'drawPile',
+    reason: 'visible-discard-not-worth-taking',
+    visibleTileId: visibleDiscard.id,
+    bestDiscardTileId: outcome.bestDiscardTileId,
+  };
+}
+
+export function evaluateTakeDiscardOutcome(
+  hand: readonly Tile[],
+  visibleDiscard: Tile,
+  okeyTile: GameState['okeyTile'],
+): BotTakeDiscardOutcome {
+  const current = evaluateHandPotential(hand, okeyTile);
+  const afterTake = [...hand, visibleDiscard];
+  const candidates = afterTake.map((tile) => {
+    const remaining = afterTake.filter((candidate) => candidate.id !== tile.id);
+    const evaluation = evaluateHandPotential(remaining, okeyTile);
+
+    return { tileId: tile.id, evaluation };
+  });
+  const bestScore = Math.max(...candidates.map((candidate) => candidate.evaluation.score));
+  const bestCandidate = candidates
+    .filter((candidate) => candidate.evaluation.score === bestScore)
+    .sort((left, right) => left.tileId.localeCompare(right.tileId))[0];
+  const takenCandidate = candidates.find((candidate) => candidate.tileId === visibleDiscard.id);
+
+  return {
+    scoreAfterBestDiscard: bestCandidate.evaluation.score,
+    improvementAfterDiscard: bestCandidate.evaluation.score - current.score,
+    bestDiscardTileId: bestCandidate.tileId,
+    wouldDiscardTakenTile: takenCandidate?.evaluation.score === bestScore,
+    isWinningAfterDiscard: bestCandidate.evaluation.isWinning,
+  };
 }
 
 export function rankDiscardCandidates(
@@ -179,9 +252,14 @@ export function executeBotTurn(state: GameState, botPlayerId: string = state.act
 
   const discardView = createBotGameView(nextState, botPlayerId);
   afterDraw = evaluateHandPotential(discardView.self.hand, discardView.okeyTile);
-  const winningDiscard = discardView.self.hand.find((tile) => shouldDeclareWinAfterDiscard(discardView, tile.id));
+  const takenDiscardId = draw?.source === 'previousDiscard' ? draw.visibleTileId : null;
+  const winningDiscard = discardView.self.hand.find((tile) => tile.id !== takenDiscardId && shouldDeclareWinAfterDiscard(discardView, tile.id));
   const candidates = rankDiscardCandidates(discardView, activePlayer.botDifficulty, random);
-  const tileId = winningDiscard?.id ?? candidates[0]?.tileId;
+  const simulatedDiscard = draw?.source === 'previousDiscard'
+    ? candidates.find((candidate) => candidate.tileId === draw.bestDiscardTileId)
+    : null;
+  const legalCandidates = takenDiscardId ? candidates.filter((candidate) => candidate.tileId !== takenDiscardId) : candidates;
+  const tileId = winningDiscard?.id ?? simulatedDiscard?.tileId ?? legalCandidates[0]?.tileId;
 
   if (!tileId) {
     throw new InvalidGameActionError('Bot player has no tile to discard.');

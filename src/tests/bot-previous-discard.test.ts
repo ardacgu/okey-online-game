@@ -104,7 +104,7 @@ describe('bot previous-discard decisions', () => {
     expect(getPlayerHand(result.state, 'bot-right').some((tile) => tile.id.startsWith(helpfulDiscard().id))).toBe(false);
   });
 
-  it('makes easy bot draw choices reproducible through injected random', () => {
+  it('lets easy take an obviously helpful previous discard at every random value', () => {
     const state = createControlledBotState({
       activeBotId: 'bot-left',
       difficulty: 'easy',
@@ -114,9 +114,9 @@ describe('bot previous-discard decisions', () => {
     const view = createBotGameView(state, 'bot-left');
 
     expect(chooseDrawSource(view, 'easy', () => 0).source).toBe('previousDiscard');
-    expect(chooseDrawSource(view, 'easy', () => 0.99).source).toBe('drawPile');
+    expect(chooseDrawSource(view, 'easy', () => 0.99).source).toBe('previousDiscard');
     expect(executeBotTurn(state, 'bot-left', { random: () => 0 }).decision.draw?.source).toBe('previousDiscard');
-    expect(executeBotTurn(state, 'bot-left', { random: () => 0.99 }).decision.draw?.source).toBe('drawPile');
+    expect(executeBotTurn(state, 'bot-left', { random: () => 0.99 }).decision.draw?.source).toBe('previousDiscard');
   });
 
   it('uses chooseDrawSource-compatible decisions before executing regular engine actions', () => {

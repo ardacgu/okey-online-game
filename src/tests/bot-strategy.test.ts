@@ -27,10 +27,10 @@ describe('bot strategy', () => {
     expect(chooseDrawSource(view, 'easy', () => 0).source).toBe('previousDiscard');
   });
 
-  it('easy draw choices can ignore the visible discard randomly', () => {
+  it('easy takes an obviously useful visible discard regardless of random choice', () => {
     const view = createViewAfterFirstDiscard();
 
-    expect(chooseDrawSource(view, 'easy', () => 0.9).source).toBe('drawPile');
+    expect(chooseDrawSource(view, 'easy', () => 0.9).source).toBe('previousDiscard');
   });
 
   it('medium strategy returns a legal draw source', () => {
