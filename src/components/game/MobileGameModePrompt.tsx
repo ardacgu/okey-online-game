@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { requestMobileGameMode, type ScreenOrientationTarget } from '@/lib/mobile-game-mode';
 
 type MobileGameModePromptProps = Readonly<{
@@ -11,6 +11,8 @@ export function MobileGameModePrompt({ gameRootRef }: MobileGameModePromptProps)
   const [isTouchMobile, setIsTouchMobile] = useState(false);
   const [isLandscape, setIsLandscape] = useState(false);
   const [isActive, setIsActive] = useState(false);
+  const scrollPositionRef = useRef<{ x: number; y: number } | null>(null);
+  const isModeActiveRef = useRef(false);
 
   useEffect(() => {
     const gameRoot = gameRootRef.current;
@@ -30,8 +32,13 @@ export function MobileGameModePrompt({ gameRootRef }: MobileGameModePromptProps)
       touchQuery.removeEventListener('change', update);
       landscapeQuery.removeEventListener('change', update);
       document.removeEventListener('fullscreenchange', update);
+      document.documentElement.classList.remove('is-mobile-game-mode');
       document.body.classList.remove('is-mobile-game-mode');
       gameRoot?.classList.remove('is-mobile-game-mode');
+
+      if (isModeActiveRef.current && scrollPositionRef.current) {
+        window.scrollTo(scrollPositionRef.current.x, scrollPositionRef.current.y);
+      }
     };
   }, [gameRootRef]);
 
@@ -41,6 +48,17 @@ export function MobileGameModePrompt({ gameRootRef }: MobileGameModePromptProps)
 
   const startGameMode = () => {
     const root = gameRootRef.current;
+
+    if (!isModeActiveRef.current) {
+      scrollPositionRef.current = { x: window.scrollX, y: window.scrollY };
+      isModeActiveRef.current = true;
+    }
+
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+    root?.scrollTo(0, 0);
+    document.documentElement.classList.add('is-mobile-game-mode');
     document.body.classList.add('is-mobile-game-mode');
     root?.classList.add('is-mobile-game-mode');
     setIsActive(true);
