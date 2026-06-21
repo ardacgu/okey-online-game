@@ -35,7 +35,11 @@ export function TileRack({ tiles, selectedTileId, disabled, invalidTileIds = [],
     }
 
     draggedTileId.current = tileId;
-    event.currentTarget.setPointerCapture(event.pointerId);
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Touch browsers can reject pointer capture after a cancelled gesture.
+    }
   };
 
   const handlePointerEnter = (_event: React.PointerEvent<HTMLButtonElement>, targetTileId: string) => {

@@ -51,7 +51,9 @@ import { TileBack } from './TileBack';
 import { TileRack } from './TileRack';
 import { TileView } from './TileView';
 import { WinDialog } from './WinDialog';
+import { MobileGameModePrompt } from './MobileGameModePrompt';
 import { useMobileDebug } from '@/components/debug/use-mobile-debug';
+import { setTileDragging } from '@/lib/mobile-game-mode';
 
 type SortMode = LocalSortMode;
 
@@ -118,6 +120,7 @@ export function LocalGame() {
   const [visualMovement, setVisualMovement] = useState<VisualMovement | null>(null);
   const [botThinking, setBotThinking] = useState<LocalBotThinkingTimer | null>(null);
   const dragSession = useRef<DragSession | null>(null);
+  const gameRootRef = useRef<HTMLDivElement | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
   const rackGeometryRef = useRef<RackRowGeometry[] | null>(null);
   const rafRef = useRef<number | null>(null);
@@ -255,6 +258,7 @@ export function LocalGame() {
 
     if (!session.isActive) {
       dragSession.current = { ...session, isActive: true };
+      setTileDragging(true, document.body, gameRootRef.current);
       setDragPreview(session.source);
       suppressClickRef.current = true;
       mobileDebug.record('Drag threshold reached');
@@ -303,6 +307,7 @@ export function LocalGame() {
     const toRect = targetRect ? createCenteredMovementRect(targetRect, session.originRect) : session.originRect;
 
     dragSession.current = null;
+    setTileDragging(false, document.body, gameRootRef.current);
     setDragPreview(null);
     setDragTarget({ type: 'none' });
 
@@ -333,6 +338,7 @@ export function LocalGame() {
   function cancelDrag() {
     cleanupPointerListeners();
     dragSession.current = null;
+    setTileDragging(false, document.body, gameRootRef.current);
     rackGeometryRef.current = null;
     setDragPreview(null);
     setDragTarget({ type: 'none' });
@@ -555,7 +561,8 @@ export function LocalGame() {
   }, []);
 
   return (
-    <div className="okey-page-shell okey-game-screen" onTouchStartCapture={reportTileTouchStart}>
+    <div ref={gameRootRef} className="okey-page-shell okey-game-screen" onTouchStartCapture={reportTileTouchStart}>
+      <MobileGameModePrompt gameRootRef={gameRootRef} />
       <div className="okey-game-topbar okey-local-game-topbar">
         <DifficultySelector
           value={localState.nextBotDifficulty}

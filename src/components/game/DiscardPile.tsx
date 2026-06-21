@@ -31,7 +31,7 @@ export function DiscardPile({ tiles, compact = false, stableSize = false, intera
           data-testid="table-take-discard"
           data-drag-source="previousDiscard"
           data-tile-id={topTile.id}
-          className="rounded-lg touch-none outline-none transition hover:-translate-y-1 focus-visible:ring-4 focus-visible:ring-[#20b9a7]/35 disabled:cursor-not-allowed disabled:opacity-55"
+          className="okey-draggable-source rounded-lg touch-none outline-none transition hover:-translate-y-1 focus-visible:ring-4 focus-visible:ring-[#20b9a7]/35 disabled:cursor-not-allowed disabled:opacity-55"
           disabled={disabled}
           onClick={onTakeTop}
           onKeyDown={(event) => {

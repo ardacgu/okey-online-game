@@ -51,7 +51,7 @@ export function TileView({
       type="button"
       data-testid="tile-button"
       data-tile-id={tile.id}
-      className={[baseClass, stateClass, disabledClass, draggable ? 'touch-none active:scale-95' : '', colorClass].join(' ')}
+      className={[baseClass, stateClass, disabledClass, draggable ? 'okey-draggable-tile touch-none active:scale-95' : '', colorClass].join(' ')}
       aria-label={getTileLabel(tile)}
       aria-pressed={selected}
       disabled={disabled}

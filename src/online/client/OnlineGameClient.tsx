@@ -10,6 +10,7 @@ import { GameTable } from '@/components/game/GameTable';
 import { TileRack } from '@/components/game/TileRack';
 import { TileView } from '@/components/game/TileView';
 import { WinDialog } from '@/components/game/WinDialog';
+import { MobileGameModePrompt } from '@/components/game/MobileGameModePrompt';
 import type { GameState, Player, Tile } from '@/types/game';
 import type { PlayerGameView, PlayerGameViewResponse, PrivatePlayerView } from '../domain/types';
 import { onlineAuthHeaders, readOnlineIdentity, type OnlineClientIdentity } from './online-auth-client';
@@ -23,6 +24,7 @@ import {
 import { useOnlineRealtime } from './useOnlineRealtime';
 import { formatOnlineErrorMessage } from './online-error-message';
 import { useMobileDebug } from '@/components/debug/use-mobile-debug';
+import { setTileDragging } from '@/lib/mobile-game-mode';
 
 type CommandType = 'drawFromPile' | 'takePreviousDiscard' | 'discardTile' | 'discardAndDeclareWin';
 
@@ -53,6 +55,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   const [dragTarget, setDragTarget] = useState<TableDropTarget>({ type: 'none' });
   const [dragPreview, setDragPreview] = useState<DragPreviewState | null>(null);
   const dragSession = useRef<DragSession | null>(null);
+  const gameRootRef = useRef<HTMLElement | null>(null);
   const rackGeometryRef = useRef<RackRowGeometry[] | null>(null);
   const deferredGameRef = useRef<PlayerGameViewResponse | null>(null);
   const commandInFlightRef = useRef(false);
@@ -375,6 +378,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
 
     if (!session.isActive) {
       dragSession.current = { ...session, isActive: true };
+      setTileDragging(true, document.body, gameRootRef.current);
       setDragPreview({ source: session.source, position: current });
       suppressClickRef.current = true;
       mobileDebug.record('Online: Drag-Schwelle erreicht');
@@ -397,6 +401,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
 
     cleanupPointerListeners();
     dragSession.current = null;
+    setTileDragging(false, document.body, gameRootRef.current);
 
     if (!session.isActive) {
       rackGeometryRef.current = null;
@@ -484,6 +489,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   function handlePointerCancel() {
     cleanupPointerListeners();
     dragSession.current = null;
+    setTileDragging(false, document.body, gameRootRef.current);
     rackGeometryRef.current = null;
     setDragPreview(null);
     setDragTarget({ type: 'none' });
@@ -538,8 +544,11 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   }
 
   useEffect(() => {
+    const gameRoot = gameRootRef.current;
+
     return () => {
       cleanupPointerListeners();
+      setTileDragging(false, document.body, gameRoot);
     };
   // Pointer cleanup must run on unmount for whichever drag handler instance registered listeners.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -547,7 +556,8 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
 
   return (
     <main className="okey-page">
-      <section className="okey-page-shell okey-game-screen" onTouchStartCapture={reportTileTouchStart}>
+      <section ref={gameRootRef} className="okey-page-shell okey-game-screen" onTouchStartCapture={reportTileTouchStart}>
+        <MobileGameModePrompt gameRootRef={gameRootRef} />
         <div className="okey-game-topbar">
           <div className="flex min-w-0 items-center gap-2">
             <Link className="okey-button-ghost inline-flex min-h-9 items-center justify-center px-3 py-1.5 text-xs" href={game?.roomCode ? '/online/room/' + game.roomCode + '?view=lobby' : '/online'}>
@@ -779,6 +789,10 @@ function getRackLayoutStorageKey(gameId: string, selfPlayerId: string): string {
 }
 
 function scrollWindowForDrag(position: PointerPosition): boolean {
+  if (document.body.classList.contains('is-mobile-game-mode')) {
+    return false;
+  }
+
   const edgeSize = 96;
   const maxStep = 180;
   const rackRow = document.querySelector<HTMLElement>('[data-rack-row]');
