@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { de } from '@/i18n/de';
+import { LocalGameLaunchButton } from '@/components/game/LocalGameLaunchButton';
 
 export default function Home() {
   return (
@@ -14,12 +15,7 @@ export default function Home() {
             Online-Runden.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Link
-              className="okey-button inline-flex items-center justify-center px-5 py-3 text-sm"
-              href="/play/local"
-            >
-              {de.common.localGameLink}
-            </Link>
+            <LocalGameLaunchButton />
             <Link
               className="okey-button-secondary inline-flex items-center justify-center px-5 py-3 text-sm"
               href="/online"

@@ -6,8 +6,9 @@ import { TileView } from './TileView';
 import { getOkeyLabel } from '@/lib/tile-format';
 import { de } from '@/i18n/de';
 import { getRelativeTablePositions } from '@/game-engine';
+import { MobileGameTable } from './MobileGameTable';
 
-type GameTableProps = Readonly<{
+export type GameTableProps = Readonly<{
   state: GameState;
   humanPlayer: Player;
   sortedHumanTiles: readonly Tile[];
@@ -28,6 +29,7 @@ type GameTableProps = Readonly<{
   onStartDrawDrag: (event: React.PointerEvent<HTMLButtonElement>) => void;
   onStartDiscardDrag: (event: React.PointerEvent<HTMLButtonElement>, tile: Tile) => void;
   activeDropTarget: TableDropTarget;
+  mobileLandscapeMode?: boolean;
 }>;
 
 export function GameTable({
@@ -51,7 +53,35 @@ export function GameTable({
   onStartDrawDrag,
   onStartDiscardDrag,
   activeDropTarget = { type: 'none' },
+  mobileLandscapeMode = false,
 }: GameTableProps) {
+  if (mobileLandscapeMode) {
+    return (
+      <MobileGameTable
+        state={state}
+        humanPlayer={humanPlayer}
+        sortedHumanTiles={sortedHumanTiles}
+        selectedTileId={selectedTileId}
+        humanRack={humanRack}
+        botThinkingPlayerId={botThinkingPlayerId}
+        botThinkingDurationMs={botThinkingDurationMs}
+        humanTimerPlayerId={humanTimerPlayerId}
+        humanTimerDurationMs={humanTimerDurationMs}
+        humanTimerRemainingMs={humanTimerRemainingMs}
+        canDraw={canDraw}
+        canTakeDiscard={canTakeDiscard}
+        canDropRackTile={canDropRackTile}
+        stableDiscardSize={stableDiscardSize}
+        previousPlayerId={previousPlayerId}
+        onDraw={onDraw}
+        onTakeDiscard={onTakeDiscard}
+        onStartDrawDrag={onStartDrawDrag}
+        onStartDiscardDrag={onStartDiscardDrag}
+        activeDropTarget={activeDropTarget}
+      />
+    );
+  }
+
   const { left: leftPlayer, top: topPlayer, right: rightPlayer } = getRelativeTablePositions(state.players, humanPlayer.id);
 
   return (

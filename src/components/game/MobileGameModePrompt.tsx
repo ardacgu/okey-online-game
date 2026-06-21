@@ -1,13 +1,15 @@
 'use client';
 
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { requestMobileGameMode, type ScreenOrientationTarget } from '@/lib/mobile-game-mode';
 
 type MobileGameModePromptProps = Readonly<{
   gameRootRef: RefObject<HTMLElement | null>;
+  onModeChange?: (active: boolean) => void;
+  autoStart?: boolean;
 }>;
 
-export function MobileGameModePrompt({ gameRootRef }: MobileGameModePromptProps) {
+export function MobileGameModePrompt({ gameRootRef, onModeChange, autoStart = false }: MobileGameModePromptProps) {
   const [isTouchMobile, setIsTouchMobile] = useState(false);
   const [isLandscape, setIsLandscape] = useState(false);
   const [isActive, setIsActive] = useState(false);
@@ -35,18 +37,19 @@ export function MobileGameModePrompt({ gameRootRef }: MobileGameModePromptProps)
       document.documentElement.classList.remove('is-mobile-game-mode');
       document.body.classList.remove('is-mobile-game-mode');
       gameRoot?.classList.remove('is-mobile-game-mode');
+      onModeChange?.(false);
 
       if (isModeActiveRef.current && scrollPositionRef.current) {
         window.scrollTo(scrollPositionRef.current.x, scrollPositionRef.current.y);
       }
     };
-  }, [gameRootRef]);
+  }, [gameRootRef, onModeChange]);
 
-  if (!isTouchMobile) {
-    return null;
-  }
+  useEffect(() => {
+    onModeChange?.(isActive && isTouchMobile && isLandscape);
+  }, [isActive, isLandscape, isTouchMobile, onModeChange]);
 
-  const startGameMode = () => {
+  const startGameMode = useCallback(() => {
     const root = gameRootRef.current;
 
     if (!isModeActiveRef.current) {
@@ -64,7 +67,17 @@ export function MobileGameModePrompt({ gameRootRef }: MobileGameModePromptProps)
     setIsActive(true);
     const orientation = (window.screen as unknown as { orientation?: ScreenOrientationTarget }).orientation;
     void requestMobileGameMode(root, orientation);
-  };
+  }, [gameRootRef]);
+
+  useEffect(() => {
+    if (autoStart && isTouchMobile && !isModeActiveRef.current) {
+      startGameMode();
+    }
+  }, [autoStart, isTouchMobile, startGameMode]);
+
+  if (!isTouchMobile) {
+    return null;
+  }
 
   if (isActive && isLandscape) {
     return null;

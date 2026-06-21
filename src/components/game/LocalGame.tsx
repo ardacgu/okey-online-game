@@ -53,7 +53,7 @@ import { TileView } from './TileView';
 import { WinDialog } from './WinDialog';
 import { MobileGameModePrompt } from './MobileGameModePrompt';
 import { useMobileDebug } from '@/components/debug/use-mobile-debug';
-import { setTileDragging } from '@/lib/mobile-game-mode';
+import { LOCAL_MOBILE_GAME_MODE_INTENT, setTileDragging } from '@/lib/mobile-game-mode';
 
 type SortMode = LocalSortMode;
 
@@ -119,6 +119,24 @@ export function LocalGame() {
   const [dragPreview, setDragPreview] = useState<DraggedTile | null>(null);
   const [visualMovement, setVisualMovement] = useState<VisualMovement | null>(null);
   const [botThinking, setBotThinking] = useState<LocalBotThinkingTimer | null>(null);
+  const [mobileLandscapeMode, setMobileLandscapeMode] = useState(false);
+  const [autoStartMobileMode] = useState(() => {
+    if (typeof window === 'undefined') {
+      return false;
+    }
+
+    try {
+      const shouldStart = window.sessionStorage.getItem(LOCAL_MOBILE_GAME_MODE_INTENT) === '1';
+
+      if (shouldStart) {
+        window.sessionStorage.removeItem(LOCAL_MOBILE_GAME_MODE_INTENT);
+      }
+
+      return shouldStart;
+    } catch {
+      return false;
+    }
+  });
   const dragSession = useRef<DragSession | null>(null);
   const gameRootRef = useRef<HTMLDivElement | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
@@ -136,6 +154,7 @@ export function LocalGame() {
   useEffect(() => {
     markMounted('localGame', 'LocalGame mounted: yes');
   }, [markMounted]);
+
   const humanPlayer = localState.game.players.find((player) => !player.isBot) ?? localState.game.players[0];
   const activePlayer = localState.game.players.find((player) => player.id === localState.game.activePlayerId);
   const sortedHumanTiles = useMemo(() => getRackTiles(createRackLayout(humanPlayer.hand, localState.rackLayout), humanPlayer.hand).flat().filter(isTile), [
@@ -562,7 +581,7 @@ export function LocalGame() {
 
   return (
     <div ref={gameRootRef} className="okey-page-shell okey-game-screen" onTouchStartCapture={reportTileTouchStart}>
-      <MobileGameModePrompt gameRootRef={gameRootRef} />
+      <MobileGameModePrompt gameRootRef={gameRootRef} onModeChange={setMobileLandscapeMode} autoStart={autoStartMobileMode} />
       <div className="okey-game-topbar okey-local-game-topbar">
         <DifficultySelector
           value={localState.nextBotDifficulty}
@@ -599,6 +618,7 @@ export function LocalGame() {
           onStartDrawDrag={startDrawPileDrag}
           onStartDiscardDrag={startPreviousDiscardDrag}
           activeDropTarget={dragTarget}
+          mobileLandscapeMode={mobileLandscapeMode}
           humanRack={
             <TileRack
               tiles={sortedHumanTiles}

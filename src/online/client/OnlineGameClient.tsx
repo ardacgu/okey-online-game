@@ -54,6 +54,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   const [dismissedWinGameId, setDismissedWinGameId] = useState<string | null>(null);
   const [dragTarget, setDragTarget] = useState<TableDropTarget>({ type: 'none' });
   const [dragPreview, setDragPreview] = useState<DragPreviewState | null>(null);
+  const [mobileLandscapeMode, setMobileLandscapeMode] = useState(false);
   const dragSession = useRef<DragSession | null>(null);
   const gameRootRef = useRef<HTMLElement | null>(null);
   const rackGeometryRef = useRef<RackRowGeometry[] | null>(null);
@@ -557,7 +558,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   return (
     <main className="okey-page">
       <section ref={gameRootRef} className="okey-page-shell okey-game-screen" onTouchStartCapture={reportTileTouchStart}>
-        <MobileGameModePrompt gameRootRef={gameRootRef} />
+        <MobileGameModePrompt gameRootRef={gameRootRef} onModeChange={setMobileLandscapeMode} />
         <div className="okey-game-topbar">
           <div className="flex min-w-0 items-center gap-2">
             <Link className="okey-button-ghost inline-flex min-h-9 items-center justify-center px-3 py-1.5 text-xs" href={game?.roomCode ? '/online/room/' + game.roomCode + '?view=lobby' : '/online'}>
@@ -622,6 +623,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
               onStartDrawDrag={startDrawPileDrag}
               onStartDiscardDrag={startPreviousDiscardDrag}
               activeDropTarget={dragTarget}
+              mobileLandscapeMode={mobileLandscapeMode}
               humanRack={
                 <TileRack
                   tiles={self.hand}

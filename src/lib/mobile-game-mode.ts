@@ -6,6 +6,12 @@ export type ScreenOrientationTarget = Readonly<{
   lock?: (orientation: 'landscape') => Promise<unknown> | unknown;
 }>;
 
+export const LOCAL_MOBILE_GAME_MODE_INTENT = 'okey:start-mobile-game-mode=local';
+
+export function isTouchMobileGameViewport(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia('(pointer: coarse) and (max-width: 900px)').matches;
+}
+
 export async function requestMobileGameMode(
   fullscreenTarget: FullscreenTarget | null,
   orientation: ScreenOrientationTarget | null | undefined,
