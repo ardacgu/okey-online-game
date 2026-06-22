@@ -26,6 +26,54 @@ describe('evaluateHandPotential', () => {
     expect(evaluation.completeMelds.some((meld) => meld.type === 'group')).toBe(true);
   });
 
+  it('selects only one complete meld when candidate melds overlap', () => {
+    const overlapping = evaluateHandPotential([t('blue', 5), t('blue', 6), t('blue', 7), t('blue', 8)], okeyTile);
+    const separate = evaluateHandPotential(
+      [t('red', 1), t('red', 2), t('red', 3), t('blue', 8), t('blue', 9), t('blue', 10)],
+      okeyTile,
+    );
+
+    expect(overlapping.completeMelds).toHaveLength(1);
+    expect(overlapping.completeMelds[0].size).toBe(4);
+    expect(separate.completeMelds).toHaveLength(2);
+    expect(separate.score).toBeGreaterThan(overlapping.score);
+  });
+
+  it('keeps a complete run stronger than a partial run', () => {
+    const partial = evaluateHandPotential([t('blue', 5), t('blue', 6)], okeyTile);
+    const complete = evaluateHandPotential([t('blue', 5), t('blue', 6), t('blue', 7)], okeyTile);
+
+    expect(partial.nearRunCount).toBe(1);
+    expect(complete.completeMelds.some((meld) => meld.type === 'run')).toBe(true);
+    expect(complete.score).toBeGreaterThan(partial.score);
+  });
+
+  it('values a longer complete run more than a shorter complete run', () => {
+    const shortRun = evaluateHandPotential([t('blue', 5), t('blue', 6), t('blue', 7)], okeyTile);
+    const longRun = evaluateHandPotential([t('blue', 5), t('blue', 6), t('blue', 7), t('blue', 8), t('blue', 9)], okeyTile);
+
+    expect(longRun.completeMelds.some((meld) => meld.type === 'run' && meld.size === 5)).toBe(true);
+    expect(longRun.score).toBeGreaterThan(shortRun.score);
+  });
+
+  it('keeps a complete group stronger than a two-color group potential', () => {
+    const partial = evaluateHandPotential([t('red', 7), t('blue', 7)], okeyTile);
+    const complete = evaluateHandPotential([t('red', 7), t('blue', 7), t('black', 7)], okeyTile);
+
+    expect(partial.pairCount).toBe(1);
+    expect(partial.nearGroupCount).toBe(1);
+    expect(complete.completeMelds.some((meld) => meld.type === 'group')).toBe(true);
+    expect(complete.score).toBeGreaterThan(partial.score);
+  });
+
+  it('does not let an exact duplicate extend a complete group', () => {
+    const evaluation = evaluateHandPotential([t('red', 7, 1), t('blue', 7), t('black', 7), t('red', 7, 2)], okeyTile);
+
+    expect(evaluation.completeMelds).toHaveLength(1);
+    expect(evaluation.completeMelds[0].size).toBe(3);
+    expect(evaluation.tiles.find((tile) => tile.tileId === 'tile-red-7-2')?.reasons).not.toContain('complete-meld');
+  });
+
   it('gives true okey tiles a high retention score', () => {
     const okey = t('red', 6);
     const evaluation = evaluateHandPotential([okey, t('blue', 2), t('yellow', 11)], okeyTile);

@@ -39,9 +39,32 @@ describe('bot hand evaluation', () => {
     const before = evaluateHandPotential([blueEleven, blueTwelve, unrelated], okeyTile);
     const after = evaluateHandPotential([blueEleven, blueTwelve, unrelated, blueThirteen], okeyTile);
 
-    expect(after.nearRunCount).toBeGreaterThan(before.nearRunCount);
+    expect(before.nearRunCount).toBeGreaterThan(0);
+    expect(after.completeMelds.some((meld) => meld.type === 'run')).toBe(true);
     expect(after.score).toBeGreaterThan(before.score);
     expect(chooseDrawSource(view([blueEleven, blueTwelve, unrelated], blueThirteen), 'medium').source).toBe('previousDiscard');
+  });
+
+  it('takes a visible tile that completes a real meld', () => {
+    const redFive = tile('red', 5, 'red-5');
+    const redSix = tile('red', 6, 'red-6');
+    const redSeven = tile('red', 7, 'red-7');
+    const unrelated = tile('blue', 1, 'blue-1');
+
+    expect(chooseDrawSource(view([redFive, redSix, unrelated], redSeven), 'medium').source).toBe('previousDiscard');
+  });
+
+  it('does not treat overlapping run candidates as a medium-strength improvement', () => {
+    const redFive = tile('red', 5, 'red-5');
+    const redSix = tile('red', 6, 'red-6');
+    const duplicateRedSix = tile('red', 6, 'red-6-copy');
+    const redSeven = tile('red', 7, 'red-7');
+    const redEight = tile('red', 8, 'red-8');
+    const unrelated = tile('blue', 1, 'blue-1');
+    const outcome = evaluateTakeDiscardOutcome([redFive, redSix, redSeven, redEight, unrelated], duplicateRedSix, okeyTile);
+
+    expect(outcome.improvementAfterDiscard).toBeLessThan(14);
+    expect(chooseDrawSource(view([redFive, redSix, redSeven, redEight, unrelated], duplicateRedSix), 'medium').source).toBe('drawPile');
   });
 
   it('rejects a visible tile when the simulated best discard is the tile just taken', () => {
@@ -67,25 +90,25 @@ describe('bot hand evaluation', () => {
   });
 
   it('lets hard take a smaller real improvement that medium rejects', () => {
-    const blueNine = tile('blue', 9, 'blue-9');
     const blueEleven = tile('blue', 11, 'blue-11');
     const blueTwelve = tile('blue', 12, 'blue-12');
+    const redEleven = tile('red', 11, 'red-11');
     const unrelated = tile('red', 1, 'unrelated');
-    const outcome = evaluateTakeDiscardOutcome([blueEleven, blueTwelve, unrelated], blueNine, okeyTile);
+    const outcome = evaluateTakeDiscardOutcome([blueEleven, blueTwelve, unrelated], redEleven, okeyTile);
 
     expect(outcome.improvementAfterDiscard).toBeGreaterThanOrEqual(5);
     expect(outcome.improvementAfterDiscard).toBeLessThan(14);
-    expect(outcome.bestDiscardTileId).toBe(unrelated.id);
-    expect(chooseDrawSource(view([blueEleven, blueTwelve, unrelated], blueNine), 'medium').source).toBe('drawPile');
-    expect(chooseDrawSource(view([blueEleven, blueTwelve, unrelated], blueNine), 'hard').source).toBe('previousDiscard');
+    expect(outcome.bestDiscardTileId).not.toBe(redEleven.id);
+    expect(chooseDrawSource(view([blueEleven, blueTwelve, unrelated], redEleven), 'medium').source).toBe('drawPile');
+    expect(chooseDrawSource(view([blueEleven, blueTwelve, unrelated], redEleven), 'hard').source).toBe('previousDiscard');
   });
 
   it('lets easy use randomness only after a smaller real improvement survives the simulation', () => {
-    const blueNine = tile('blue', 9, 'blue-9');
     const blueEleven = tile('blue', 11, 'blue-11');
     const blueTwelve = tile('blue', 12, 'blue-12');
+    const redEleven = tile('red', 11, 'red-11');
     const unrelated = tile('red', 1, 'unrelated');
-    const botView = view([blueEleven, blueTwelve, unrelated], blueNine);
+    const botView = view([blueEleven, blueTwelve, unrelated], redEleven);
 
     expect(chooseDrawSource(botView, 'easy', () => 0).source).toBe('previousDiscard');
     expect(chooseDrawSource(botView, 'easy', () => 0.99).source).toBe('drawPile');
