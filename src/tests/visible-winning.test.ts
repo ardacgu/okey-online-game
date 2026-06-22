@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   InvalidVisibleWinningArrangementError,
   createInitialGameState,
+  createTileSet,
   discardTileAndDeclareVisibleWin,
   validateVisibleWinningArrangement,
 } from '@/game-engine';
@@ -151,7 +152,7 @@ describe('discardTileAndDeclareVisibleWin', () => {
   it('finishes the match for a valid visible win', () => {
     const discard = tile('yellow', 13, 1, 'final-discard');
     const state = createWinState([...winningHand, discard]);
-    const nextState = discardTileAndDeclareVisibleWin(state, 'human', discard.id, winningLayout());
+    const nextState = discardTileAndDeclareVisibleWin(state, 'human', lastHumanTileId(state), winningLayout());
 
     expect(nextState.status).toBe('finished');
     expect(nextState.result?.winnerId).toBe('human');
@@ -163,7 +164,7 @@ describe('discardTileAndDeclareVisibleWin', () => {
     const state = createWinState([...winningHand, discard]);
     const originalHand = state.players.find((player) => player.id === 'human')?.hand.map((candidate) => candidate.id);
 
-    expect(() => discardTileAndDeclareVisibleWin(state, 'human', discard.id, createRackLayout(winningHand))).toThrow(
+    expect(() => discardTileAndDeclareVisibleWin(state, 'human', lastHumanTileId(state), createRackLayout(winningHand))).toThrow(
       InvalidVisibleWinningArrangementError,
     );
     expect(state.status).toBe('active');
@@ -174,13 +175,10 @@ describe('discardTileAndDeclareVisibleWin', () => {
 
 function createWinState(hand: readonly Tile[]): GameState {
   const state = createInitialGameState({ random: () => 0.42 });
-  const indicatorTile: IndicatorTile = {
-    id: 'test-indicator-red-5',
-    kind: 'number',
-    color: 'red',
-    number: 5,
-    copy: 1,
-  };
+  const tiles = createTileSet();
+  const indicatorTile = findCanonicalTile(tiles, tile('red', 5)) as IndicatorTile;
+  const normalizedHand = hand.map((candidate) => findCanonicalTile(tiles, candidate));
+  const assignedTileIds = new Set([indicatorTile.id, ...normalizedHand.map((candidate) => candidate.id)]);
 
   return {
     ...state,
@@ -189,10 +187,35 @@ function createWinState(hand: readonly Tile[]): GameState {
     activePlayerId: 'human',
     indicatorTile,
     okeyTile: redSixOkey,
-    players: state.players.map((player) => (player.id === 'human' ? { ...player, hand } : { ...player, hand: [] })),
-    drawPile: [],
+    players: state.players.map((player) => (player.id === 'human' ? { ...player, hand: normalizedHand } : { ...player, hand: [] })),
+    drawPile: tiles.filter((candidate) => !assignedTileIds.has(candidate.id)),
     discardPiles: Object.fromEntries(state.players.map((player) => [player.id, []])),
     result: null,
     finishReason: null,
   };
+}
+
+function findCanonicalTile(tiles: readonly Tile[], candidate: Tile): Tile {
+  const matchingTile = tiles.find(
+    (tile) =>
+      tile.kind === candidate.kind &&
+      tile.copy === candidate.copy &&
+      (tile.kind !== 'number' || (candidate.kind === 'number' && tile.color === candidate.color && tile.number === candidate.number)),
+  );
+
+  if (!matchingTile) {
+    throw new Error('Missing canonical tile for test fixture.');
+  }
+
+  return matchingTile;
+}
+
+function lastHumanTileId(state: GameState): string {
+  const tileId = state.players.find((player) => player.id === 'human')?.hand.at(-1)?.id;
+
+  if (!tileId) {
+    throw new Error('Missing final human tile in test state.');
+  }
+
+  return tileId;
 }

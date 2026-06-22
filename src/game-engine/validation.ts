@@ -1,9 +1,12 @@
 import { TILE_COLORS, type GamePhase, type GameState, type GameStatus, type Tile } from '@/types/game';
 import { InvalidGameStateError } from './errors';
 import { calculateOkeyTile } from './okey';
+import { createTileSet } from './tiles';
 
 const validPhases = new Set<GamePhase>(['waitingForDraw', 'waitingForDiscard', 'finished']);
 const validStatuses = new Set<GameStatus>(['active', 'finished']);
+const expectedTileIds = new Set(createTileSet().map((tile) => tile.id));
+const expectedTileCount = expectedTileIds.size;
 
 export function validateGameState(state: GameState): void {
   assertExactlyFourPlayers(state);
@@ -14,7 +17,7 @@ export function validateGameState(state: GameState): void {
   assertValidTurnAndRevision(state);
   assertDiscardPilesBelongToPlayers(state);
   assertValidIndicatorAndOkey(state);
-  assertUniqueTilesAcrossState(state);
+  assertCompleteTileInventory(state);
   assertTraceableHandSizes(state);
 }
 
@@ -102,14 +105,18 @@ function assertValidIndicatorAndOkey(state: GameState): void {
   }
 }
 
-function assertUniqueTilesAcrossState(state: GameState): void {
+function assertCompleteTileInventory(state: GameState): void {
   const locations = new Map<string, string>();
   const addTile = (tile: Tile, location: string) => {
+    if (!expectedTileIds.has(tile.id)) {
+      throw new InvalidGameStateError('Unknown tile "' + tile.id + '" at ' + location + '.');
+    }
+
     const existingLocation = locations.get(tile.id);
 
     if (existingLocation) {
       throw new InvalidGameStateError(
-        'Tile "' + tile.id + '" appears in multiple locations: ' + existingLocation + ' and ' + location + '.',
+        'Duplicate tile "' + tile.id + '" appears in multiple locations: ' + existingLocation + ' and ' + location + '.',
       );
     }
 
@@ -123,6 +130,18 @@ function assertUniqueTilesAcrossState(state: GameState): void {
     player.hand.forEach((tile, index) => addTile(tile, 'hand[' + player.id + '][' + index + ']'));
     (state.discardPiles[player.id] ?? []).forEach((tile, index) =>
       addTile(tile, 'discardPile[' + player.id + '][' + index + ']'),
+    );
+  }
+
+  for (const tileId of expectedTileIds) {
+    if (!locations.has(tileId)) {
+      throw new InvalidGameStateError('Missing tile "' + tileId + '" from the game state inventory.');
+    }
+  }
+
+  if (locations.size !== expectedTileCount) {
+    throw new InvalidGameStateError(
+      'Invalid tile inventory count: expected ' + expectedTileCount + ', received ' + locations.size + '.',
     );
   }
 }

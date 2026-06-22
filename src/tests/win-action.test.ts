@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   InvalidGameActionError,
   createInitialGameState,
+  createTileSet,
   discardTile,
   discardTileAndDeclareWin,
   drawTileFromPile,
@@ -43,8 +44,8 @@ function createSevenPairsFourteen(): readonly Tile[] {
     tile('black', 3, 2),
     tile('yellow', 4, 1),
     tile('yellow', 4, 2),
-    tile('red', 5, 1),
-    tile('red', 5, 2),
+    tile('yellow', 5, 1),
+    tile('yellow', 5, 2),
     tile('blue', 8, 1),
     tile('blue', 8, 2),
     tile('black', 9, 1),
@@ -54,47 +55,72 @@ function createSevenPairsFourteen(): readonly Tile[] {
 
 function createWinState(hand: readonly Tile[]): GameState {
   const state = createInitialGameState({ random: () => 0.42 });
-  const human = state.players.find((player) => player.id === 'human');
-
-  if (!human) {
-    throw new Error('Missing human player.');
-  }
+  const tiles = createTileSet();
+  const indicatorTile = findCanonicalTile(tiles, tile('red', 5)) as Extract<Tile, { kind: 'number' }>;
+  const normalizedHand = hand.map((candidate) => findCanonicalTile(tiles, candidate));
+  const assignedTileIds = new Set([indicatorTile.id, ...normalizedHand.map((candidate) => candidate.id)]);
 
   return {
     ...state,
     phase: 'waitingForDiscard',
     status: 'active',
     activePlayerId: 'human',
-    indicatorTile: tile('red', 5, 1, 'indicator-red-5') as Extract<Tile, { kind: 'number' }>,
+    indicatorTile,
     okeyTile: redSixOkey,
     players: state.players.map((player) =>
-      player.id === 'human' ? { ...player, hand } : { ...player, hand: [] },
+      player.id === 'human' ? { ...player, hand: normalizedHand } : { ...player, hand: [] },
     ),
-    drawPile: [],
+    drawPile: tiles.filter((candidate) => !assignedTileIds.has(candidate.id)),
     discardPiles: Object.fromEntries(state.players.map((player) => [player.id, []])),
     result: null,
     finishReason: null,
   };
 }
 
+function findCanonicalTile(tiles: readonly Tile[], candidate: Tile): Tile {
+  const matchingTile = tiles.find(
+    (tile) =>
+      tile.kind === candidate.kind &&
+      tile.copy === candidate.copy &&
+      (tile.kind !== 'number' || (candidate.kind === 'number' && tile.color === candidate.color && tile.number === candidate.number)),
+  );
+
+  if (!matchingTile) {
+    throw new Error('Missing canonical tile for test fixture.');
+  }
+
+  return matchingTile;
+}
+
+function lastHumanTileId(state: GameState): string {
+  const tileId = state.players.find((player) => player.id === 'human')?.hand.at(-1)?.id;
+
+  if (!tileId) {
+    throw new Error('Missing final human tile in test state.');
+  }
+
+  return tileId;
+}
+
 describe('discardTileAndDeclareWin', () => {
   it('declares a standard win', () => {
     const discard = tile('yellow', 13, 1, 'discard-yellow-13');
     const state = createWinState([...createWinningFourteen(), discard]);
-    const nextState = discardTileAndDeclareWin(state, 'human', discard.id);
+    const discardId = lastHumanTileId(state);
+    const nextState = discardTileAndDeclareWin(state, 'human', discardId);
 
     expect(nextState.status).toBe('finished');
     expect(nextState.result?.winnerId).toBe('human');
     expect(nextState.result?.winType).toBe('standard');
     expect(nextState.result?.arrangement).toBeTruthy();
-    expect(nextState.result?.finalDiscardTile.id).toBe(discard.id);
+    expect(nextState.result?.finalDiscardTile.id).toBe(discardId);
   });
 
   it('rejects seven pairs in the active standard mode', () => {
     const discard = tile('yellow', 13, 1, 'discard-seven-pairs');
     const state = createWinState([...createSevenPairsFourteen(), discard]);
 
-    expect(() => discardTileAndDeclareWin(state, 'human', discard.id)).toThrow(InvalidGameActionError);
+    expect(() => discardTileAndDeclareWin(state, 'human', lastHumanTileId(state))).toThrow(InvalidGameActionError);
   });
 
   it('records a win by discarding a real Okey', () => {
@@ -110,11 +136,13 @@ describe('discardTileAndDeclareWin', () => {
     const state = createWinState([...createWinningFourteen(), discard]);
     const wrongPhase = { ...state, phase: 'waitingForDraw' as const };
     const invalidHand = createWinState([...createWinningFourteen().slice(0, 13), tile('yellow', 12), discard]);
+    const discardId = lastHumanTileId(state);
+    const invalidDiscardId = lastHumanTileId(invalidHand);
 
-    expect(() => discardTileAndDeclareWin(state, 'opponent-left', discard.id)).toThrow(InvalidGameActionError);
-    expect(() => discardTileAndDeclareWin(wrongPhase, 'human', discard.id)).toThrow(InvalidGameActionError);
+    expect(() => discardTileAndDeclareWin(state, 'opponent-left', discardId)).toThrow(InvalidGameActionError);
+    expect(() => discardTileAndDeclareWin(wrongPhase, 'human', discardId)).toThrow(InvalidGameActionError);
     expect(() => discardTileAndDeclareWin(state, 'human', 'missing-tile')).toThrow();
-    expect(() => discardTileAndDeclareWin(invalidHand, 'human', discard.id)).toThrow(InvalidGameActionError);
+    expect(() => discardTileAndDeclareWin(invalidHand, 'human', invalidDiscardId)).toThrow(InvalidGameActionError);
   });
 
   it('does not mutate input state on failure and blocks actions after a win', () => {
@@ -122,10 +150,11 @@ describe('discardTileAndDeclareWin', () => {
     const invalidHand = createWinState([...createWinningFourteen().slice(0, 13), tile('yellow', 12), discard]);
     const originalIds = invalidHand.players.find((player) => player.id === 'human')?.hand.map((tile) => tile.id);
 
-    expect(() => discardTileAndDeclareWin(invalidHand, 'human', discard.id)).toThrow(InvalidGameActionError);
+    expect(() => discardTileAndDeclareWin(invalidHand, 'human', lastHumanTileId(invalidHand))).toThrow(InvalidGameActionError);
     expect(invalidHand.players.find((player) => player.id === 'human')?.hand.map((tile) => tile.id)).toEqual(originalIds);
 
-    const wonState = discardTileAndDeclareWin(createWinState([...createWinningFourteen(), discard]), 'human', discard.id);
+    const winningState = createWinState([...createWinningFourteen(), discard]);
+    const wonState = discardTileAndDeclareWin(winningState, 'human', lastHumanTileId(winningState));
     expect(() => drawTileFromPile(wonState, 'human')).toThrow(InvalidGameActionError);
     expect(() => discardTile(wonState, 'human', wonState.players[0].hand[0].id)).toThrow(InvalidGameActionError);
   });

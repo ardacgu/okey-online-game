@@ -3,6 +3,7 @@ import { OnlineGameService } from '@/online/application/online-game-service';
 import { ONLINE_BOT_TURN_MS, ONLINE_HUMAN_TURN_MS } from '@/online/domain/turn-timer';
 import type { OnlineGameCommand, OnlinePlayerIdentity, OnlineTurnTimerCommand, PlayerGameViewResponse } from '@/online/domain/types';
 import { InMemoryOnlineGameRepository } from '@/online/repository/in-memory-online-game-repository';
+import { createTileSet } from '@/game-engine';
 import type { Tile, TileColor, TileNumber } from '@/types/game';
 import { createRackLayout, removeTileFromRack } from '@/lib/rack-layout';
 
@@ -114,6 +115,21 @@ function createWinningRackLayoutWithSlots(hand: readonly Tile[]) {
 
 function tile(color: TileColor, number: TileNumber, copy = 1, id = 'online-win-' + color + '-' + number + '-' + copy): Tile {
   return { id, kind: 'number', color, number, copy: copy as 1 | 2 };
+}
+
+function findCanonicalTile(tiles: readonly Tile[], candidate: Tile): Tile {
+  const matchingTile = tiles.find(
+    (tile) =>
+      tile.kind === candidate.kind &&
+      tile.copy === candidate.copy &&
+      (tile.kind !== 'number' || (candidate.kind === 'number' && tile.color === candidate.color && tile.number === candidate.number)),
+  );
+
+  if (!matchingTile) {
+    throw new Error('Missing canonical tile for test fixture.');
+  }
+
+  return matchingTile;
 }
 
 describe('online room service', () => {
@@ -363,18 +379,26 @@ describe('online game commands', () => {
     }
 
     const winningHand = createStandardWinTestHand();
+    const tiles = createTileSet();
+    const indicatorTile = findCanonicalTile(tiles, tile('red', 5)) as Extract<Tile, { kind: 'number' }>;
+    const normalizedWinningHand = winningHand.map((candidate) => findCanonicalTile(tiles, candidate));
+    const assignedTileIds = new Set([indicatorTile.id, ...normalizedWinningHand.map((candidate) => candidate.id)]);
     const winningState: typeof session.state = {
       ...session.state,
       phase: 'waitingForDiscard',
       activePlayerId: 'p1',
-      indicatorTile: { id: 'online-winning-indicator', kind: 'number', color: 'red', number: 5, copy: 1 },
+      indicatorTile,
       okeyTile: { color: 'red', number: 6 },
-      players: session.state.players.map((player) => (player.id === 'p1' ? { ...player, hand: winningHand } : player)),
+      players: session.state.players.map((player) =>
+        player.id === 'p1' ? { ...player, hand: normalizedWinningHand } : { ...player, hand: [] },
+      ),
+      drawPile: tiles.filter((candidate) => !assignedTileIds.has(candidate.id)),
+      discardPiles: Object.fromEntries(session.state.players.map((player) => [player.id, []])),
     };
     await repository.saveGame({ ...session, state: winningState }, null);
 
     const winningView = await service.getPlayerGameView(game.gameId, players[0]);
-    const discardedTile = winningHand.at(-1);
+    const discardedTile = normalizedWinningHand.at(-1);
 
     if (!discardedTile) {
       throw new Error('Missing winning discard tile.');
@@ -388,7 +412,7 @@ describe('online game commands', () => {
         expectedVersion: winningView.version,
         type: 'discardAndDeclareWin',
         tileId: discardedTile.id,
-        visibleArrangement: removeTileFromRack(createWinningRackLayoutWithSlots(winningHand), discardedTile.id),
+        visibleArrangement: removeTileFromRack(createWinningRackLayoutWithSlots(normalizedWinningHand), discardedTile.id),
       },
       players[0],
     );

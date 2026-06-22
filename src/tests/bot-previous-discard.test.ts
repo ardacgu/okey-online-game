@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { chooseDrawSource, executeBotTurn } from '@/bots/strategy';
 import { createBotGameView } from '@/bots/views';
-import { getTakeablePreviousDiscard } from '@/game-engine';
+import { createTileSet, getTakeablePreviousDiscard } from '@/game-engine';
 import { createInitialGameState } from '@/game-engine/state';
 import { createBotMovementSequence } from '@/lib/table-interaction';
 import type { BotDifficulty, GameState, IndicatorTile, NormalTile, Player, Tile, TileColor, TileNumber } from '@/types/game';
@@ -228,8 +228,39 @@ function createControlledBotState(
     random: () => 0.5,
   });
   const previousPlayerId = previousSeatId(options.activeBotId);
-  const indicatorTile: IndicatorTile = t('red', 5, 'indicator');
-  const drawPile = [t('yellow', 1, 'draw-1'), t('black', 12, 'draw-2'), t('blue', 4, 'draw-3')];
+  const availableTiles = createTileSet();
+  const takeMatchingTile = (candidate: NormalTile): NormalTile => {
+    const tileIndex = availableTiles.findIndex(
+      (tile) => tile.kind === 'number' && tile.color === candidate.color && tile.number === candidate.number,
+    );
+    const tile = availableTiles.splice(tileIndex, 1)[0];
+
+    if (!tile || tile.kind !== 'number') {
+      throw new Error('Missing canonical tile for controlled bot test state.');
+    }
+
+    return tile;
+  };
+  const indicatorTile = takeMatchingTile(normalTile('red', 5)) as IndicatorTile;
+  const activeHandTiles = activeHand().map(takeMatchingTile);
+  const previousDiscard = options.previousDiscard ? takeMatchingTile(options.previousDiscard) : null;
+  const discardPiles = Object.fromEntries(
+    createBotPlayers(options.difficulty).map((player) => {
+      if (player.id === previousPlayerId) {
+        return [player.id, previousDiscard ? [previousDiscard] : []];
+      }
+
+      if (player.id !== options.activeBotId) {
+        return [player.id, [takeMatchingTile(options.otherDiscard)]];
+      }
+
+      return [player.id, []];
+    }),
+  );
+  const players = createBotPlayers(options.difficulty).map((player) => ({
+    ...player,
+    hand: player.id === options.activeBotId ? activeHandTiles : availableTiles.splice(0, 14),
+  }));
 
   return {
     ...base,
@@ -239,30 +270,15 @@ function createControlledBotState(
     startingPlayerId: 'bot-bottom',
     indicatorTile,
     okeyTile: { color: 'red', number: 6 },
-    drawPile,
-    players: createBotPlayers(options.difficulty).map((player) => ({
-      ...player,
-      hand: player.id === options.activeBotId ? activeHand() : opponentHand(player.id),
-    })),
-    discardPiles: Object.fromEntries(
-      createBotPlayers(options.difficulty).map((player) => {
-        if (player.id === previousPlayerId) {
-          return [player.id, options.previousDiscard ? [options.previousDiscard] : []];
-        }
-
-        if (player.id !== options.activeBotId) {
-          return [player.id, [copyTile(options.otherDiscard, player.id)]];
-        }
-
-        return [player.id, []];
-      }),
-    ),
+    drawPile: availableTiles,
+    players,
+    discardPiles,
     finishReason: null,
     result: null,
     lastAction: {
       type: 'discardTile',
       playerId: previousPlayerId,
-      tileId: options.previousDiscard?.id ?? null,
+      tileId: previousDiscard?.id ?? null,
       turnNumber: 7,
       message: 'Controlled bot test state.',
     },
@@ -287,38 +303,34 @@ function previousSeatId(playerId: SeatId): SeatId {
   return order[(index + order.length - 1) % order.length];
 }
 
-function activeHand(): readonly Tile[] {
+function activeHand(): readonly NormalTile[] {
   return [
-    t('red', 1, 'active-1'),
-    t('red', 2, 'active-2'),
-    t('blue', 5, 'active-3'),
-    t('black', 7, 'active-4'),
-    t('yellow', 9, 'active-5'),
-    t('blue', 11, 'active-6'),
-    t('black', 3, 'active-7'),
-    t('yellow', 4, 'active-8'),
-    t('blue', 8, 'active-9'),
-    t('black', 10, 'active-10'),
-    t('blue', 12, 'active-11'),
-    t('black', 1, 'active-12'),
-    t('yellow', 6, 'active-13'),
+    normalTile('red', 1),
+    normalTile('red', 2),
+    normalTile('blue', 5),
+    normalTile('black', 7),
+    normalTile('yellow', 9),
+    normalTile('blue', 11),
+    normalTile('black', 3),
+    normalTile('yellow', 4),
+    normalTile('blue', 8),
+    normalTile('black', 10),
+    normalTile('blue', 12),
+    normalTile('black', 1),
+    normalTile('yellow', 6),
   ];
 }
 
-function opponentHand(playerId: string): readonly Tile[] {
-  return Array.from({ length: 14 }, (_, index) => t('black', ((index % 13) + 1) as TileNumber, playerId + '-hand-' + index));
-}
-
 function helpfulDiscard(): NormalTile {
-  return t('red', 3, 'helpful-discard');
+  return normalTile('red', 3);
 }
 
 function uselessDiscard(): NormalTile {
-  return t('black', 13, 'useless-discard');
+  return normalTile('black', 13);
 }
 
 function temptingOtherDiscard(): NormalTile {
-  return t('red', 4, 'tempting-other-discard');
+  return normalTile('red', 4);
 }
 
 function getPlayerHand(state: GameState, playerId: string): readonly Tile[] {
@@ -349,10 +361,6 @@ function countTileLocations(state: GameState, tileId: string): number {
   ].filter((tile) => tile.id === tileId).length;
 }
 
-function copyTile(tile: NormalTile, suffix: string): NormalTile {
-  return { ...tile, id: tile.id + '-' + suffix };
-}
-
-function t(color: TileColor, number: TileNumber, id: string): NormalTile {
-  return { id, kind: 'number', color, number, copy: 1 };
+function normalTile(color: TileColor, number: TileNumber, copy: 1 | 2 = 1): NormalTile {
+  return { id: color + '-' + number + '-' + copy, kind: 'number', color, number, copy };
 }

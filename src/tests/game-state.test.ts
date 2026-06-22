@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   InvalidGameActionError,
-  InvalidGameStateError,
   createInitialGameState,
   discardTile,
   drawTileFromPile,
@@ -133,7 +132,14 @@ describe('drawTileFromPile', () => {
 
   it('finishes the game when the draw pile is empty', () => {
     const state = createStateAfterFirstDiscard();
-    const emptyDrawPileState = { ...state, drawPile: [] };
+    const emptyDrawPileState = {
+      ...state,
+      drawPile: [],
+      discardPiles: {
+        ...state.discardPiles,
+        [state.activePlayerId]: [...(state.discardPiles[state.activePlayerId] ?? []), ...state.drawPile],
+      },
+    };
     const nextState = drawTileFromPile(emptyDrawPileState, state.activePlayerId);
 
     expect(nextState.status).toBe('finished');
@@ -161,6 +167,12 @@ describe('takePreviousDiscard', () => {
     const state = createInitialGameState({ random: createSeededRandom() });
     const previousPlayerId = getPreviousPlayerId(state.players, 'human');
     const [leftTopDiscard, buriedLeftDiscard, ...drawPile] = state.drawPile;
+    const humanTileMovedToDiscard = state.players.find((player) => player.id === 'human')?.hand.at(-1);
+
+    if (!leftTopDiscard || !buriedLeftDiscard || !humanTileMovedToDiscard) {
+      throw new Error('Missing tiles for controlled discard test state.');
+    }
+
     const controlledState = {
       ...state,
       activePlayerId: 'human',
@@ -168,6 +180,7 @@ describe('takePreviousDiscard', () => {
       drawPile,
       discardPiles: {
         ...state.discardPiles,
+        human: [humanTileMovedToDiscard],
         [previousPlayerId]: [buriedLeftDiscard, leftTopDiscard],
       },
       players: state.players.map((player) => (player.id === 'human' ? { ...player, hand: player.hand.slice(0, 14) } : player)),
@@ -190,6 +203,7 @@ describe('takePreviousDiscard', () => {
     const previousPlayerId = getPreviousPlayerId(state.players, state.activePlayerId);
     const stateWithoutPreviousDiscard = {
       ...state,
+      drawPile: [...state.discardPiles[previousPlayerId], ...state.drawPile],
       discardPiles: {
         ...state.discardPiles,
         [previousPlayerId]: [],
@@ -241,13 +255,36 @@ describe('discardTile', () => {
 
   it('rejects actions after the game is finished', () => {
     const state = createStateAfterFirstDiscard();
-    const finishedState = drawTileFromPile({ ...state, drawPile: [] }, state.activePlayerId);
+    const finishedState = drawTileFromPile(
+      {
+        ...state,
+        drawPile: [],
+        discardPiles: {
+          ...state.discardPiles,
+          [state.activePlayerId]: [...(state.discardPiles[state.activePlayerId] ?? []), ...state.drawPile],
+        },
+      },
+      state.activePlayerId,
+    );
 
     expect(() => drawTileFromPile(finishedState, finishedState.activePlayerId)).toThrow(InvalidGameActionError);
   });
 });
 
 describe('validateGameState', () => {
+  it('counts the separately stored indicator as part of the complete tile inventory', () => {
+    const state = createInitialGameState({ random: createSeededRandom() });
+    const playableTileIds = [
+      ...state.players.flatMap((player) => player.hand.map((tile) => tile.id)),
+      ...state.drawPile.map((tile) => tile.id),
+      ...Object.values(state.discardPiles).flatMap((pile) => pile.map((tile) => tile.id)),
+    ];
+
+    expect(playableTileIds).toHaveLength(105);
+    expect(playableTileIds).not.toContain(state.indicatorTile.id);
+    expect(() => validateGameState(state)).not.toThrow();
+  });
+
   it('keeps tile IDs unique after multiple actions', () => {
     const state = createStateAfterFirstDiscard();
     const afterDraw = drawTileFromPile(state, state.activePlayerId);
@@ -268,7 +305,7 @@ describe('validateGameState', () => {
       ),
     };
 
-    expect(() => validateGameState(corruptedState)).toThrow(InvalidGameStateError);
+    expect(() => validateGameState(corruptedState)).toThrow(/duplicate tile/i);
   });
 
   it('detects a tile in multiple locations', () => {
@@ -278,6 +315,33 @@ describe('validateGameState', () => {
       drawPile: [state.players[0].hand[0], ...state.drawPile],
     };
 
-    expect(() => validateGameState(corruptedState)).toThrow(InvalidGameStateError);
+    expect(() => validateGameState(corruptedState)).toThrow(/duplicate tile/i);
+  });
+
+  it('detects a missing tile ID', () => {
+    const state = createInitialGameState({ random: createSeededRandom() });
+    const corruptedState = {
+      ...state,
+      drawPile: state.drawPile.slice(1),
+    };
+
+    expect(() => validateGameState(corruptedState)).toThrow(/missing tile/i);
+  });
+
+  it('detects an unknown tile ID', () => {
+    const state = createInitialGameState({ random: createSeededRandom() });
+    const unknownTile = {
+      id: 'unknown-tile',
+      kind: 'number' as const,
+      color: 'red' as const,
+      number: 1 as const,
+      copy: 1 as const,
+    };
+    const corruptedState = {
+      ...state,
+      drawPile: [...state.drawPile, unknownTile],
+    };
+
+    expect(() => validateGameState(corruptedState)).toThrow(/unknown tile/i);
   });
 });

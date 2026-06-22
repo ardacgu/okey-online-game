@@ -8,7 +8,7 @@ import {
   type TableDropTarget,
 } from '@/lib/table-interaction';
 import { createRackLayout, getRackTileIds, moveTileInRack, type RackLayout } from '@/lib/rack-layout';
-import { createInitialGameState, discardTile, getPreviousPlayerId } from '@/game-engine';
+import { createInitialGameState, createTileSet, discardTile, getPreviousPlayerId } from '@/game-engine';
 import type { GameState, IndicatorTile, Tile, TileColor, TileNumber } from '@/types/game';
 
 function createSeededRandom(seed = 7272) {
@@ -403,13 +403,10 @@ describe('table interaction logic', () => {
 
 function createStateWithHand(hand: readonly Tile[]): GameState {
   const game = createInitialGameState({ random: createSeededRandom() });
-  const indicatorTile: IndicatorTile = {
-    id: 'test-indicator-red-5',
-    kind: 'number',
-    color: 'red',
-    number: 5,
-    copy: 1,
-  };
+  const tiles = createTileSet();
+  const indicatorTile = findCanonicalTile(tiles, t('red', 5)) as IndicatorTile;
+  const normalizedHand = hand.map((candidate) => findCanonicalTile(tiles, candidate));
+  const assignedTileIds = new Set([indicatorTile.id, ...normalizedHand.map((candidate) => candidate.id)]);
 
   return {
     ...game,
@@ -417,8 +414,25 @@ function createStateWithHand(hand: readonly Tile[]): GameState {
     activePlayerId: 'human',
     indicatorTile,
     okeyTile: { color: 'red', number: 6 },
-    players: game.players.map((player) => (player.id === 'human' ? { ...player, hand } : player)),
+    players: game.players.map((player) => (player.id === 'human' ? { ...player, hand: normalizedHand } : { ...player, hand: [] })),
+    drawPile: tiles.filter((candidate) => !assignedTileIds.has(candidate.id)),
+    discardPiles: Object.fromEntries(game.players.map((player) => [player.id, []])),
   };
+}
+
+function findCanonicalTile(tiles: readonly Tile[], candidate: Tile): Tile {
+  const matchingTile = tiles.find(
+    (tile) =>
+      tile.kind === candidate.kind &&
+      tile.copy === candidate.copy &&
+      (tile.kind !== 'number' || (candidate.kind === 'number' && tile.color === candidate.color && tile.number === candidate.number)),
+  );
+
+  if (!matchingTile) {
+    throw new Error('Missing canonical tile for test fixture.');
+  }
+
+  return matchingTile;
 }
 
 function createStandardWinTestHand(): readonly Tile[] {
