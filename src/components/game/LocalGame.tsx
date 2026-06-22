@@ -5,6 +5,7 @@ import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { executeDevelopmentTurn } from '@/bots/development-turn';
 import { executeBotTurn, type BotTurnDecision, type ExecutedBotTurn } from '@/bots/strategy';
 import { de } from '@/i18n/de';
+import { appendBotDebugLog, createBotDebugLogEntry, type BotDebugLogEntry } from '@/lib/bot-debug';
 import {
   createInitialGameState,
   discardTile,
@@ -48,6 +49,7 @@ import {
   type TileMovement,
 } from '@/lib/table-interaction';
 import { GameControls } from './GameControls';
+import { BotDebugOverlay } from './BotDebugOverlay';
 import { GameMessage } from './GameMessage';
 import { GameTable } from './GameTable';
 import { TileBack } from './TileBack';
@@ -116,12 +118,13 @@ type VisualMovement = Readonly<{
   phase: 'start' | 'moving';
 }>;
 
-export function LocalGame() {
+export function LocalGame({ botDebugEnabled = false }: Readonly<{ botDebugEnabled?: boolean }>) {
   const [localState, dispatch] = useReducer(localGameReducer, undefined, createLocalGamePlaceholderState);
   const [dragTarget, setDragTarget] = useState<TableDropTarget>({ type: 'none' });
   const [dragPreview, setDragPreview] = useState<DraggedTile | null>(null);
   const [visualMovement, setVisualMovement] = useState<VisualMovement | null>(null);
   const [botThinking, setBotThinking] = useState<LocalBotThinkingTimer | null>(null);
+  const [botDebugLog, setBotDebugLog] = useState<readonly BotDebugLogEntry[]>([]);
   const [mobileLandscapeMode, setMobileLandscapeMode] = useState(false);
   const [autoStartMobileMode] = useState(() => {
     if (typeof window === 'undefined') {
@@ -179,6 +182,9 @@ export function LocalGame() {
       cancelDrag();
       clearRuntimeEffects();
       clearLocalGameSession(window.sessionStorage);
+      if (botDebugEnabled) {
+        setBotDebugLog([]);
+      }
     }
 
     dispatch(action);
@@ -476,6 +482,11 @@ export function LocalGame() {
       preparedBotTurnRef.current = null;
       const result = preparedResult ?? executeBotTurn(previousState, timer.playerId);
 
+      if (botDebugEnabled) {
+        const entry = createBotDebugLogEntry(previousState, result.decision);
+        setBotDebugLog((entries) => appendBotDebugLog(entries, entry));
+      }
+
       dispatch({
         type: 'applyGame',
         game: result.state,
@@ -687,6 +698,7 @@ export function LocalGame() {
           }
         />
       </div>
+      {botDebugEnabled ? <BotDebugOverlay players={localState.game.players} entries={botDebugLog} /> : null}
       <div className="sr-only">
         <GameControls
           phase={localState.game.phase}

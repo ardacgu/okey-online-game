@@ -17,6 +17,7 @@ export type BotDrawDecision = Readonly<{
   reason: string;
   visibleTileId: string | null;
   bestDiscardTileId: string | null;
+  takeDiscardOutcome: BotTakeDiscardOutcome | null;
 }>;
 
 export type BotTakeDiscardOutcome = Readonly<{
@@ -74,66 +75,70 @@ export function chooseDrawSource(view: BotGameView, difficulty: BotDifficulty = 
   const visibleDiscard = view.previousDiscard.topTile;
 
   if (!visibleDiscard || view.phase !== 'waitingForDraw') {
-    return { source: 'drawPile', reason: 'no-visible-discard', visibleTileId: null, bestDiscardTileId: null };
+    return { source: 'drawPile', reason: 'no-visible-discard', visibleTileId: null, bestDiscardTileId: null, takeDiscardOutcome: null };
   }
 
   const outcome = evaluateTakeDiscardOutcome(view.self.hand, visibleDiscard, view.okeyTile);
+  const createDecision = (decision: Omit<BotDrawDecision, 'takeDiscardOutcome'>): BotDrawDecision => ({
+    ...decision,
+    takeDiscardOutcome: outcome,
+  });
 
   if (outcome.wouldDiscardTakenTile) {
-    return {
+    return createDecision({
       source: 'drawPile',
       reason: 'visible-discard-would-be-discarded',
       visibleTileId: visibleDiscard.id,
       bestDiscardTileId: outcome.bestDiscardTileId,
-    };
+    });
   }
 
   if (!outcome.isWinningAfterDiscard && outcome.improvementAfterDiscard <= 0) {
-    return {
+    return createDecision({
       source: 'drawPile',
       reason: 'visible-discard-no-net-improvement',
       visibleTileId: visibleDiscard.id,
       bestDiscardTileId: outcome.bestDiscardTileId,
-    };
+    });
   }
 
   if (difficulty === 'easy') {
     if (outcome.isWinningAfterDiscard || outcome.improvementAfterDiscard >= 14 || random() < 0.25) {
-      return {
+      return createDecision({
         source: 'previousDiscard',
         reason: outcome.isWinningAfterDiscard || outcome.improvementAfterDiscard >= 14
           ? 'easy-obvious-visible-improvement'
           : 'easy-random-real-improvement',
         visibleTileId: visibleDiscard.id,
         bestDiscardTileId: outcome.bestDiscardTileId,
-      };
+      });
     }
 
-    return {
+    return createDecision({
       source: 'drawPile',
       reason: 'easy-prefers-hidden-pile',
       visibleTileId: visibleDiscard.id,
       bestDiscardTileId: outcome.bestDiscardTileId,
-    };
+    });
   }
 
   const threshold = difficulty === 'hard' ? 5 : 14;
 
   if (outcome.isWinningAfterDiscard || outcome.improvementAfterDiscard >= threshold) {
-    return {
+    return createDecision({
       source: 'previousDiscard',
       reason: outcome.isWinningAfterDiscard ? 'visible-discard-can-complete-win' : 'visible-discard-improves-hand',
       visibleTileId: visibleDiscard.id,
       bestDiscardTileId: outcome.bestDiscardTileId,
-    };
+    });
   }
 
-  return {
+  return createDecision({
     source: 'drawPile',
     reason: 'visible-discard-not-worth-taking',
     visibleTileId: visibleDiscard.id,
     bestDiscardTileId: outcome.bestDiscardTileId,
-  };
+  });
 }
 
 export function evaluateTakeDiscardOutcome(
