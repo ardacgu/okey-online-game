@@ -9,6 +9,11 @@ export type LocalBotThinkingTimer = Readonly<{
   delayMs: number;
 }>;
 
+export type PreparedLocalBotTurn<TResult> = Readonly<{
+  timer: LocalBotThinkingTimer;
+  result: TResult;
+}>;
+
 export function getLocalBotThinkingPlayerId(game: GameState, animationLocked = false): string | null {
   if (animationLocked || game.status === 'finished') {
     return null;
@@ -48,6 +53,22 @@ export function isLocalBotTurnStillCurrent(game: GameState, timer: Pick<LocalBot
   }
 
   return getLocalBotThinkingPlayerId(game) === timer.playerId;
+}
+
+export function createPreparedLocalBotTurn<TResult>(timer: LocalBotThinkingTimer, result: TResult): PreparedLocalBotTurn<TResult> {
+  return { timer, result };
+}
+
+export function getPreparedLocalBotTurnResult<TResult>(
+  game: GameState,
+  timer: LocalBotThinkingTimer,
+  prepared: PreparedLocalBotTurn<TResult> | null,
+): TResult | null {
+  if (!prepared || prepared.timer.turnKey !== timer.turnKey || !isLocalBotTurnStillCurrent(game, prepared.timer)) {
+    return null;
+  }
+
+  return prepared.result;
 }
 
 function createLocalBotTurnKey(playerId: string, revision: number): string {

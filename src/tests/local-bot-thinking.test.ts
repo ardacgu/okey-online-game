@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   LOCAL_BOT_THINKING_MS,
+  createPreparedLocalBotTurn,
   createLocalBotThinkingTimer,
+  getPreparedLocalBotTurnResult,
   getLocalBotThinkingDelay,
   getLocalBotThinkingPlayerId,
   isLocalBotTurnStillCurrent,
@@ -54,6 +56,57 @@ describe('local bot thinking timing', () => {
     expect(isLocalBotTurnStillCurrent({ ...state, revision: state.revision + 1 }, timer)).toBe(false);
     expect(isLocalBotTurnStillCurrent({ ...state, activePlayerId: 'human' }, timer)).toBe(false);
     expect(isLocalBotTurnStillCurrent({ ...state, status: 'finished', phase: 'finished' }, timer)).toBe(false);
+  });
+
+  it('creates a distinct thinking key for every new bot turn', () => {
+    const state = createBotTurnState();
+    const firstTimer = createLocalBotThinkingTimer(state, state.activePlayerId);
+    const nextBotId = state.players.find((player) => player.isBot && player.id !== state.activePlayerId)?.id;
+
+    if (!nextBotId) {
+      throw new Error('Missing next bot player.');
+    }
+
+    const nextState = { ...state, activePlayerId: nextBotId, revision: state.revision + 1 };
+    const secondTimer = createLocalBotThinkingTimer(nextState, nextBotId);
+
+    expect(secondTimer.turnKey).not.toBe(firstTimer.turnKey);
+    expect(secondTimer.delayMs).toBe(firstTimer.delayMs);
+  });
+
+  it('uses a prepared bot result only for the matching active turn', () => {
+    const state = createBotTurnState();
+    const timer = createLocalBotThinkingTimer(state, state.activePlayerId);
+    const result = { stateRevision: state.revision + 1 };
+    const prepared = createPreparedLocalBotTurn(timer, result);
+
+    expect(getPreparedLocalBotTurnResult(state, timer, prepared)).toBe(result);
+    expect(getPreparedLocalBotTurnResult({ ...state, revision: state.revision + 1 }, timer, prepared)).toBeNull();
+    expect(getPreparedLocalBotTurnResult({ ...state, activePlayerId: 'human' }, timer, prepared)).toBeNull();
+  });
+
+  it('keeps a prepared bot result pending until the fixed thinking duration ends', () => {
+    vi.useFakeTimers();
+
+    const state = createBotTurnState();
+    const timer = createLocalBotThinkingTimer(state, state.activePlayerId);
+    const result = { stateRevision: state.revision + 1 };
+    const prepared = createPreparedLocalBotTurn(timer, result);
+    const applyPrepared = vi.fn();
+
+    setTimeout(() => {
+      const preparedResult = getPreparedLocalBotTurnResult(state, timer, prepared);
+
+      if (preparedResult) {
+        applyPrepared(preparedResult);
+      }
+    }, timer.delayMs);
+
+    vi.advanceTimersByTime(timer.delayMs - 1);
+    expect(applyPrepared).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(1);
+    expect(applyPrepared).toHaveBeenCalledWith(result);
   });
 
   it('does not execute the bot turn immediately or more than once', () => {

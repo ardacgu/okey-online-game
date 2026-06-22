@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { executeDevelopmentTurn } from '@/bots/development-turn';
-import { executeBotTurn, type BotTurnDecision } from '@/bots/strategy';
+import { executeBotTurn, type BotTurnDecision, type ExecutedBotTurn } from '@/bots/strategy';
 import { de } from '@/i18n/de';
 import {
   createInitialGameState,
@@ -29,10 +29,13 @@ import {
   type LocalSortMode,
 } from '@/lib/local-game-session';
 import {
+  createPreparedLocalBotTurn,
   createLocalBotThinkingTimer,
+  getPreparedLocalBotTurnResult,
   getLocalBotThinkingPlayerId,
   isLocalBotTurnStillCurrent,
   type LocalBotThinkingTimer,
+  type PreparedLocalBotTurn,
 } from '@/lib/local-bot-thinking';
 import { findNearestRackPosition, type RectLike, type RackRowGeometry } from '@/lib/rack-drop-target';
 import {
@@ -143,7 +146,10 @@ export function LocalGame() {
   const rackGeometryRef = useRef<RackRowGeometry[] | null>(null);
   const rafRef = useRef<number | null>(null);
   const visualTimerRef = useRef<number | null>(null);
-  const botTimerRef = useRef<(LocalBotThinkingTimer & { timeoutId: number }) | null>(null);
+  const botTimerRef = useRef<
+    (LocalBotThinkingTimer & { timeoutId: number | null; preparationTimeoutId: number | null; startFrameId: number | null }) | null
+  >(null);
+  const preparedBotTurnRef = useRef<PreparedLocalBotTurn<ExecutedBotTurn> | null>(null);
   const latestStateRef = useRef(localState);
   const suppressClickRef = useRef(false);
   const animationLockedRef = useRef(false);
@@ -446,11 +452,18 @@ export function LocalGame() {
     }, movement.durationMs + 30);
   }
 
-  function runBotTurn(timer: LocalBotThinkingTimer) {
-    if (animationLockedRef.current) {
+  function prepareBotTurn(timer: LocalBotThinkingTimer) {
+    const previousLocalState = latestStateRef.current;
+    const previousState = previousLocalState.game;
+
+    if (!isLocalBotTurnStillCurrent(previousState, timer)) {
       return;
     }
 
+    preparedBotTurnRef.current = createPreparedLocalBotTurn(timer, executeBotTurn(previousState, timer.playerId));
+  }
+
+  function runBotTurn(timer: LocalBotThinkingTimer) {
     try {
       const previousLocalState = latestStateRef.current;
       const previousState = previousLocalState.game;
@@ -459,7 +472,9 @@ export function LocalGame() {
         return;
       }
 
-      const result = executeBotTurn(previousState, timer.playerId);
+      const preparedResult = getPreparedLocalBotTurnResult(previousState, timer, preparedBotTurnRef.current);
+      preparedBotTurnRef.current = null;
+      const result = preparedResult ?? executeBotTurn(previousState, timer.playerId);
 
       dispatch({
         type: 'applyGame',
@@ -476,6 +491,7 @@ export function LocalGame() {
 
   function clearRuntimeEffects() {
     clearBotThinkingTimer();
+    preparedBotTurnRef.current = null;
 
     if (visualTimerRef.current !== null) {
       window.clearTimeout(visualTimerRef.current);
@@ -498,8 +514,19 @@ export function LocalGame() {
       return;
     }
 
-    window.clearTimeout(scheduled.timeoutId);
+    if (scheduled.timeoutId !== null) {
+      window.clearTimeout(scheduled.timeoutId);
+    }
+    if (scheduled.preparationTimeoutId !== null) {
+      window.clearTimeout(scheduled.preparationTimeoutId);
+    }
+    if (scheduled.startFrameId !== null) {
+      window.cancelAnimationFrame(scheduled.startFrameId);
+    }
     botTimerRef.current = null;
+    if (preparedBotTurnRef.current?.timer.turnKey === scheduled.turnKey) {
+      preparedBotTurnRef.current = null;
+    }
     setBotThinking((current) => (current?.turnKey === scheduled.turnKey ? null : current));
   }
 
@@ -541,20 +568,46 @@ export function LocalGame() {
     }
 
     const timer = createLocalBotThinkingTimer(localState.game, thinkingPlayerId, { reducedMotion });
-    const timeoutId = window.setTimeout(() => {
+    preparedBotTurnRef.current = null;
+    botTimerRef.current = { ...timer, timeoutId: null, preparationTimeoutId: null, startFrameId: null };
+    setBotThinking(timer);
+
+    const startFrameId = window.requestAnimationFrame(() => {
       const scheduled = botTimerRef.current;
 
       if (!scheduled || scheduled.turnKey !== timer.turnKey) {
         return;
       }
 
-      botTimerRef.current = null;
-      setBotThinking((current) => (current?.turnKey === timer.turnKey ? null : current));
-      runBotTurn(timer);
-    }, timer.delayMs);
+      const timeoutId = window.setTimeout(() => {
+        const activeTimer = botTimerRef.current;
 
-    botTimerRef.current = { ...timer, timeoutId };
-    setBotThinking(timer);
+        if (!activeTimer || activeTimer.turnKey !== timer.turnKey) {
+          return;
+        }
+
+        botTimerRef.current = null;
+        setBotThinking((current) => (current?.turnKey === timer.turnKey ? null : current));
+        runBotTurn(timer);
+      }, timer.delayMs);
+      const preparationTimeoutId = window.setTimeout(() => {
+        const activeTimer = botTimerRef.current;
+
+        if (!activeTimer || activeTimer.turnKey !== timer.turnKey) {
+          return;
+        }
+
+        try {
+          prepareBotTurn(timer);
+        } catch {
+          // The regular timeout path keeps the existing user-facing error handling as a safe fallback.
+        }
+      }, 0);
+
+      botTimerRef.current = { ...scheduled, timeoutId, preparationTimeoutId, startFrameId: null };
+    });
+
+    botTimerRef.current = { ...timer, timeoutId: null, preparationTimeoutId: null, startFrameId };
 
     return () => clearBotThinkingTimer(timer.turnKey);
   // The bot timer intentionally captures the current rendered game state.
