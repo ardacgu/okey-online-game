@@ -17,12 +17,14 @@ import { onlineAuthHeaders, readOnlineIdentity, type OnlineClientIdentity } from
 import {
   hasRequiredOnlineCommandTileId,
   resolveOnlineDragCommand,
+  resolveOnlineMobileSourceTapCommand,
   resolveOnlineRackTileDragAction,
   shouldDeferOnlineRefetchDuringDrag,
   shouldSuppressClickAfterOnlineDrag,
 } from './online-table-drag';
 import { useOnlineRealtime } from './useOnlineRealtime';
 import { formatOnlineErrorMessage } from './online-error-message';
+import { createOnlineCommandId } from './online-command-id';
 import { useMobileDebug } from '@/components/debug/use-mobile-debug';
 import { setTileDragging } from '@/lib/mobile-game-mode';
 
@@ -40,6 +42,13 @@ type DragPreviewState = Readonly<{
   position: PointerPosition;
 }>;
 
+type OnlineInputTrace = Readonly<{
+  lastUiAction: string;
+  lastHandler: string;
+  lastCommand: string;
+  lastError: string;
+}>;
+
 const RACK_LAYOUT_STORAGE_PREFIX = 'okey-online-rack-layout:';
 
 export function OnlineGameClient({ gameId }: { gameId: string }) {
@@ -55,6 +64,8 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   const [dragTarget, setDragTarget] = useState<TableDropTarget>({ type: 'none' });
   const [dragPreview, setDragPreview] = useState<DragPreviewState | null>(null);
   const [mobileLandscapeMode, setMobileLandscapeMode] = useState(false);
+  const [onlineInputDebugEnabled, setOnlineInputDebugEnabled] = useState(false);
+  const [onlineInputTrace, setOnlineInputTrace] = useState<OnlineInputTrace>({ lastUiAction: '-', lastHandler: '-', lastCommand: '-', lastError: '-' });
   const dragSession = useRef<DragSession | null>(null);
   const gameRootRef = useRef<HTMLElement | null>(null);
   const rackGeometryRef = useRef<RackRowGeometry[] | null>(null);
@@ -69,6 +80,14 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   useEffect(() => {
     markMounted('onlineGame', 'OnlineGame mounted: yes');
   }, [markMounted]);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setOnlineInputDebugEnabled(process.env.NODE_ENV !== 'production' && new URLSearchParams(window.location.search).get('debugOnlineInput') === '1');
+    }, 0);
+
+    return () => window.clearTimeout(timeoutId);
+  }, []);
 
   const applyGameView = useCallback((nextGame: PlayerGameViewResponse) => {
     setGame(nextGame);
@@ -150,6 +169,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
 
   async function sendCommand(type: CommandType, tileId?: string) {
     if (!identity || !game || commandInFlightRef.current) {
+      recordOnlineInput({ lastCommand: 'blocked ' + type, lastError: 'identity=' + Boolean(identity) + ' game=' + Boolean(game) + ' inFlight=' + commandInFlightRef.current });
       return;
     }
 
@@ -163,13 +183,14 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
     commandInFlightRef.current = true;
     setBusy(true);
     setMessage('');
+    recordOnlineInput({ lastCommand: type + ' expectedVersion=' + game.version, lastError: '-' });
 
     try {
       const response = await fetch('/api/online/games/' + gameId + '/commands', {
         method: 'POST',
         headers: onlineAuthHeaders(identity),
         body: JSON.stringify({
-          commandId: crypto.randomUUID(),
+          commandId: createOnlineCommandId(),
           type,
           expectedVersion: game.version,
           tileId: commandTileId,
@@ -182,7 +203,9 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
       setSelectedTileId(null);
       setInvalidTileIds([]);
     } catch (error) {
-      setMessage(formatOnlineErrorMessage(error, 'gameAction'));
+      const formattedMessage = formatOnlineErrorMessage(error, 'gameAction');
+      setMessage(formattedMessage);
+      recordOnlineInput({ lastError: formattedMessage });
       if (type === 'discardAndDeclareWin' && commandTileId) {
         setInvalidTileIds(getRackTileIds(removeTileFromRack(rackLayout, commandTileId)));
       }
@@ -202,7 +225,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
         method: 'POST',
         headers: onlineAuthHeaders(identity),
         body: JSON.stringify({
-          commandId: crypto.randomUUID(),
+          commandId: createOnlineCommandId(),
           type,
           expectedVersion,
           activePlayerId,
@@ -272,15 +295,54 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   }
 
   function drawFromPileAction() {
+    recordOnlineInput({ lastUiAction: 'draw', lastHandler: 'drawFromPileAction' });
     void sendCommand('drawFromPile');
   }
 
   function takePreviousDiscardAction() {
+    recordOnlineInput({ lastUiAction: 'take', lastHandler: 'takePreviousDiscardAction' });
     void sendCommand('takePreviousDiscard');
   }
 
   function discardTileAction(tileId: string) {
+    recordOnlineInput({ lastUiAction: 'discard ' + tileId, lastHandler: 'discardTileAction' });
     void sendCommand('discardTile', tileId);
+  }
+
+  function recordOnlineInput(update: Partial<OnlineInputTrace>) {
+    if (process.env.NODE_ENV !== 'production') {
+      console.info('[online-input]', update);
+    }
+
+    if (onlineInputDebugEnabled) {
+      setOnlineInputTrace((current) => ({ ...current, ...update }));
+    }
+  }
+
+  function runMobileDrawTap() {
+    if (!canDraw || busy || commandInFlightRef.current) {
+      recordOnlineInput({ lastUiAction: 'draw blocked', lastError: 'canDraw=' + canDraw + ' busy=' + busy + ' inFlight=' + commandInFlightRef.current });
+      return;
+    }
+
+    suppressClickRef.current = true;
+    window.setTimeout(() => {
+      suppressClickRef.current = false;
+    }, 350);
+    drawFromPileAction();
+  }
+
+  function runMobileTakeDiscardTap() {
+    if (!canTakeDiscard || busy || commandInFlightRef.current) {
+      recordOnlineInput({ lastUiAction: 'take blocked', lastError: 'canTake=' + canTakeDiscard + ' busy=' + busy + ' inFlight=' + commandInFlightRef.current });
+      return;
+    }
+
+    suppressClickRef.current = true;
+    window.setTimeout(() => {
+      suppressClickRef.current = false;
+    }, 350);
+    takePreviousDiscardAction();
   }
 
   function discardSelectedAction() {
@@ -405,9 +467,22 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
     setTileDragging(false, document.body, gameRootRef.current);
 
     if (!session.isActive) {
+      const mobileTapCommand = resolveOnlineMobileSourceTapCommand(session.source, mobileLandscapeMode);
+
       rackGeometryRef.current = null;
       setDragPreview(null);
       setDragTarget({ type: 'none' });
+
+      if (mobileTapCommand === 'drawFromPile') {
+        runMobileDrawTap();
+        return;
+      }
+
+      if (mobileTapCommand === 'takePreviousDiscard') {
+        runMobileTakeDiscardTap();
+        return;
+      }
+
       flushDeferredGame();
       return;
     }
@@ -685,6 +760,16 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
             {busy ? 'Zug wird gesendet ...' : message}
           </p>
         </div>
+        {onlineInputDebugEnabled ? (
+          <aside data-testid="online-input-debug" className="mx-3 mt-3 rounded border border-amber-500/60 bg-amber-100 p-3 font-mono text-xs text-[#563313]">
+            <div>game={gameId} self={game?.selfPlayerId ?? '-'} active={game?.activePlayerId ?? '-'}</div>
+            <div>ownTurn={isOwnTurn ? 'true' : 'false'} phase={game?.phase ?? '-'} status={game?.status ?? '-'} version={game?.version ?? '-'}</div>
+            <div>selected={selectedTileId ?? '-'} draw={canDraw ? 'true' : 'false'} take={canTakeDiscard ? 'true' : 'false'} discard={canDiscard ? 'true' : 'false'} inFlight={commandInFlightRef.current ? 'true' : 'false'}</div>
+            <div>handlers: draw=true take=true discard=true</div>
+            <div>ui={onlineInputTrace.lastUiAction} handler={onlineInputTrace.lastHandler}</div>
+            <div>command={onlineInputTrace.lastCommand} error={onlineInputTrace.lastError}</div>
+          </aside>
+        ) : null}
         {dragPreview ? <OnlineDragPreview preview={dragPreview} /> : null}
         {game?.result && showWinDialog ? (
           <WinDialog

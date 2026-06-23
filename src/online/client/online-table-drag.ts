@@ -27,6 +27,25 @@ export function resolveOnlineDragCommand(
   return null;
 }
 
+export function resolveOnlineMobileSourceTapCommand(
+  source: DraggedTile,
+  mobileLandscapeMode: boolean,
+): OnlineDragCommand | null {
+  if (!mobileLandscapeMode) {
+    return null;
+  }
+
+  if (source.sourceType === 'drawPile') {
+    return 'drawFromPile';
+  }
+
+  if (source.sourceType === 'previousDiscard') {
+    return 'takePreviousDiscard';
+  }
+
+  return null;
+}
+
 export function shouldDeferOnlineRefetchDuringDrag(isDragActive: boolean): boolean {
   return isDragActive;
 }
