@@ -3,6 +3,7 @@ import { hasPassedDragThreshold, type DraggedTile, type TableDropTarget } from '
 import {
   hasRequiredOnlineCommandTileId,
   resolveOnlineDragCommand,
+  resolveOnlineMobileSourceTapCommand,
   resolveOnlineRackTileDragAction,
   resolveOnlineRackTileDragCommand,
   shouldDeferOnlineRefetchDuringDrag,
@@ -53,6 +54,13 @@ describe('online table drag command resolution', () => {
   it('maps draw pile rack drops to draw commands without hidden tile data', () => {
     expect(resolveOnlineDragCommand(drawPileSource(), rackTarget, topTile.id)).toBe('drawFromPile');
     expect(drawPileSource().tile).toBeNull();
+  });
+
+  it('uses a mobile source tap fallback only for draw sources', () => {
+    expect(resolveOnlineMobileSourceTapCommand(drawPileSource(), true)).toBe('drawFromPile');
+    expect(resolveOnlineMobileSourceTapCommand(previousDiscardSource(topTile), true)).toBe('takePreviousDiscard');
+    expect(resolveOnlineMobileSourceTapCommand(rackTileSource(topTile), true)).toBeNull();
+    expect(resolveOnlineMobileSourceTapCommand(drawPileSource(), false)).toBeNull();
   });
 
   it('suppresses the follow-up click after a real drag', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isDevelopmentDebugEnabled, isMobileDebugEnabled } from '@/components/debug/mobile-debug';
+import { isDevelopmentDebugEnabled, isMobileDebugEnabled, isMobileEmergencyControlsEnabled } from '@/components/debug/mobile-debug';
 
 describe('mobile debug activation', () => {
   it('requires the explicit query parameter in development', () => {
@@ -10,6 +10,12 @@ describe('mobile debug activation', () => {
 
   it('stays disabled in production', () => {
     expect(isMobileDebugEnabled('1', false)).toBe(false);
+  });
+
+  it('enables emergency controls only through the explicit development query parameter', () => {
+    expect(isMobileEmergencyControlsEnabled('1', true)).toBe(true);
+    expect(isMobileEmergencyControlsEnabled(undefined, true)).toBe(false);
+    expect(isMobileEmergencyControlsEnabled('1', false)).toBe(false);
   });
 
   it('enables the temporary development diagnostics without a query parameter', () => {
