@@ -40,9 +40,16 @@ export type EvaluationWeights = Readonly<{
   singletonPenalty: number;
 }>;
 
+export type BotWinningHandCache = {
+  results: Map<string, boolean>;
+  hits: number;
+  misses: number;
+};
+
 export type HandEvaluationContext = Readonly<{
   weights?: EvaluationWeights;
   visibleDiscards?: readonly Tile[];
+  winningHandCache?: BotWinningHandCache;
 }>;
 
 type EvaluationCandidateKind = 'complete-meld' | 'group-potential' | 'near-run' | 'gapped-run';
@@ -75,6 +82,34 @@ export const DEFAULT_EVALUATION_WEIGHTS: EvaluationWeights = {
   singletonPenalty: 5,
 };
 
+export function createBotWinningHandCache(): BotWinningHandCache {
+  return { results: new Map(), hits: 0, misses: 0 };
+}
+
+export function getBotWinningHandCacheKey(hand: readonly Tile[], okeyTile: OkeyTile): string {
+  return okeyTile.color + ':' + okeyTile.number + ':' + hand.map((tile) => tile.id).sort().join('|');
+}
+
+export function isWinningHandCached(hand: readonly Tile[], okeyTile: OkeyTile, cache?: BotWinningHandCache): boolean {
+  if (!cache) {
+    return findWinningArrangement(hand, okeyTile) !== null;
+  }
+
+  const key = getBotWinningHandCacheKey(hand, okeyTile);
+  const cached = cache.results.get(key);
+
+  if (cached !== undefined) {
+    cache.hits += 1;
+    return cached;
+  }
+
+  const isWinning = findWinningArrangement(hand, okeyTile) !== null;
+  cache.results.set(key, isWinning);
+  cache.misses += 1;
+
+  return isWinning;
+}
+
 export function evaluateHandPotential(
   hand: readonly Tile[],
   okeyTile: OkeyTile,
@@ -90,7 +125,7 @@ export function evaluateHandPotential(
     (candidate) => candidate.kind === 'near-run' || candidate.kind === 'gapped-run',
   ).length;
   const nearGroupKeys = pairKeys;
-  const isWinning = isWinningShape(hand, okeyTile);
+  const isWinning = isWinningShape(hand, okeyTile, context.winningHandCache);
   const tileSignals = collectTileStructureSignals(structures.candidates, weights);
   const tiles = hand.map((tile) =>
     evaluateTile(tile, {
@@ -442,13 +477,13 @@ function evaluateTile(
   };
 }
 
-function isWinningShape(hand: readonly Tile[], okeyTile: OkeyTile): boolean {
+function isWinningShape(hand: readonly Tile[], okeyTile: OkeyTile, cache?: BotWinningHandCache): boolean {
   if (hand.length !== 14) {
     return false;
   }
 
   try {
-    return findWinningArrangement(hand, okeyTile) !== null;
+    return isWinningHandCached(hand, okeyTile, cache);
   } catch {
     return false;
   }

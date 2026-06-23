@@ -32,9 +32,11 @@ import {
 import {
   createPreparedLocalBotTurn,
   createLocalBotThinkingTimer,
-  getPreparedLocalBotTurnResult,
   getLocalBotThinkingPlayerId,
   isLocalBotTurnStillCurrent,
+  resolveLocalBotTurnResolution,
+  type LocalBotWorkerResponse,
+  type LocalBotWorkerStatus,
   type LocalBotThinkingTimer,
   type PreparedLocalBotTurn,
 } from '@/lib/local-bot-thinking';
@@ -118,6 +120,34 @@ type VisualMovement = Readonly<{
   phase: 'start' | 'moving';
 }>;
 
+type LocalBotTimingMeasurement = {
+  playerName: string;
+  difficulty: BotDifficulty;
+  thinkingStartedAt: number;
+  deadlineAt: number | null;
+  computeStartedAt: number | null;
+  computeEndedAt: number | null;
+  computeDurationMs: number | null;
+  prepared: boolean;
+  fallback: boolean;
+  workerAvailable: boolean;
+  workerComputeMs: number | null;
+  mainThreadFallback: boolean;
+};
+
+type ScheduledLocalBotTimer = LocalBotThinkingTimer & Readonly<{
+  timeoutId: number | null;
+  preparationTimeoutId: number | null;
+  startFrameId: number | null;
+  workerStatus: LocalBotWorkerStatus | 'fallback';
+  deadlineReached: boolean;
+}>;
+
+type ActiveLocalBotWorker = Readonly<{
+  worker: Worker;
+  turnKey: string;
+}>;
+
 export function LocalGame({ botDebugEnabled = false }: Readonly<{ botDebugEnabled?: boolean }>) {
   const [localState, dispatch] = useReducer(localGameReducer, undefined, createLocalGamePlaceholderState);
   const [dragTarget, setDragTarget] = useState<TableDropTarget>({ type: 'none' });
@@ -149,10 +179,10 @@ export function LocalGame({ botDebugEnabled = false }: Readonly<{ botDebugEnable
   const rackGeometryRef = useRef<RackRowGeometry[] | null>(null);
   const rafRef = useRef<number | null>(null);
   const visualTimerRef = useRef<number | null>(null);
-  const botTimerRef = useRef<
-    (LocalBotThinkingTimer & { timeoutId: number | null; preparationTimeoutId: number | null; startFrameId: number | null }) | null
-  >(null);
+  const botTimerRef = useRef<ScheduledLocalBotTimer | null>(null);
   const preparedBotTurnRef = useRef<PreparedLocalBotTurn<ExecutedBotTurn> | null>(null);
+  const botWorkerRef = useRef<ActiveLocalBotWorker | null>(null);
+  const botTimingRef = useRef(new Map<string, LocalBotTimingMeasurement>());
   const latestStateRef = useRef(localState);
   const suppressClickRef = useRef(false);
   const animationLockedRef = useRef(false);
@@ -176,6 +206,78 @@ export function LocalGame({ botDebugEnabled = false }: Readonly<{ botDebugEnable
   const canDraw = isHumanTurn && localState.game.phase === 'waitingForDraw';
   const canTakeDiscard = canDraw && humanPreviousDiscard.canTake;
   const canDropRackTile = isHumanTurn && localState.game.phase === 'waitingForDiscard';
+
+  function logBotTiming(timer: LocalBotThinkingTimer, event: string, details: Record<string, unknown> = {}) {
+    if (process.env.NODE_ENV !== 'development') {
+      return;
+    }
+
+    const measurement = botTimingRef.current.get(timer.turnKey);
+
+    console.info('[bot-timing]', {
+      event,
+      turnKey: timer.turnKey,
+      playerId: timer.playerId,
+      playerName: measurement?.playerName,
+      difficulty: measurement?.difficulty,
+      ...details,
+    });
+  }
+
+  function startBotComputation(timer: LocalBotThinkingTimer) {
+    const measurement = botTimingRef.current.get(timer.turnKey);
+
+    if (!measurement) {
+      return;
+    }
+
+    measurement.computeStartedAt = Date.now();
+    measurement.fallback = true;
+    measurement.mainThreadFallback = true;
+    logBotTiming(timer, 'main-thread-fallback-start', { at: measurement.computeStartedAt });
+  }
+
+  function endBotComputation(timer: LocalBotThinkingTimer) {
+    const measurement = botTimingRef.current.get(timer.turnKey);
+
+    if (!measurement || measurement.computeStartedAt === null) {
+      return;
+    }
+
+    measurement.computeEndedAt = Date.now();
+    measurement.computeDurationMs = measurement.computeEndedAt - measurement.computeStartedAt;
+    logBotTiming(timer, 'main-thread-fallback-end', {
+      at: measurement.computeEndedAt,
+      durationMs: measurement.computeDurationMs,
+    });
+  }
+
+  function logBotTurnApplied(timer: LocalBotThinkingTimer, prepared: boolean) {
+    const measurement = botTimingRef.current.get(timer.turnKey);
+
+    if (!measurement) {
+      return;
+    }
+
+    const appliedAt = Date.now();
+    measurement.prepared = prepared;
+    const afterDeadlineDelayMs = measurement.deadlineAt === null ? null : appliedAt - measurement.deadlineAt;
+
+    logBotTiming(timer, 'applied', {
+      thinkingMs: timer.delayMs,
+      thinkingStartedAt: measurement.thinkingStartedAt,
+      deadlineAt: measurement.deadlineAt,
+      appliedAt,
+      computeMs: measurement.computeDurationMs,
+      workerAvailable: measurement.workerAvailable,
+      workerComputeMs: measurement.workerComputeMs,
+      afterDeadlineDelayMs,
+      prepared,
+      fallback: measurement.fallback,
+      mainThreadFallback: measurement.mainThreadFallback,
+    });
+    botTimingRef.current.delete(timer.turnKey);
+  }
 
   function dispatchSafely(action: LocalGameAction) {
     if (action.type === 'newGame') {
@@ -458,18 +560,40 @@ export function LocalGame({ botDebugEnabled = false }: Readonly<{ botDebugEnable
     }, movement.durationMs + 30);
   }
 
-  function prepareBotTurn(timer: LocalBotThinkingTimer) {
-    const previousLocalState = latestStateRef.current;
-    const previousState = previousLocalState.game;
+  function terminateBotWorker(turnKey?: string) {
+    const activeWorker = botWorkerRef.current;
 
-    if (!isLocalBotTurnStillCurrent(previousState, timer)) {
+    if (!activeWorker || (turnKey && activeWorker.turnKey !== turnKey)) {
       return;
     }
 
-    preparedBotTurnRef.current = createPreparedLocalBotTurn(timer, executeBotTurn(previousState, timer.playerId));
+    activeWorker.worker.terminate();
+    botWorkerRef.current = null;
   }
 
-  function runBotTurn(timer: LocalBotThinkingTimer) {
+  function applyBotTurnResult(timer: LocalBotThinkingTimer, result: ExecutedBotTurn, prepared: boolean) {
+    const previousLocalState = latestStateRef.current;
+    const previousState = previousLocalState.game;
+
+    logBotTurnApplied(timer, prepared);
+    clearBotThinkingTimer(timer.turnKey);
+
+    if (botDebugEnabled) {
+      const entry = createBotDebugLogEntry(previousState, result.decision);
+      setBotDebugLog((entries) => appendBotDebugLog(entries, entry));
+    }
+
+    dispatch({
+      type: 'applyGame',
+      game: result.state,
+      rackLayout: createRackLayout(getHumanPlayer(result.state).hand, previousLocalState.rackLayout),
+      botDecision: result.decision,
+      showWinDialog: Boolean(result.state.result) || previousLocalState.showWinDialog,
+      message: null,
+    });
+  }
+
+  function runMainThreadFallback(timer: LocalBotThinkingTimer) {
     try {
       const previousLocalState = latestStateRef.current;
       const previousState = previousLocalState.game;
@@ -478,30 +602,132 @@ export function LocalGame({ botDebugEnabled = false }: Readonly<{ botDebugEnable
         return;
       }
 
-      const preparedResult = getPreparedLocalBotTurnResult(previousState, timer, preparedBotTurnRef.current);
-      preparedBotTurnRef.current = null;
-      const result = preparedResult ?? executeBotTurn(previousState, timer.playerId);
+      const scheduled = botTimerRef.current;
 
-      if (botDebugEnabled) {
-        const entry = createBotDebugLogEntry(previousState, result.decision);
-        setBotDebugLog((entries) => appendBotDebugLog(entries, entry));
+      if (!scheduled || scheduled.turnKey !== timer.turnKey) {
+        return;
       }
 
-      dispatch({
-        type: 'applyGame',
-        game: result.state,
-        rackLayout: createRackLayout(getHumanPlayer(result.state).hand, previousLocalState.rackLayout),
-        botDecision: result.decision,
-        showWinDialog: Boolean(result.state.result) || previousLocalState.showWinDialog,
-        message: null,
-      });
+      botTimerRef.current = { ...scheduled, workerStatus: 'fallback' };
+      startBotComputation(timer);
+      const result = executeBotTurn(previousState, timer.playerId);
+      endBotComputation(timer);
+      applyBotTurnResult(timer, result, false);
     } catch (error) {
+      logBotTiming(timer, 'execute-error', { kind: 'fallback', message: error instanceof Error ? error.message : 'unknown' });
+      clearBotThinkingTimer(timer.turnKey);
       dispatch({ type: 'setMessage', message: error instanceof Error ? error.message : 'Der Bot-Zug konnte nicht ausgeführt werden.' });
+    }
+  }
+
+  function resolveBotTurn(timer: LocalBotThinkingTimer) {
+    const previousState = latestStateRef.current.game;
+    const scheduled = botTimerRef.current;
+
+    if (!scheduled || scheduled.turnKey !== timer.turnKey) {
+      return;
+    }
+
+    const workerStatus = scheduled.workerStatus === 'fallback' ? 'failed' : scheduled.workerStatus;
+    const action = resolveLocalBotTurnResolution(
+      previousState,
+      timer,
+      workerStatus,
+      preparedBotTurnRef.current,
+      scheduled.deadlineReached,
+    );
+
+    if (action.type === 'apply') {
+      applyBotTurnResult(timer, action.result, true);
+      return;
+    }
+
+    if (action.type === 'fallback') {
+      runMainThreadFallback(timer);
+      return;
+    }
+
+    if (action.type === 'cancel') {
+      clearBotThinkingTimer(timer.turnKey);
+    }
+  }
+
+  function handleWorkerResponse(timer: LocalBotThinkingTimer, response: LocalBotWorkerResponse<ExecutedBotTurn>) {
+    const activeWorker = botWorkerRef.current;
+
+    if (!activeWorker || activeWorker.turnKey !== timer.turnKey || response.turnKey !== timer.turnKey) {
+      logBotTiming(timer, 'worker-result-discarded', { responseTurnKey: response.turnKey });
+      return;
+    }
+
+    terminateBotWorker(timer.turnKey);
+    const previousState = latestStateRef.current.game;
+    const scheduled = botTimerRef.current;
+
+    if (!scheduled || scheduled.turnKey !== timer.turnKey || !isLocalBotTurnStillCurrent(previousState, timer)) {
+      logBotTiming(timer, 'worker-result-discarded', { reason: 'stale-turn' });
+      return;
+    }
+
+    const measurement = botTimingRef.current.get(timer.turnKey);
+
+    if (measurement) {
+      measurement.workerComputeMs = response.computeMs;
+    }
+
+    if (response.success) {
+      preparedBotTurnRef.current = createPreparedLocalBotTurn(timer, response.result);
+      botTimerRef.current = { ...scheduled, workerStatus: 'ready' };
+      logBotTiming(timer, 'worker-finished', { worker: true, workerComputeMs: response.computeMs });
+    } else {
+      botTimerRef.current = { ...scheduled, workerStatus: 'failed' };
+      logBotTiming(timer, 'worker-failed', { worker: true, workerComputeMs: response.computeMs, error: response.error });
+    }
+
+    resolveBotTurn(timer);
+  }
+
+  function handleWorkerFailure(timer: LocalBotThinkingTimer, error: string) {
+    terminateBotWorker(timer.turnKey);
+    const scheduled = botTimerRef.current;
+
+    if (!scheduled || scheduled.turnKey !== timer.turnKey) {
+      return;
+    }
+
+    botTimerRef.current = { ...scheduled, workerStatus: 'failed' };
+    logBotTiming(timer, 'worker-failed', { worker: false, error });
+    resolveBotTurn(timer);
+  }
+
+  function prepareBotTurn(timer: LocalBotThinkingTimer) {
+    const previousState = latestStateRef.current.game;
+
+    if (!isLocalBotTurnStillCurrent(previousState, timer)) {
+      return;
+    }
+
+    if (typeof Worker === 'undefined') {
+      handleWorkerFailure(timer, 'Web Worker is unavailable.');
+      return;
+    }
+
+    try {
+      const worker = new Worker(new URL('../../workers/local-bot-turn.worker.ts', import.meta.url));
+      botWorkerRef.current = { worker, turnKey: timer.turnKey };
+      worker.onmessage = (event: MessageEvent<LocalBotWorkerResponse<ExecutedBotTurn>>) => handleWorkerResponse(timer, event.data);
+      worker.onerror = () => handleWorkerFailure(timer, 'Web Worker execution failed.');
+      worker.onmessageerror = () => handleWorkerFailure(timer, 'Web Worker returned an unreadable result.');
+      logBotTiming(timer, 'worker-started', { worker: true });
+      worker.postMessage({ game: previousState, playerId: timer.playerId, turnKey: timer.turnKey });
+    } catch (error) {
+      handleWorkerFailure(timer, error instanceof Error ? error.message : 'Web Worker could not be started.');
     }
   }
 
   function clearRuntimeEffects() {
     clearBotThinkingTimer();
+    terminateBotWorker();
     preparedBotTurnRef.current = null;
 
     if (visualTimerRef.current !== null) {
@@ -534,7 +760,9 @@ export function LocalGame({ botDebugEnabled = false }: Readonly<{ botDebugEnable
     if (scheduled.startFrameId !== null) {
       window.cancelAnimationFrame(scheduled.startFrameId);
     }
+    terminateBotWorker(scheduled.turnKey);
     botTimerRef.current = null;
+    botTimingRef.current.delete(scheduled.turnKey);
     if (preparedBotTurnRef.current?.timer.turnKey === scheduled.turnKey) {
       preparedBotTurnRef.current = null;
     }
@@ -579,8 +807,35 @@ export function LocalGame({ botDebugEnabled = false }: Readonly<{ botDebugEnable
     }
 
     const timer = createLocalBotThinkingTimer(localState.game, thinkingPlayerId, { reducedMotion });
+    const thinkingPlayer = localState.game.players.find((player) => player.id === thinkingPlayerId);
+
+    if (process.env.NODE_ENV === 'development' && thinkingPlayer) {
+      const thinkingStartedAt = Date.now();
+      botTimingRef.current.set(timer.turnKey, {
+        playerName: thinkingPlayer.name,
+        difficulty: thinkingPlayer.botDifficulty ?? 'medium',
+        thinkingStartedAt,
+        deadlineAt: null,
+        computeStartedAt: null,
+        computeEndedAt: null,
+        computeDurationMs: null,
+        prepared: false,
+        fallback: false,
+        workerAvailable: typeof Worker !== 'undefined',
+        workerComputeMs: null,
+        mainThreadFallback: false,
+      });
+      logBotTiming(timer, 'thinking-start', { thinkingMs: timer.delayMs, at: thinkingStartedAt, workerAvailable: typeof Worker !== 'undefined' });
+    }
     preparedBotTurnRef.current = null;
-    botTimerRef.current = { ...timer, timeoutId: null, preparationTimeoutId: null, startFrameId: null };
+    botTimerRef.current = {
+      ...timer,
+      timeoutId: null,
+      preparationTimeoutId: null,
+      startFrameId: null,
+      workerStatus: 'pending',
+      deadlineReached: false,
+    };
     setBotThinking(timer);
 
     const startFrameId = window.requestAnimationFrame(() => {
@@ -597,9 +852,17 @@ export function LocalGame({ botDebugEnabled = false }: Readonly<{ botDebugEnable
           return;
         }
 
-        botTimerRef.current = null;
-        setBotThinking((current) => (current?.turnKey === timer.turnKey ? null : current));
-        runBotTurn(timer);
+        if (process.env.NODE_ENV === 'development') {
+          const measurement = botTimingRef.current.get(timer.turnKey);
+
+          if (measurement) {
+            measurement.deadlineAt = Date.now();
+            logBotTiming(timer, 'deadline', { at: measurement.deadlineAt });
+          }
+        }
+
+        botTimerRef.current = { ...activeTimer, timeoutId: null, deadlineReached: true };
+        resolveBotTurn(timer);
       }, timer.delayMs);
       const preparationTimeoutId = window.setTimeout(() => {
         const activeTimer = botTimerRef.current;
@@ -618,7 +881,14 @@ export function LocalGame({ botDebugEnabled = false }: Readonly<{ botDebugEnable
       botTimerRef.current = { ...scheduled, timeoutId, preparationTimeoutId, startFrameId: null };
     });
 
-    botTimerRef.current = { ...timer, timeoutId: null, preparationTimeoutId: null, startFrameId };
+    botTimerRef.current = {
+      ...timer,
+      timeoutId: null,
+      preparationTimeoutId: null,
+      startFrameId,
+      workerStatus: 'pending',
+      deadlineReached: false,
+    };
 
     return () => clearBotThinkingTimer(timer.turnKey);
   // The bot timer intentionally captures the current rendered game state.

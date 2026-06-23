@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateHandPotential } from '@/bots/evaluation';
+import {
+  createBotWinningHandCache,
+  getBotWinningHandCacheKey,
+  isWinningHandCached,
+  evaluateHandPotential,
+} from '@/bots/evaluation';
 import { chooseDrawSource, evaluateTakeDiscardOutcome } from '@/bots/strategy';
 import type { BotGameView } from '@/bots/views';
 import type { NormalTile, TileColor, TileNumber } from '@/types/game';
@@ -7,6 +12,28 @@ import type { NormalTile, TileColor, TileNumber } from '@/types/game';
 const okeyTile = { color: 'yellow' as const, number: 1 as const };
 
 describe('bot hand evaluation', () => {
+  it('uses a turn-local cache for repeated identical winning checks', () => {
+    const cache = createBotWinningHandCache();
+    const hand = winningHand();
+    const directResult = isWinningHandCached(hand, okeyTile);
+    const firstCachedResult = isWinningHandCached(hand, okeyTile, cache);
+    const secondCachedResult = isWinningHandCached([...hand].reverse(), okeyTile, cache);
+
+    expect(firstCachedResult).toBe(directResult);
+    expect(secondCachedResult).toBe(directResult);
+    expect(cache.misses).toBe(1);
+    expect(cache.hits).toBe(1);
+  });
+
+  it('keys winning checks by physical tile IDs and Okey context', () => {
+    const hand = winningHand();
+    const sameValuesDifferentPhysicalTile = [...hand.slice(0, -1), tile('yellow', 4, 'yellow-4-other')];
+    const otherOkeyTile = { color: 'yellow' as const, number: 2 as const };
+
+    expect(getBotWinningHandCacheKey(hand, okeyTile)).not.toBe(getBotWinningHandCacheKey(sameValuesDifferentPhysicalTile, okeyTile));
+    expect(getBotWinningHandCacheKey(hand, okeyTile)).not.toBe(getBotWinningHandCacheKey(hand, otherOkeyTile));
+  });
+
   it('does not value an exact duplicate as a group pair or a near run', () => {
     const blueThirteen = tile('blue', 13, 'blue-13-a');
     const duplicateBlueThirteen = tile('blue', 13, 'blue-13-b');
@@ -138,4 +165,13 @@ function view(hand: readonly NormalTile[], visibleDiscard: NormalTile): BotGameV
 
 function tile(color: TileColor, number: TileNumber, id: string): NormalTile {
   return { id, kind: 'number', color, number, copy: 1 };
+}
+
+function winningHand(): readonly NormalTile[] {
+  return [
+    tile('red', 1, 'red-1'), tile('blue', 1, 'blue-1'), tile('black', 1, 'black-1'),
+    tile('red', 2, 'red-2'), tile('blue', 2, 'blue-2'), tile('black', 2, 'black-2'),
+    tile('red', 3, 'red-3'), tile('blue', 3, 'blue-3'), tile('black', 3, 'black-3'), tile('yellow', 3, 'yellow-3'),
+    tile('red', 4, 'red-4'), tile('blue', 4, 'blue-4'), tile('black', 4, 'black-4'), tile('yellow', 4, 'yellow-4'),
+  ];
 }

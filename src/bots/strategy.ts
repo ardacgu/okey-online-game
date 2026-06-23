@@ -1,10 +1,15 @@
 import type { BotDifficulty, GameState, Tile } from '@/types/game';
 import { InvalidGameActionError } from '@/game-engine/errors';
 import { discardTile, discardTileAndDeclareWin, drawTileFromPile, takePreviousDiscard } from '@/game-engine/state';
-import { findWinningArrangement } from '@/game-engine/winning';
 import { type RandomSource } from '@/game-engine/shuffle';
 import { createBotGameView, type BotGameView } from './views';
-import { evaluateHandPotential, type HandEvaluation } from './evaluation';
+import {
+  createBotWinningHandCache,
+  evaluateHandPotential,
+  isWinningHandCached,
+  type BotWinningHandCache,
+  type HandEvaluation,
+} from './evaluation';
 
 export type BotDecisionReason = string;
 
@@ -71,14 +76,19 @@ export type BotStrategy = Readonly<{
   shouldDeclareWinAfterDiscard: (view: BotGameView, tileId: string) => boolean;
 }>;
 
-export function chooseDrawSource(view: BotGameView, difficulty: BotDifficulty = view.viewerDifficulty, random: RandomSource = Math.random): BotDrawDecision {
+export function chooseDrawSource(
+  view: BotGameView,
+  difficulty: BotDifficulty = view.viewerDifficulty,
+  random: RandomSource = Math.random,
+  winningHandCache?: BotWinningHandCache,
+): BotDrawDecision {
   const visibleDiscard = view.previousDiscard.topTile;
 
   if (!visibleDiscard || view.phase !== 'waitingForDraw') {
     return { source: 'drawPile', reason: 'no-visible-discard', visibleTileId: null, bestDiscardTileId: null, takeDiscardOutcome: null };
   }
 
-  const outcome = evaluateTakeDiscardOutcome(view.self.hand, visibleDiscard, view.okeyTile);
+  const outcome = evaluateTakeDiscardOutcome(view.self.hand, visibleDiscard, view.okeyTile, winningHandCache);
   const createDecision = (decision: Omit<BotDrawDecision, 'takeDiscardOutcome'>): BotDrawDecision => ({
     ...decision,
     takeDiscardOutcome: outcome,
@@ -145,12 +155,13 @@ export function evaluateTakeDiscardOutcome(
   hand: readonly Tile[],
   visibleDiscard: Tile,
   okeyTile: GameState['okeyTile'],
+  winningHandCache?: BotWinningHandCache,
 ): BotTakeDiscardOutcome {
-  const current = evaluateHandPotential(hand, okeyTile);
+  const current = evaluateHandPotential(hand, okeyTile, { winningHandCache });
   const afterTake = [...hand, visibleDiscard];
   const candidates = afterTake.map((tile) => {
     const remaining = afterTake.filter((candidate) => candidate.id !== tile.id);
-    const evaluation = evaluateHandPotential(remaining, okeyTile);
+    const evaluation = evaluateHandPotential(remaining, okeyTile, { winningHandCache });
 
     return { tileId: tile.id, evaluation };
   });
@@ -173,14 +184,15 @@ export function rankDiscardCandidates(
   view: BotGameView,
   difficulty: BotDifficulty = view.viewerDifficulty,
   random: RandomSource = Math.random,
+  winningHandCache?: BotWinningHandCache,
 ): readonly BotDiscardCandidate[] {
   const hand = view.self.hand;
-  const tileEvaluations = evaluateHandPotential(hand, view.okeyTile).tiles;
+  const tileEvaluations = evaluateHandPotential(hand, view.okeyTile, { winningHandCache }).tiles;
 
   return hand
     .map((tile) => {
       const remaining = hand.filter((candidate) => candidate.id !== tile.id);
-      const remainingEvaluation = evaluateHandPotential(remaining, view.okeyTile);
+      const remainingEvaluation = evaluateHandPotential(remaining, view.okeyTile, { winningHandCache });
       const tileEvaluation = tileEvaluations.find((candidate) => candidate.tileId === tile.id);
       const retentionScore = tileEvaluation?.retentionScore ?? 0;
       const noise = difficulty === 'easy' ? random() * 60 : difficulty === 'medium' ? random() * 8 : 0;
@@ -196,7 +208,11 @@ export function rankDiscardCandidates(
     .sort((left, right) => right.rank - left.rank || left.tileId.localeCompare(right.tileId));
 }
 
-export function shouldDeclareWinAfterDiscard(view: BotGameView, tileId: string): boolean {
+export function shouldDeclareWinAfterDiscard(
+  view: BotGameView,
+  tileId: string,
+  winningHandCache?: BotWinningHandCache,
+): boolean {
   const remaining = view.self.hand.filter((tile) => tile.id !== tileId);
 
   if (remaining.length !== 14) {
@@ -204,13 +220,15 @@ export function shouldDeclareWinAfterDiscard(view: BotGameView, tileId: string):
   }
 
   try {
-    return findWinningArrangement(remaining, view.okeyTile) !== null;
+    const isWinning = isWinningHandCached(remaining, view.okeyTile, winningHandCache);
+    return isWinning;
   } catch {
     return false;
   }
 }
 
 export function executeBotTurn(state: GameState, botPlayerId: string = state.activePlayerId, options: BotStrategyOptions = {}): ExecutedBotTurn {
+  const winningHandCache = createBotWinningHandCache();
   const random = options.random ?? Math.random;
   const activePlayer = state.players.find((player) => player.id === botPlayerId);
 
@@ -231,13 +249,13 @@ export function executeBotTurn(state: GameState, botPlayerId: string = state.act
   }
 
   const beforeView = createBotGameView(state, botPlayerId);
-  const before = evaluateHandPotential(beforeView.self.hand, beforeView.okeyTile);
+  const before = evaluateHandPotential(beforeView.self.hand, beforeView.okeyTile, { winningHandCache });
   let nextState = state;
   let draw: BotDrawDecision | null = null;
   let afterDraw: HandEvaluation | null = null;
 
   if (nextState.phase === 'waitingForDraw') {
-    draw = chooseDrawSource(beforeView, activePlayer.botDifficulty, random);
+    draw = chooseDrawSource(beforeView, activePlayer.botDifficulty, random, winningHandCache);
     nextState = draw.source === 'previousDiscard' ? takePreviousDiscard(nextState, botPlayerId) : drawTileFromPile(nextState, botPlayerId);
   }
 
@@ -256,10 +274,12 @@ export function executeBotTurn(state: GameState, botPlayerId: string = state.act
   }
 
   const discardView = createBotGameView(nextState, botPlayerId);
-  afterDraw = evaluateHandPotential(discardView.self.hand, discardView.okeyTile);
+  afterDraw = evaluateHandPotential(discardView.self.hand, discardView.okeyTile, { winningHandCache });
   const takenDiscardId = draw?.source === 'previousDiscard' ? draw.visibleTileId : null;
-  const winningDiscard = discardView.self.hand.find((tile) => tile.id !== takenDiscardId && shouldDeclareWinAfterDiscard(discardView, tile.id));
-  const candidates = rankDiscardCandidates(discardView, activePlayer.botDifficulty, random);
+  const candidates = rankDiscardCandidates(discardView, activePlayer.botDifficulty, random, winningHandCache);
+  const winningDiscard = discardView.self.hand.find((tile) =>
+    tile.id !== takenDiscardId && shouldDeclareWinAfterDiscard(discardView, tile.id, winningHandCache),
+  );
   const simulatedDiscard = draw?.source === 'previousDiscard'
     ? candidates.find((candidate) => candidate.tileId === draw.bestDiscardTileId)
     : null;

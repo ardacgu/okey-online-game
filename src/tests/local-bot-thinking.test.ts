@@ -7,24 +7,26 @@ import {
   getLocalBotThinkingDelay,
   getLocalBotThinkingPlayerId,
   isLocalBotTurnStillCurrent,
+  resolveLocalBotTurnResolution,
   type LocalBotThinkingTimer,
 } from '@/lib/local-bot-thinking';
 import { createInitialGameState, discardTile } from '@/game-engine';
-import type { GameState } from '@/types/game';
+import type { BotDifficulty, GameState } from '@/types/game';
 
 afterEach(() => {
   vi.useRealTimers();
 });
 
 describe('local bot thinking timing', () => {
-  it('uses a three second delay for local bots', () => {
-    expect(getLocalBotThinkingDelay({ random: () => 0 })).toBe(LOCAL_BOT_THINKING_MS);
-    expect(getLocalBotThinkingDelay({ random: () => 1 })).toBe(LOCAL_BOT_THINKING_MS);
-    expect(getLocalBotThinkingDelay({ random: () => 0.5 })).toBe(3000);
+  it('uses a fixed delay for each bot difficulty', () => {
+    expect(getLocalBotThinkingDelay('easy', { random: () => 0 })).toBe(3500);
+    expect(getLocalBotThinkingDelay('medium', { random: () => 0.5 })).toBe(5500);
+    expect(getLocalBotThinkingDelay('hard', { random: () => 1 })).toBe(7500);
+    expect(LOCAL_BOT_THINKING_MS).toEqual({ easy: 3500, medium: 5500, hard: 7500 });
   });
 
-  it('keeps the three second turn delay when reduced motion is requested', () => {
-    expect(getLocalBotThinkingDelay({ reducedMotion: true, random: () => 1 })).toBe(LOCAL_BOT_THINKING_MS);
+  it('keeps the difficulty-specific turn delay when reduced motion is requested', () => {
+    expect(getLocalBotThinkingDelay('hard', { reducedMotion: true, random: () => 1 })).toBe(7500);
   });
 
   it('sets thinking only for the active local bot', () => {
@@ -71,7 +73,8 @@ describe('local bot thinking timing', () => {
     const secondTimer = createLocalBotThinkingTimer(nextState, nextBotId);
 
     expect(secondTimer.turnKey).not.toBe(firstTimer.turnKey);
-    expect(secondTimer.delayMs).toBe(firstTimer.delayMs);
+    expect(firstTimer.delayMs).toBe(getLocalBotThinkingDelay(getBotDifficulty(state, state.activePlayerId)));
+    expect(secondTimer.delayMs).toBe(getLocalBotThinkingDelay(getBotDifficulty(nextState, nextBotId)));
   });
 
   it('uses a prepared bot result only for the matching active turn', () => {
@@ -83,6 +86,39 @@ describe('local bot thinking timing', () => {
     expect(getPreparedLocalBotTurnResult(state, timer, prepared)).toBe(result);
     expect(getPreparedLocalBotTurnResult({ ...state, revision: state.revision + 1 }, timer, prepared)).toBeNull();
     expect(getPreparedLocalBotTurnResult({ ...state, activePlayerId: 'human' }, timer, prepared)).toBeNull();
+  });
+
+  it('uses the worker result after the minimum thinking duration', () => {
+    const state = createBotTurnState();
+    const timer = createLocalBotThinkingTimer(state, state.activePlayerId);
+    const result = { stateRevision: state.revision + 1 };
+    const prepared = createPreparedLocalBotTurn(timer, result);
+
+    expect(resolveLocalBotTurnResolution(state, timer, 'ready', prepared, false)).toEqual({ type: 'wait' });
+    expect(resolveLocalBotTurnResolution(state, timer, 'ready', prepared, true)).toEqual({ type: 'apply', result });
+  });
+
+  it('keeps thinking when the worker is still running after the deadline', () => {
+    const state = createBotTurnState();
+    const timer = createLocalBotThinkingTimer(state, state.activePlayerId);
+
+    expect(resolveLocalBotTurnResolution(state, timer, 'pending', null, true)).toEqual({ type: 'wait' });
+  });
+
+  it('allows a main-thread fallback only after a worker failure and the deadline', () => {
+    const state = createBotTurnState();
+    const timer = createLocalBotThinkingTimer(state, state.activePlayerId);
+
+    expect(resolveLocalBotTurnResolution(state, timer, 'failed', null, false)).toEqual({ type: 'wait' });
+    expect(resolveLocalBotTurnResolution(state, timer, 'failed', null, true)).toEqual({ type: 'fallback' });
+  });
+
+  it('ignores an outdated worker result', () => {
+    const state = createBotTurnState();
+    const timer = createLocalBotThinkingTimer(state, state.activePlayerId);
+    const prepared = createPreparedLocalBotTurn(timer, { stateRevision: state.revision + 1 });
+
+    expect(resolveLocalBotTurnResolution({ ...state, revision: state.revision + 1 }, timer, 'ready', prepared, true)).toEqual({ type: 'cancel' });
   });
 
   it('keeps a prepared bot result pending until the fixed thinking duration ends', () => {
@@ -132,7 +168,7 @@ describe('local bot thinking timing', () => {
     expect(execute).toHaveBeenCalledTimes(1);
     expect(thinkingPlayerId).toBeNull();
 
-    vi.advanceTimersByTime(LOCAL_BOT_THINKING_MS);
+    vi.advanceTimersByTime(timer.delayMs);
     expect(execute).toHaveBeenCalledTimes(1);
   });
 
@@ -215,6 +251,7 @@ describe('local bot thinking timing', () => {
     };
 
     const firstTimer = schedule(latestState) as LocalBotThinkingTimer;
+    const secondDelayMs = getLocalBotThinkingDelay(getBotDifficulty(firstState, secondBotId));
 
     vi.advanceTimersByTime(firstTimer.delayMs - 1);
     expect(executed).toEqual([]);
@@ -222,7 +259,7 @@ describe('local bot thinking timing', () => {
     vi.advanceTimersByTime(1);
     expect(executed).toEqual([firstBotId]);
 
-    vi.advanceTimersByTime(LOCAL_BOT_THINKING_MS - 1);
+    vi.advanceTimersByTime(secondDelayMs - 1);
     expect(executed).toEqual([firstBotId]);
 
     vi.advanceTimersByTime(1);
@@ -239,4 +276,14 @@ function createBotTurnState(): GameState {
   }
 
   return discardTile(initial, human.id, human.hand[0].id);
+}
+
+function getBotDifficulty(state: GameState, playerId: string): BotDifficulty {
+  const player = state.players.find((candidate) => candidate.id === playerId);
+
+  if (!player?.botDifficulty) {
+    throw new Error('Missing bot difficulty.');
+  }
+
+  return player.botDifficulty;
 }
