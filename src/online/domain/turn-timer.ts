@@ -1,7 +1,7 @@
 import type { GameState, Player } from '@/types/game';
 
 export const ONLINE_BOT_TURN_MS = 3000;
-export const ONLINE_HUMAN_TURN_MS = 15000;
+export const ONLINE_HUMAN_TURN_MS = 45000;
 
 export type OnlineTurnTimerKind = 'bot' | 'human';
 

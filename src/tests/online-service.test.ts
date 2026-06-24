@@ -524,7 +524,7 @@ describe('online turn timers', () => {
     ).rejects.toMatchObject({ code: 'GAME_NOT_FOUND' });
   });
 
-  it('starts human online turns with fifteen seconds for host and guests', async () => {
+  it('starts human online turns with forty-five seconds for host and guests', async () => {
     const { service, game } = await createHumanGame();
     const firstTile = privateHand(game, 'p1')[0];
     const afterHostDiscard = await service.submitGameCommand(command(game, 'discardTile', 'cmd-human-timer-1', firstTile.id), players[0]);
@@ -533,6 +533,8 @@ describe('online turn timers', () => {
     expect(game.turnTimer).toMatchObject({ activePlayerId: 'p1', kind: 'human', durationMs: ONLINE_HUMAN_TURN_MS });
     expect((afterHostDiscard.game as PlayerGameViewResponse).turnTimer).toMatchObject({ activePlayerId: 'p2', kind: 'human', durationMs: ONLINE_HUMAN_TURN_MS });
     expect(p2View.turnTimer).toMatchObject({ activePlayerId: 'p2', kind: 'human', durationMs: ONLINE_HUMAN_TURN_MS });
+    expect(ONLINE_HUMAN_TURN_MS).toBe(45_000);
+    expect(p2View.turnTimer?.deadlineAt).toBe((p2View.turnTimer?.startedAt ?? 0) + 45_000);
   });
 
   it('keeps the same human turn timer after drawing instead of resetting rack-visible state', async () => {
