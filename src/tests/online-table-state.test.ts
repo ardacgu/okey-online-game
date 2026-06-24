@@ -26,6 +26,8 @@ describe('online table state adapter', () => {
     expect(previousPlayer?.hand.map((tile) => tile.id).every((tileId) => tileId.startsWith('hidden-hand-p1-'))).toBe(true);
     expect(otherPlayer?.hand.map((tile) => tile.id).every((tileId) => tileId.startsWith('hidden-hand-p3-'))).toBe(true);
     expect(tableState.players.find((player) => player.id === 'p2')?.hand.map((tile) => tile.id)).toEqual([selfTile.id]);
+    expect(previousPlayer?.isBot).toBe(false);
+    expect(previousPlayer?.hand).toHaveLength(14);
   });
 });
 

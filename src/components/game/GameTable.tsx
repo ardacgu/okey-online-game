@@ -98,6 +98,7 @@ export function GameTable({
             humanTimerDurationMs={humanTimerDurationMs}
             humanTimerRemainingMs={humanTimerRemainingMs}
             position="top"
+            opponentLayout
             stableDiscardSize={stableDiscardSize}
             discardInteractive={canTakeDiscard && topPlayer.id === previousPlayerId}
             onTakeDiscard={onTakeDiscard}
@@ -116,6 +117,7 @@ export function GameTable({
             humanTimerDurationMs={humanTimerDurationMs}
             humanTimerRemainingMs={humanTimerRemainingMs}
             position="left"
+            opponentLayout
             stableDiscardSize={stableDiscardSize}
             discardInteractive={canTakeDiscard && leftPlayer.id === previousPlayerId}
             onTakeDiscard={onTakeDiscard}
@@ -168,6 +170,7 @@ export function GameTable({
             humanTimerDurationMs={humanTimerDurationMs}
             humanTimerRemainingMs={humanTimerRemainingMs}
             position="right"
+            opponentLayout
             stableDiscardSize={stableDiscardSize}
             discardInteractive={canTakeDiscard && rightPlayer.id === previousPlayerId}
             onTakeDiscard={onTakeDiscard}

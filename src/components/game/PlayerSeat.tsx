@@ -13,6 +13,7 @@ type PlayerSeatProps = Readonly<{
   humanTimerDurationMs?: number;
   humanTimerRemainingMs?: number;
   position: 'bottom' | 'left' | 'top' | 'right';
+  opponentLayout?: boolean;
   discardInteractive?: boolean;
   discardDropEnabled?: boolean;
   discardDropTarget?: boolean;
@@ -31,6 +32,7 @@ export function PlayerSeat({
   humanTimerDurationMs = 15000,
   humanTimerRemainingMs = 15000,
   position,
+  opponentLayout = false,
   discardInteractive = false,
   discardDropEnabled = false,
   discardDropTarget = false,
@@ -41,6 +43,7 @@ export function PlayerSeat({
   const isHorizontal = position === 'top' || position === 'bottom';
   const isSideSeat = position === 'left' || position === 'right';
   const isHumanSeat = !player.isBot;
+  const usesOpponentLayout = player.isBot || opponentLayout;
   const shouldShowThinking = player.isBot && active && thinking;
   const shouldShowHumanTimer = !player.isBot && active && humanTimer;
   const humanTimerProgress = Math.max(0, Math.min(1, humanTimerRemainingMs / humanTimerDurationMs));
@@ -111,7 +114,7 @@ export function PlayerSeat({
       data-bot-thinking={shouldShowThinking ? 'true' : undefined}
       data-drop-target={discardDropEnabled ? 'discard' : undefined}
     >
-      {player.isBot ? (
+      {usesOpponentLayout ? (
         <div
           className={[
             'okey-bot-seat-layout',
