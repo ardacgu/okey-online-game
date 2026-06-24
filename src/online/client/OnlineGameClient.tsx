@@ -49,6 +49,15 @@ type OnlineInputTrace = Readonly<{
   lastError: string;
 }>;
 
+type OnlineBotTimingContext = Readonly<{
+  botName: string;
+  difficulty: string;
+  turnKey: string;
+  timerStartedAt: number;
+  timerDurationMs: number;
+  deadlineAt: number;
+}>;
+
 const RACK_LAYOUT_STORAGE_PREFIX = 'okey-online-rack-layout:';
 
 export function OnlineGameClient({ gameId }: { gameId: string }) {
@@ -73,6 +82,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   const commandInFlightRef = useRef(false);
   const suppressClickRef = useRef(false);
   const turnTimerCommandRef = useRef<string | null>(null);
+  const prepareBotTurnRef = useRef<string | null>(null);
   const nowMs = useNowMs(250);
   const mobileDebug = useMobileDebug();
   const { markMounted } = mobileDebug;
@@ -215,12 +225,28 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
     }
   }
 
-  async function sendTurnTimerCommand(type: 'botTurn' | 'timeoutTurn', expectedVersion: number, activePlayerId: string) {
+  async function sendTurnTimerCommand(
+    type: 'botTurn' | 'timeoutTurn',
+    expectedVersion: number,
+    activePlayerId: string,
+    botTiming: OnlineBotTimingContext | null = null,
+  ) {
     if (!identity || !game || commandInFlightRef.current) {
       return;
     }
 
     try {
+      const shouldLogBotTiming = botTiming !== null && process.env.NODE_ENV === 'development';
+      const botTurnCommandSentAt = shouldLogBotTiming ? Date.now() : null;
+
+      if (botTiming && botTurnCommandSentAt !== null) {
+        console.info('[online-bot-timing] client-command-sent', {
+          ...botTiming,
+          botTurnCommandSentAt,
+          commandAfterDeadlineMs: botTurnCommandSentAt - botTiming.deadlineAt,
+        });
+      }
+
       const response = await fetch('/api/online/games/' + gameId + '/turn-timer', {
         method: 'POST',
         headers: onlineAuthHeaders(identity),
@@ -232,10 +258,20 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
         }),
       });
       const data = await readApiResponse<{ game: PlayerGameViewResponse }>(response);
+      const clientReceivedUpdateAt = shouldLogBotTiming ? Date.now() : null;
       deferredGameRef.current = null;
       applyGameView(data.game);
       setSelectedTileId(null);
       setInvalidTileIds([]);
+
+      if (botTiming && botTurnCommandSentAt !== null && clientReceivedUpdateAt !== null) {
+        console.info('[online-bot-timing] client-update-received', {
+          ...botTiming,
+          clientReceivedUpdateAt,
+          requestRoundTripMs: clientReceivedUpdateAt - botTurnCommandSentAt,
+          totalAfterDeadlineMs: clientReceivedUpdateAt - botTiming.deadlineAt,
+        });
+      }
     } catch (error) {
       const messageText = error instanceof Error ? error.message : '';
 
@@ -244,6 +280,29 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
       }
 
       void loadGame().catch(() => undefined);
+    }
+  }
+
+  async function prepareBotTurn(expectedVersion: number, activePlayerId: string) {
+    if (!identity || !game) {
+      return;
+    }
+
+    try {
+      await fetch('/api/online/games/' + gameId + '/prepare-bot-turn', {
+        method: 'POST',
+        headers: onlineAuthHeaders(identity),
+        body: JSON.stringify({
+          commandId: createOnlineCommandId(),
+          type: 'botTurn',
+          expectedVersion,
+          activePlayerId,
+        }),
+      });
+    } catch (error) {
+      if (process.env.NODE_ENV === 'development') {
+        console.info('[online-bot-timing] prepare-request-failed', { message: error instanceof Error ? error.message : String(error) });
+      }
     }
   }
 
@@ -266,8 +325,33 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
     }
 
     turnTimerCommandRef.current = timerKey;
+    const botTiming: OnlineBotTimingContext | null =
+      turnTimer.kind === 'bot'
+        ? {
+            botName: activeTurnPlayer.name,
+            difficulty: activeTurnPlayer.botDifficulty ?? 'medium',
+            turnKey: turnTimer.turnKey,
+            timerStartedAt: turnTimer.startedAt,
+            timerDurationMs: turnTimer.durationMs,
+            deadlineAt: turnTimer.deadlineAt,
+          }
+        : null;
+
+    if (botTiming && process.env.NODE_ENV === 'development') {
+      console.info('[online-bot-timing] timer-observed', botTiming);
+    }
+
+    if (botTiming) {
+      const prepareKey = 'prepare:' + timerKey;
+
+      if (prepareBotTurnRef.current !== prepareKey) {
+        prepareBotTurnRef.current = prepareKey;
+        void prepareBotTurn(expectedVersion, turnTimer.activePlayerId);
+      }
+    }
+
     const timeoutId = window.setTimeout(() => {
-      void sendTurnTimerCommand(commandType, expectedVersion, turnTimer.activePlayerId);
+      void sendTurnTimerCommand(commandType, expectedVersion, turnTimer.activePlayerId, botTiming);
     }, Math.max(0, turnTimer.deadlineAt - Date.now()));
 
     return () => {

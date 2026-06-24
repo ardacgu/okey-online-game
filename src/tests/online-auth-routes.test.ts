@@ -1,6 +1,7 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import { POST as issueIdentity } from '@/app/api/online/dev-identity/route';
 import { POST as turnTimerRoute } from '@/app/api/online/games/[gameId]/turn-timer/route';
+import { POST as prepareBotTurnRoute } from '@/app/api/online/games/[gameId]/prepare-bot-turn/route';
 import { POST as createRoomRoute } from '@/app/api/online/rooms/route';
 import { POST as joinRoomRoute } from '@/app/api/online/rooms/join/route';
 import { verifyDevelopmentToken } from '@/online/server/dev-identity';
@@ -76,6 +77,27 @@ describe('route handlers', () => {
           expectedVersion: 1,
           activePlayerId: 'p1',
           type: 'timeoutTurn',
+        },
+        bearer(token),
+      ),
+      { params: Promise.resolve({ gameId: 'missing-game' }) },
+    );
+    const data = (await response.json()) as { error: { code: string } };
+
+    expect(response.status).toBe(404);
+    expect(data.error.code).toBe('GAME_NOT_FOUND');
+  });
+
+  it('does not prepare a bot turn for a game that has not been started', async () => {
+    const token = await createToken('Ada');
+    const response = await prepareBotTurnRoute(
+      jsonRequest(
+        '/api/online/games/missing-game/prepare-bot-turn',
+        {
+          commandId: 'cmd-missing-prepare-route',
+          expectedVersion: 1,
+          activePlayerId: 'p1',
+          type: 'botTurn',
         },
         bearer(token),
       ),

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { OnlineGameService } from '@/online/application/online-game-service';
-import { ONLINE_BOT_TURN_MS, ONLINE_HUMAN_TURN_MS } from '@/online/domain/turn-timer';
+import { ONLINE_BOT_TURN_MS_BY_DIFFICULTY, ONLINE_HUMAN_TURN_MS } from '@/online/domain/turn-timer';
 import type { OnlineGameCommand, OnlinePlayerIdentity, OnlineTurnTimerCommand, PlayerGameViewResponse } from '@/online/domain/types';
 import { InMemoryOnlineGameRepository } from '@/online/repository/in-memory-online-game-repository';
 import { createTileSet } from '@/game-engine';
-import type { Tile, TileColor, TileNumber } from '@/types/game';
+import type { BotDifficulty, Tile, TileColor, TileNumber } from '@/types/game';
 import { createRackLayout, removeTileFromRack } from '@/lib/rack-layout';
 
 const players: readonly OnlinePlayerIdentity[] = [
@@ -41,13 +41,13 @@ async function createHumanGame() {
   return { repository, service, setNow, roomCode: room.roomCode, game: started.game };
 }
 
-async function createHostBotGame() {
+async function createHostBotGame(difficulty: BotDifficulty = 'medium') {
   const { repository, service, setNow } = createService();
   const room = await service.createRoom(players[0]);
 
-  await service.addBot(room.roomCode, players[0], 'medium');
-  await service.addBot(room.roomCode, players[0], 'medium');
-  await service.addBot(room.roomCode, players[0], 'medium');
+  await service.addBot(room.roomCode, players[0], difficulty);
+  await service.addBot(room.roomCode, players[0], difficulty);
+  await service.addBot(room.roomCode, players[0], difficulty);
 
   const started = await service.startGame(room.roomCode, players[0]);
 
@@ -550,13 +550,67 @@ describe('online turn timers', () => {
     expect((afterDraw.game as PlayerGameViewResponse).turnTimer?.deadlineAt).toBe(p2View.turnTimer?.deadlineAt);
   });
 
-  it('runs one active online bot turn after a three second timer command', async () => {
+  it('uses the same difficulty-based thinking time for online bots as local bots', async () => {
+    const durations: Readonly<Record<BotDifficulty, number>> = { easy: 3500, medium: 5500, hard: 7500 };
+
+    for (const difficulty of ['easy', 'medium', 'hard'] as const) {
+      const { service, game } = await createHostBotGame(difficulty);
+      const tile = privateHand(game, 'p1')[0];
+      const afterHuman = await service.submitGameCommand(command(game, 'discardTile', 'cmd-bot-delay-' + difficulty, tile.id), players[0]);
+      const botTimer = (afterHuman.game as PlayerGameViewResponse).turnTimer;
+
+      expect(botTimer).toMatchObject({ kind: 'bot', durationMs: durations[difficulty] });
+    }
+
+    expect(ONLINE_BOT_TURN_MS_BY_DIFFICULTY).toEqual(durations);
+  });
+
+  it('prepares a bot turn before its deadline and applies the prepared result once due', async () => {
+    const { service, setNow, game } = await createHostBotGame();
+    const tile = privateHand(game, 'p1')[0];
+    const afterHuman = await service.submitGameCommand(command(game, 'discardTile', 'cmd-prepare-bot-ready', tile.id), players[0]);
+    const botReady = afterHuman.game as PlayerGameViewResponse;
+    const prepare = timerCommand(botReady, 'botTurn', 'cmd-prepare-bot-turn');
+
+    await Promise.all([
+      service.prepareBotTurn(prepare, players[0]),
+      service.prepareBotTurn({ ...prepare, commandId: 'cmd-prepare-bot-turn-duplicate' }, players[0]),
+    ]);
+    setNow(botReady.turnTimer?.deadlineAt ?? 0);
+
+    const applied = await service.submitTurnTimerCommand(timerCommand(botReady, 'botTurn', 'cmd-apply-prepared-bot-turn'), players[0]);
+
+    expect(applied.duplicate).toBe(false);
+    expect((applied.game as PlayerGameViewResponse).version).toBe(botReady.version + 1);
+    expect((applied.game as PlayerGameViewResponse).activePlayerId).not.toBe(botReady.activePlayerId);
+  }, 20_000);
+
+  it('does not apply a prepared bot result after its expected version becomes stale', async () => {
+    const { repository, service, game } = await createHostBotGame();
+    const tile = privateHand(game, 'p1')[0];
+    const afterHuman = await service.submitGameCommand(command(game, 'discardTile', 'cmd-stale-prepare-ready', tile.id), players[0]);
+    const botReady = afterHuman.game as PlayerGameViewResponse;
+    const prepare = timerCommand(botReady, 'botTurn', 'cmd-stale-prepare');
+
+    await service.prepareBotTurn(prepare, players[0]);
+    const session = await repository.loadGame(botReady.gameId);
+
+    if (!session) {
+      throw new Error('Missing test session.');
+    }
+
+    await repository.saveGame({ ...session, version: session.version + 1 }, null);
+
+    await expect(service.submitTurnTimerCommand(prepare, players[0])).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
+  }, 20_000);
+
+  it('runs one active online bot turn after its medium-difficulty timer command', async () => {
     const { service, setNow, game } = await createHostBotGame();
     const tile = privateHand(game, 'p1')[0];
     const afterHuman = await service.submitGameCommand(command(game, 'discardTile', 'cmd-bot-ready', tile.id), players[0]);
     const botReady = afterHuman.game as PlayerGameViewResponse;
 
-    expect(botReady.turnTimer).toMatchObject({ activePlayerId: botReady.activePlayerId, kind: 'bot', durationMs: ONLINE_BOT_TURN_MS });
+    expect(botReady.turnTimer).toMatchObject({ activePlayerId: botReady.activePlayerId, kind: 'bot', durationMs: ONLINE_BOT_TURN_MS_BY_DIFFICULTY.medium });
 
     setNow(botReady.turnTimer?.deadlineAt ?? 0);
     const botResult = await service.submitTurnTimerCommand(timerCommand(botReady, 'botTurn', 'cmd-bot-turn'), players[0]);
