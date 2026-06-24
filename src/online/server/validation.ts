@@ -131,6 +131,7 @@ export function parseOnlineTurnTimerCommand(body: unknown, gameId: string): Onli
     gameId,
     expectedVersion: parseExpectedVersion(data.expectedVersion),
     activePlayerId: parseStringField(data.activePlayerId, 'activePlayerId', 128),
+    turnKey: parseStringField(data.turnKey, 'turnKey', 128),
     type,
   };
 }

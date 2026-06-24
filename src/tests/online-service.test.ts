@@ -517,6 +517,7 @@ describe('online turn timers', () => {
           gameId: 'missing-game',
           expectedVersion: 1,
           activePlayerId: 'p1',
+          turnKey: 'p1:1',
           type: 'timeoutTurn',
         },
         players[0],
@@ -636,6 +637,21 @@ describe('online turn timers', () => {
     expect(second.duplicate).toBe(true);
     expect(second.game?.version).toBe(first.game?.version);
   }, 15_000);
+
+  it('returns the current game view for a second distinct bot timer command for the same stale turn', async () => {
+    const { service, setNow, game } = await createHostBotGame();
+    const tile = privateHand(game, 'p1')[0];
+    const afterHuman = await service.submitGameCommand(command(game, 'discardTile', 'cmd-bot-two-clients-ready', tile.id), players[0]);
+    const botReady = afterHuman.game as PlayerGameViewResponse;
+    setNow(botReady.turnTimer?.deadlineAt ?? 0);
+
+    const first = await service.submitTurnTimerCommand(timerCommand(botReady, 'botTurn', 'cmd-bot-client-one'), players[0]);
+    const second = await service.submitTurnTimerCommand(timerCommand(botReady, 'botTurn', 'cmd-bot-client-two'), players[0]);
+
+    expect(second.duplicate).toBe(true);
+    expect(second.game?.version).toBe(first.game?.version);
+    expect(second.game?.activePlayerId).toBe(first.game?.activePlayerId);
+  }, 20_000);
 
   it('rejects stale timer commands after a version change', async () => {
     const { service, setNow, game } = await createHostBotGame();
@@ -767,6 +783,7 @@ function timerCommand(game: PlayerGameViewResponse, type: OnlineTurnTimerCommand
     gameId: game.gameId,
     expectedVersion: game.version,
     activePlayerId: game.activePlayerId,
+    turnKey: game.turnTimer?.turnKey ?? '',
     type,
   };
 }

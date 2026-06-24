@@ -47,6 +47,7 @@ export class OnlineGameService {
   private readonly randomBytes?: RandomBytes;
   private readonly random?: RandomSource;
   private readonly preparedBotTurns = new Map<string, Promise<PreparedOnlineBotTurn>>();
+  private readonly appliedBotTurns = new Set<string>();
 
   constructor(
     private readonly repository: OnlineGameRepository,
@@ -429,21 +430,55 @@ export class OnlineGameService {
     const previousResult = await this.repository.getCommandResult(command.commandId);
 
     if (previousResult) {
+      logOnlineBotCommand(command, 'duplicate-command', { playerId: identity.playerId });
       return { ...previousResult, duplicate: true };
     }
 
     const { room, session } = await this.loadGameWithRoom(command.gameId);
     assertRoomMember(room, identity.playerId);
+    logOnlineBotCommand(command, 'received', {
+      playerId: identity.playerId,
+      currentVersion: session.version,
+      currentActivePlayerId: session.state.activePlayerId,
+      currentTurnKey: session.turnTimer?.turnKey ?? null,
+    });
+
+    const appliedBotTurnKey = createAppliedBotTurnKey(command);
+
+    if (
+      command.type === 'botTurn' &&
+      session.version > command.expectedVersion &&
+      this.appliedBotTurns.has(appliedBotTurnKey) &&
+      session.state.activePlayerId !== command.activePlayerId &&
+      session.turnTimer?.turnKey !== command.turnKey
+    ) {
+      logOnlineBotCommand(command, 'duplicate-stale-return-current', {
+        currentVersion: session.version,
+        currentActivePlayerId: session.state.activePlayerId,
+        currentTurnKey: session.turnTimer?.turnKey ?? null,
+      });
+
+      return {
+        ok: true,
+        room: createRoomView(room, identity.playerId),
+        game: createPlayerGameView(room, session, identity.playerId),
+        eventIds: [],
+        duplicate: true,
+      };
+    }
 
     if (session.status === 'finished' || session.state.status === 'finished') {
+      logOnlineBotCommand(command, 'rejected-finished', { currentVersion: session.version });
       throw new OnlineGameError('GAME_ALREADY_FINISHED', 'Das Spiel ist bereits beendet.');
     }
 
     if (session.version !== command.expectedVersion) {
+      logOnlineBotCommand(command, 'rejected-version-conflict', { currentVersion: session.version, currentActivePlayerId: session.state.activePlayerId, currentTurnKey: session.turnTimer?.turnKey ?? null });
       throw new OnlineGameError('VERSION_CONFLICT', 'Der Spielstand wurde bereits veraendert.');
     }
 
     if (session.state.activePlayerId !== command.activePlayerId) {
+      logOnlineBotCommand(command, 'rejected-inactive-player', { currentVersion: session.version, currentActivePlayerId: session.state.activePlayerId, currentTurnKey: session.turnTimer?.turnKey ?? null });
       throw new OnlineGameError('NOT_ACTIVE_PLAYER', 'Dieser Timer gehoert nicht mehr zum aktiven Spieler.');
     }
 
@@ -451,6 +486,7 @@ export class OnlineGameService {
     const activeTimer = session.turnTimer ?? createOnlineTurnTimerState(session.state, this.now());
 
     if (!activePlayer) {
+      logOnlineBotCommand(command, 'rejected-missing-active-player', { currentVersion: session.version });
       throw new OnlineGameError('INVALID_COMMAND', 'Der aktive Spieler wurde nicht gefunden.');
     }
 
@@ -460,6 +496,13 @@ export class OnlineGameService {
       activeTimer.kind !== (command.type === 'botTurn' ? 'bot' : 'human') ||
       activeTimer.deadlineAt > this.now()
     ) {
+      logOnlineBotCommand(command, 'rejected-invalid-timer', {
+        currentVersion: session.version,
+        currentActivePlayerId: session.state.activePlayerId,
+        currentTurnKey: activeTimer?.turnKey ?? null,
+        timerKind: activeTimer?.kind ?? null,
+        deadlineAt: activeTimer?.deadlineAt ?? null,
+      });
       throw new OnlineGameError('INVALID_COMMAND', 'Dieser Timer-Zug ist noch nicht faellig oder nicht mehr aktuell.');
     }
 
@@ -511,6 +554,10 @@ export class OnlineGameService {
       result,
     });
 
+    if (isBotTurn) {
+      this.appliedBotTurns.add(createAppliedBotTurnKey(command));
+    }
+
     if (isBotTurn && timingStartedAt !== null && serviceClockAt !== null) {
       const gameStateUpdatedAt = Date.now();
       const commandReceivedAfterDeadlineMs = serviceClockAt - activeTimer.deadlineAt;
@@ -536,6 +583,13 @@ export class OnlineGameService {
         fallbackCompute: isBotTurn && !usedPreparedBotTurn,
       });
     }
+
+    logOnlineBotCommand(command, 'applied', {
+      usedPrepared: usedPreparedBotTurn,
+      fallbackCompute: isBotTurn && !usedPreparedBotTurn,
+      nextVersion,
+      nextActivePlayerId: nextState.activePlayerId,
+    });
 
     return persisted;
   }
@@ -774,8 +828,24 @@ function createPreparedBotTurnKey(gameId: string, turnKey: string, expectedVersi
   return [gameId, turnKey, expectedVersion, activePlayerId].join(':');
 }
 
+function createAppliedBotTurnKey(command: Pick<OnlineTurnTimerCommand, 'gameId' | 'turnKey' | 'expectedVersion' | 'activePlayerId'>): string {
+  return createPreparedBotTurnKey(command.gameId, command.turnKey, command.expectedVersion, command.activePlayerId);
+}
+
 function isOnlineBotTimingProfilingEnabled(): boolean {
   return process.env.NODE_ENV === 'development' || (process.env.NODE_ENV === 'test' && process.env.OKEY_ONLINE_BOT_TIMING === '1');
+}
+
+function logOnlineBotCommand(command: OnlineTurnTimerCommand, event: string, details: Record<string, unknown>): void {
+  if (command.type === 'botTurn' && process.env.NODE_ENV === 'development') {
+    console.info('[online-bot-command-service] ' + event, {
+      gameId: command.gameId,
+      commandId: command.commandId,
+      expectedVersion: command.expectedVersion,
+      activePlayerId: command.activePlayerId,
+      ...details,
+    });
+  }
 }
 
 function runOnlineTimeoutTurn(state: GameState, playerId: string): GameState {

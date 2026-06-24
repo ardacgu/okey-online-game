@@ -46,6 +46,7 @@ export type OnlineTurnTimerCommand = Readonly<{
   gameId: string;
   expectedVersion: GameVersion;
   activePlayerId: string;
+  turnKey: string;
   type: 'botTurn' | 'timeoutTurn';
 }>;
 
