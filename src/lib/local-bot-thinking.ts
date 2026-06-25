@@ -1,7 +1,10 @@
 import type { BotDifficulty, GameState } from '@/types/game';
-import { getBotThinkingDelay } from '@/bots/timing';
 
-export { BOT_THINKING_MS as LOCAL_BOT_THINKING_MS } from '@/bots/timing';
+export const LOCAL_BOT_THINKING_MS: Readonly<Record<BotDifficulty, number>> = {
+  easy: 3500,
+  medium: 5500,
+  hard: 7500,
+};
 
 export type LocalBotThinkingTimer = Readonly<{
   playerId: string;
@@ -64,7 +67,7 @@ export function getLocalBotThinkingDelay(
 ): number {
   void options;
 
-  return getBotThinkingDelay(difficulty);
+  return LOCAL_BOT_THINKING_MS[difficulty];
 }
 
 export function isLocalBotTurnStillCurrent(game: GameState, timer: Pick<LocalBotThinkingTimer, 'playerId' | 'revision'>): boolean {
