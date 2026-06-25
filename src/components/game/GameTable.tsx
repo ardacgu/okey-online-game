@@ -30,6 +30,7 @@ export type GameTableProps = Readonly<{
   onStartDiscardDrag: (event: React.PointerEvent<HTMLButtonElement>, tile: Tile) => void;
   activeDropTarget: TableDropTarget;
   mobileLandscapeMode?: boolean;
+  localLeftOpponentDiscardAlignment?: boolean;
 }>;
 
 export function GameTable({
@@ -54,6 +55,7 @@ export function GameTable({
   onStartDiscardDrag,
   activeDropTarget = { type: 'none' },
   mobileLandscapeMode = false,
+  localLeftOpponentDiscardAlignment = false,
 }: GameTableProps) {
   if (mobileLandscapeMode) {
     return (
@@ -85,7 +87,12 @@ export function GameTable({
   const { left: leftPlayer, top: topPlayer, right: rightPlayer } = getRelativeTablePositions(state.players, humanPlayer.id);
 
   return (
-    <section className="okey-table-shell w-full min-w-0 max-w-full overflow-hidden p-3 sm:p-5">
+    <section
+      className={[
+        'okey-table-shell w-full min-w-0 max-w-full overflow-hidden p-3 sm:p-5',
+        localLeftOpponentDiscardAlignment ? 'okey-local-left-opponent-discard-alignment' : '',
+      ].join(' ')}
+    >
       <div className="okey-table-grid">
         <div className="okey-table-area-top">
           <PlayerSeat

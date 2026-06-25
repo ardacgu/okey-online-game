@@ -685,6 +685,18 @@ input {
   grid-area: discard;
 }
 
+.okey-local-left-opponent-discard-alignment [data-table-position="left"] .okey-bot-seat-left {
+  grid-template-areas:
+    "info"
+    "rack"
+    "discard";
+}
+
+.okey-local-left-opponent-discard-alignment [data-table-position="left"] .okey-bot-discard {
+  justify-self: end;
+  width: auto;
+}
+
 .okey-bot-seat-side .okey-bot-discard {
   width: 100%;
 }

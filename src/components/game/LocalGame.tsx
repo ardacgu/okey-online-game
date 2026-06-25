@@ -953,6 +953,7 @@ export function LocalGame({ botDebugEnabled = false }: Readonly<{ botDebugEnable
           onStartDiscardDrag={startPreviousDiscardDrag}
           activeDropTarget={dragTarget}
           mobileLandscapeMode={mobileLandscapeMode}
+          localLeftOpponentDiscardAlignment
           humanRack={
             <TileRack
               tiles={sortedHumanTiles}
