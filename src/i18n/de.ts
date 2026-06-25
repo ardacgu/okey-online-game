@@ -1,11 +1,23 @@
 export const de = {
   common: {
     appName: 'Okey Online',
-    developmentNotice: 'Aktuell in Entwicklung – Online-Prototyp lokal verfügbar.',
-    localGameLink: 'Lokales Testspiel starten',
-    onlineGameLink: 'Online-Prototyp öffnen',
-    debugLink: 'Debug-Ansicht öffnen',
+    developmentNotice: 'KLASSISCHES TÜRKISCHES',
+    localGameLink: 'LOKALES SPIEL STARTEN',
+    onlineGameLink: 'ONLINE-SPIELEN',
+    debugLink: 'DEBUG-ANSICHT',
     newGame: 'Neues Spiel',
+  },
+  home: {
+    greeting: 'Merhaba!',
+    subtitle: 'Klassisches türkisches Okey mit warmem Holz, grüner Tischfläche und klarer Bedienung für lokale und Online-Runden.',
+    localInfoTitle: 'Lokales Spiel',
+    localInfoText: 'Mit Freunden spielen',
+    onlineInfoTitle: 'Online Spielen',
+    onlineInfoText: 'Gegen Spieler weltweit',
+    futureInfoTitle: 'Turniere',
+    futureInfoText: 'Kommt später',
+    rankingInfoTitle: 'Rangliste',
+    rankingInfoText: 'Kommt später',
   },
   game: {
     localTitle: 'Lokales Testspiel',
