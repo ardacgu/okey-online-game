@@ -1,5 +1,6 @@
 'use client';
 
+import { useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   isTouchMobileGameViewport,
@@ -9,10 +10,15 @@ import {
 } from '@/lib/mobile-game-mode';
 import { de } from '@/i18n/de';
 
-export function LocalGameLaunchButton() {
-  const router = useRouter();
+type LocalGameLaunchButtonProps = {
+  variant?: 'primary' | 'bottom';
+};
 
-  const startLocalGame = () => {
+export function LocalGameLaunchButton({ variant = 'primary' }: LocalGameLaunchButtonProps) {
+  const router = useRouter();
+  const isBottomItem = variant === 'bottom';
+
+  const startLocalGame = useCallback(() => {
     if (isTouchMobileGameViewport()) {
       try {
         window.sessionStorage.setItem(LOCAL_MOBILE_GAME_MODE_INTENT, '1');
@@ -25,11 +31,27 @@ export function LocalGameLaunchButton() {
     }
 
     router.push('/play/local');
-  };
+  }, [router]);
 
   return (
-    <button type="button" className="okey-button inline-flex items-center justify-center px-5 py-3 text-sm" onClick={startLocalGame}>
-      {de.common.localGameLink}
-    </button>
+    <div className={isBottomItem ? 'contents' : undefined}>
+      {isBottomItem ? (
+        <button className="okey-home-bottom-item" type="button" onClick={startLocalGame}>
+          <span aria-hidden="true">♟</span>
+          <div>
+            <strong>{de.home.localInfoTitle}</strong>
+            <p>{de.home.localInfoText}</p>
+          </div>
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="okey-button inline-flex items-center justify-center px-5 py-3 text-sm"
+          onClick={startLocalGame}
+        >
+          {de.common.localGameLink}
+        </button>
+      )}
+    </div>
   );
 }

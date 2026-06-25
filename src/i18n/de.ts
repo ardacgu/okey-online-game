@@ -22,6 +22,10 @@ export const de = {
   game: {
     localTitle: 'Lokales Testspiel',
     localSubtitle: 'Ein Mensch gegen drei lokale Bots.',
+    localStartTitle: 'Lokales Spiel',
+    localStartText: 'Starte eine lokale Okey-Runde gegen Bots. Wähle vorher optional die Bot-Stärke für die nächste Runde.',
+    localStartConfirm: 'Spiel starten',
+    localStartBack: 'Zurück zur Startseite',
     drawPile: 'Ziehstapel',
     takeDiscard: 'Ablagestein aufnehmen',
     drawTile: 'Stein ziehen',

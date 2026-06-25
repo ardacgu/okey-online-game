@@ -79,7 +79,7 @@ type LocalGameState = Readonly<{
 
 type LocalGameAction =
   | { type: 'newGame' }
-  | { type: 'restoreSession'; session: Pick<LocalGameState, 'game' | 'rackLayout' | 'sortMode' | 'nextBotDifficulty' | 'showWinDialog'> }
+  | { type: 'restorePreferences'; difficulty: BotDifficulty }
   | { type: 'applyGame'; game: GameState; rackLayout: RackLayout; botDecision?: BotTurnDecision | null; showWinDialog?: boolean; message?: string | null }
   | { type: 'setMessage'; message: string | null }
   | { type: 'setInvalidMelds'; tileIds: readonly string[]; message: string | null }
@@ -202,7 +202,7 @@ export function LocalGame({ botDebugEnabled = false }: Readonly<{ botDebugEnable
   ]);
   const humanPreviousDiscard = getTakeablePreviousDiscard(localState.game, humanPlayer.id);
   const previousPlayerId = humanPreviousDiscard.previousPlayerId;
-  const isHumanTurn = localState.game.activePlayerId === humanPlayer.id;
+  const isHumanTurn = localState.isInitialized && localState.game.activePlayerId === humanPlayer.id;
   const canDraw = isHumanTurn && localState.game.phase === 'waitingForDraw';
   const canTakeDiscard = canDraw && humanPreviousDiscard.canTake;
   const canDropRackTile = isHumanTurn && localState.game.phase === 'waitingForDiscard';
@@ -777,11 +777,8 @@ export function LocalGame({ botDebugEnabled = false }: Readonly<{ botDebugEnable
     const savedSession = loadLocalGameSession(window.sessionStorage);
 
     if (savedSession) {
-      dispatch({ type: 'restoreSession', session: savedSession });
-      return;
+      dispatch({ type: 'restorePreferences', difficulty: savedSession.nextBotDifficulty });
     }
-
-    dispatch({ type: 'newGame' });
   }, []);
 
   useEffect(() => {
@@ -925,13 +922,15 @@ export function LocalGame({ botDebugEnabled = false }: Readonly<{ botDebugEnable
           <Link className="okey-button-ghost inline-flex min-h-9 items-center justify-center px-3 py-1.5 text-xs" href="/">
             Zurueck
           </Link>
-          <button
-            type="button"
-            className="okey-button-secondary min-h-9 px-3 py-1.5 text-xs"
-            onClick={() => dispatchSafely({ type: 'newGame' })}
-          >
-            {de.common.newGame}
-          </button>
+          {localState.isInitialized ? (
+            <button
+              type="button"
+              className="okey-button-secondary min-h-9 px-3 py-1.5 text-xs"
+              onClick={() => dispatchSafely({ type: 'newGame' })}
+            >
+              {de.common.newGame}
+            </button>
+          ) : null}
         </div>
       </div>
       <div className="okey-game-table-wrap">
@@ -958,7 +957,7 @@ export function LocalGame({ botDebugEnabled = false }: Readonly<{ botDebugEnable
             <TileRack
               tiles={sortedHumanTiles}
               selectedTileId={localState.selectedTileId}
-              disabled={localState.game.status === 'finished'}
+              disabled={!localState.isInitialized || localState.game.status === 'finished'}
               invalidTileIds={localState.invalidMeldTileIds}
               layout={localState.rackLayout}
               activeDropPosition={dragTarget.type === 'rack' ? dragTarget.position : null}
@@ -969,8 +968,24 @@ export function LocalGame({ botDebugEnabled = false }: Readonly<{ botDebugEnable
           }
         />
       </div>
+      {!localState.isInitialized ? (
+        <section className="okey-local-start-panel" aria-labelledby="local-start-title">
+          <p className="okey-eyebrow">{de.game.localTitle}</p>
+          <h1 id="local-start-title">{de.game.localStartTitle}</h1>
+          <p>{de.game.localStartText}</p>
+          <div className="okey-local-start-actions">
+            <button type="button" className="okey-button px-5 py-3 text-sm" onClick={() => dispatchSafely({ type: 'newGame' })}>
+              {de.game.localStartConfirm}
+            </button>
+            <Link className="okey-button-ghost inline-flex min-h-11 items-center justify-center px-4 py-2 text-sm" href="/">
+              {de.game.localStartBack}
+            </Link>
+          </div>
+        </section>
+      ) : null}
       {botDebugEnabled ? <BotDebugOverlay players={localState.game.players} entries={botDebugLog} /> : null}
-      <div className="sr-only">
+      {localState.isInitialized ? (
+        <div className="sr-only">
         <GameControls
           phase={localState.game.phase}
           isHumanTurn={isHumanTurn}
@@ -988,7 +1003,8 @@ export function LocalGame({ botDebugEnabled = false }: Readonly<{ botDebugEnable
           onDevelopmentTurn={() => dispatchSafely({ type: 'developmentTurn' })}
           onNewGame={() => dispatchSafely({ type: 'newGame' })}
         />
-      </div>
+        </div>
+      ) : null}
       <GameMessage message={localState.message} />
       {localState.game.result && localState.showWinDialog ? (
         <WinDialog
@@ -1009,15 +1025,11 @@ function localGameReducer(state: LocalGameState, action: LocalGameAction): Local
     switch (action.type) {
       case 'newGame':
         return createLocalGameState(state.nextBotDifficulty);
-      case 'restoreSession':
+      case 'restorePreferences':
         return {
           ...state,
-          ...action.session,
-          selectedTileId: null,
-          message: null,
-          botDecision: null,
-          invalidMeldTileIds: [],
-          isInitialized: true,
+          game: createLocalPreviewGameState(action.difficulty),
+          nextBotDifficulty: action.difficulty,
         };
       case 'applyGame':
         return {
@@ -1108,7 +1120,11 @@ function localGameReducer(state: LocalGameState, action: LocalGameAction): Local
       case 'setRackLayout':
         return { ...state, sortMode: 'dealt', rackLayout: action.layout, message: null, invalidMeldTileIds: [] };
       case 'setBotDifficulty':
-        return { ...state, nextBotDifficulty: action.difficulty };
+        return {
+          ...state,
+          game: state.isInitialized ? state.game : createLocalPreviewGameState(action.difficulty),
+          nextBotDifficulty: action.difficulty,
+        };
       case 'botTurn': {
         const result = executeBotTurn(state.game, state.game.activePlayerId);
 
@@ -1147,7 +1163,52 @@ function localGameReducer(state: LocalGameState, action: LocalGameAction): Local
 }
 
 function createLocalGamePlaceholderState(): LocalGameState {
-  return { ...createLocalGameState('medium', createSeededRandom(20260617)), isInitialized: false };
+  return {
+    game: createLocalPreviewGameState('medium'),
+    selectedTileId: null,
+    sortMode: 'dealt',
+    rackLayout: createRackLayout([]),
+    message: null,
+    botDecision: null,
+    nextBotDifficulty: 'medium',
+    showWinDialog: false,
+    invalidMeldTileIds: [],
+    isInitialized: false,
+  };
+}
+
+function createLocalPreviewGameState(difficulty: BotDifficulty): GameState {
+  const players = createPlayers(difficulty);
+  const indicatorTile: IndicatorTile = {
+    id: 'local-preview-indicator-red-1',
+    kind: 'number',
+    color: 'red',
+    number: 1,
+    copy: 1,
+  };
+
+  return {
+    phase: 'waitingForDraw',
+    status: 'active',
+    players,
+    drawPile: [],
+    discardPiles: Object.fromEntries(players.map((player) => [player.id, []])),
+    indicatorTile,
+    okeyTile: { color: 'red', number: 2 },
+    activePlayerId: '',
+    startingPlayerId: '',
+    turnNumber: 0,
+    revision: 0,
+    finishReason: null,
+    result: null,
+    lastAction: {
+      type: 'initialDeal',
+      playerId: null,
+      tileId: null,
+      turnNumber: 0,
+      message: 'Das lokale Spiel wurde noch nicht gestartet.',
+    },
+  };
 }
 
 function createLocalGameState(difficulty: BotDifficulty = 'medium', random: () => number = Math.random): LocalGameState {

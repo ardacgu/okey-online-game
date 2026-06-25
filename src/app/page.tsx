@@ -40,13 +40,7 @@ export default function Home() {
       </section>
 
       <nav className="okey-home-bottom-nav" aria-label="Schnellmenü">
-        <Link className="okey-home-bottom-item" href="/play/local">
-          <span aria-hidden="true">♟</span>
-          <div>
-            <strong>{de.home.localInfoTitle}</strong>
-            <p>{de.home.localInfoText}</p>
-          </div>
-        </Link>
+        <LocalGameLaunchButton variant="bottom" />
         <Link className="okey-home-bottom-item" href="/online">
           <span aria-hidden="true">◉</span>
           <div>
