@@ -50,6 +50,7 @@ export const de = {
     onlineGuest: 'Online als Gast',
     defaultAvatar: 'Standardavatar Simit',
     guestAvatar: 'Gastavatar',
+    coins: 'Münzen',
     changeOnlineAccess: 'Zugang wechseln',
     profileSaved: 'Spielername gespeichert.',
     profileSaveError: 'Spielername konnte nicht gespeichert werden.',

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { de } from '@/i18n/de';
 import { useAuth } from './AuthProvider';
 import { OnlineAvatarBadge } from './OnlineAvatarBadge';
+import { OnlineCurrencyBadge } from './OnlineCurrencyBadge';
 
 type OnlineAccountBarProps = Readonly<{
   guestAccess: boolean;
@@ -34,6 +35,7 @@ export function OnlineAccountBar({ guestAccess, onResetGuestAccess }: OnlineAcco
     <aside className="okey-online-account-bar" aria-label={de.auth.onlineAccountStatus}>
       <OnlineAvatarBadge guest={!user} />
       <span>{user ? <>{de.auth.signedInAs} <strong>{user.displayName}</strong></> : de.auth.onlineGuest}</span>
+      <OnlineCurrencyBadge />
       {user ? <Link href="/profile">{de.auth.profile}</Link> : null}
       {user ? (
         <button type="button" disabled={busy} onClick={logout}>{busy ? de.auth.loggingOut : de.auth.logout}</button>

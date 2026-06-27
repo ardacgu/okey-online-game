@@ -6,6 +6,7 @@ import { de } from '@/i18n/de';
 import { saveCurrentProfile } from '@/lib/auth/client';
 import { useAuth } from './AuthProvider';
 import { OnlineAvatarBadge } from './OnlineAvatarBadge';
+import { OnlineCurrencyBadge } from './OnlineCurrencyBadge';
 
 export function ProfileForm() {
   const { status, user, refreshProfile } = useAuth();
@@ -50,7 +51,10 @@ export function ProfileForm() {
     <div className="okey-auth-card">
       <p className="okey-eyebrow">{de.auth.account}</p>
       <h1>{de.auth.profile}</h1>
-      <OnlineAvatarBadge showLabel />
+      <div className="okey-online-profile-summary">
+        <OnlineAvatarBadge showLabel />
+        <OnlineCurrencyBadge />
+      </div>
       <p>{user.email}</p>
       <form className="okey-auth-form" onSubmit={submit}>
         <label>
