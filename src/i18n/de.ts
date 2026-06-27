@@ -48,6 +48,8 @@ export const de = {
     onlineAccessText: 'Spiele direkt als Gast oder nutze ein Online-Spielerkonto für deinen gespeicherten Namen.',
     onlineAccountStatus: 'Online-Zugang',
     onlineGuest: 'Online als Gast',
+    defaultAvatar: 'Standardavatar Simit',
+    guestAvatar: 'Gastavatar',
     changeOnlineAccess: 'Zugang wechseln',
     profileSaved: 'Spielername gespeichert.',
     profileSaveError: 'Spielername konnte nicht gespeichert werden.',
