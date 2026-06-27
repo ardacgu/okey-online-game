@@ -55,6 +55,9 @@ export const de = {
     profileSaved: 'Spielername gespeichert.',
     profileSaveError: 'Spielername konnte nicht gespeichert werden.',
     profileLoginRequired: 'Bitte logge dich ein, um dein Profil zu bearbeiten.',
+    profileOverview: 'Profilübersicht',
+    editProfileName: 'Profilnamen bearbeiten',
+    shopComingSoon: 'Shop kommt später',
     saveProfile: 'Profil speichern',
   },
   game: {

@@ -686,12 +686,77 @@ input {
   font-weight: 800;
 }
 
-.okey-online-profile-summary {
+.okey-online-profile-overview {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.9rem 1rem;
+  margin-top: 1rem;
+  border: 1px solid rgba(117, 75, 37, 0.2);
+  border-radius: 0.75rem;
+  background:
+    radial-gradient(circle at top right, rgba(235, 184, 68, 0.2), transparent 42%),
+    rgba(255, 252, 241, 0.84);
+  padding: 1rem;
+}
+
+.okey-online-profile-overview > .okey-online-avatar-with-label .okey-online-avatar {
+  width: 3.5rem;
+  height: 3.5rem;
+}
+
+.okey-online-profile-overview > .okey-online-avatar-with-label .okey-online-avatar-simit > span {
+  width: 2rem;
+  height: 2rem;
+  border-width: 0.45rem;
+}
+
+.okey-online-profile-identity {
   display: flex;
+  min-width: 0;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.65rem 0.9rem;
-  margin-top: 0.85rem;
+  gap: 0.35rem 0.65rem;
+}
+
+.okey-online-profile-identity > span:first-child {
+  width: 100%;
+  color: #7a5a3e;
+  font-size: 0.72rem;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.okey-online-profile-identity > strong {
+  min-width: 0;
+  overflow: hidden;
+  color: #063f36;
+  font-size: 1.15rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.okey-online-profile-shop-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  border-top: 1px solid rgba(117, 75, 37, 0.14);
+  padding-top: 0.75rem;
+  color: #7a5a2e;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.okey-online-profile-email {
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.okey-online-profile-edit-title {
+  margin-top: 1.35rem;
+  color: #3b2415;
+  font-size: 1rem;
+  font-weight: 950;
 }
 
 .okey-online-currency-badge {

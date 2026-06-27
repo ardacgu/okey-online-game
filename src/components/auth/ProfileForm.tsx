@@ -5,8 +5,7 @@ import { useState, type FormEvent } from 'react';
 import { de } from '@/i18n/de';
 import { saveCurrentProfile } from '@/lib/auth/client';
 import { useAuth } from './AuthProvider';
-import { OnlineAvatarBadge } from './OnlineAvatarBadge';
-import { OnlineCurrencyBadge } from './OnlineCurrencyBadge';
+import { OnlineProfileOverview } from './OnlineProfileOverview';
 
 export function ProfileForm() {
   const { status, user, refreshProfile } = useAuth();
@@ -51,11 +50,9 @@ export function ProfileForm() {
     <div className="okey-auth-card">
       <p className="okey-eyebrow">{de.auth.account}</p>
       <h1>{de.auth.profile}</h1>
-      <div className="okey-online-profile-summary">
-        <OnlineAvatarBadge showLabel />
-        <OnlineCurrencyBadge />
-      </div>
-      <p>{user.email}</p>
+      <OnlineProfileOverview displayName={user.displayName} />
+      <p className="okey-online-profile-email">{user.email}</p>
+      <h2 className="okey-online-profile-edit-title">{de.auth.editProfileName}</h2>
       <form className="okey-auth-form" onSubmit={submit}>
         <label>
           <span>{de.auth.displayName}</span>
