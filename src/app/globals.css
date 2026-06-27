@@ -532,6 +532,242 @@ input {
   }
 }
 
+.okey-auth-page {
+  display: grid;
+  min-height: 100svh;
+  place-items: center;
+  padding: 1rem;
+}
+
+.okey-online-access-page {
+  display: grid;
+  min-height: 100svh;
+  place-items: center;
+  padding: 1rem;
+}
+
+.okey-online-access-card {
+  width: min(100%, 34rem);
+  border: 1px solid rgba(117, 75, 37, 0.24);
+  border-radius: 0.5rem;
+  background: rgba(255, 248, 234, 0.96);
+  box-shadow: var(--okey-shadow);
+  padding: clamp(1.3rem, 4vw, 2.2rem);
+}
+
+.okey-online-access-card h1 {
+  margin-top: 0.45rem;
+  color: #063f36;
+  font-size: clamp(2rem, 7vw, 3rem);
+  font-weight: 950;
+  line-height: 1.05;
+}
+
+.okey-online-access-card > p:not(.okey-eyebrow) {
+  margin-top: 0.9rem;
+  color: var(--okey-muted);
+  line-height: 1.55;
+}
+
+.okey-online-access-actions {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.4rem;
+}
+
+.okey-online-access-actions > * {
+  display: inline-flex;
+  min-height: 3.25rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem 1rem;
+  text-decoration: none;
+}
+
+.okey-online-access-back {
+  display: inline-block;
+  margin-top: 1.2rem;
+  color: var(--okey-felt-dark);
+  font-weight: 800;
+  text-underline-offset: 0.2rem;
+}
+
+.okey-online-account-bar {
+  position: fixed;
+  top: max(0.8rem, env(safe-area-inset-top));
+  right: max(0.8rem, env(safe-area-inset-right));
+  z-index: 20;
+  display: flex;
+  max-width: calc(100vw - 1.6rem);
+  min-height: 2.8rem;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.45rem 0.75rem;
+  border: 1px solid rgba(117, 75, 37, 0.22);
+  border-radius: 0.5rem;
+  background: rgba(255, 248, 234, 0.96);
+  box-shadow: 0 10px 24px rgba(47, 25, 9, 0.16);
+  padding: 0.5rem 0.7rem;
+  color: #3b2415;
+  font-size: 0.8rem;
+  font-weight: 750;
+}
+
+.okey-online-account-bar a,
+.okey-online-account-bar button {
+  border: 0;
+  background: transparent;
+  color: var(--okey-felt-dark);
+  cursor: pointer;
+  font-weight: 900;
+  text-decoration: underline;
+  text-underline-offset: 0.18rem;
+}
+
+.okey-online-account-bar small {
+  width: 100%;
+  color: var(--okey-red);
+  text-align: right;
+}
+
+.okey-online-lobby-shell {
+  padding-top: 5rem;
+}
+
+@media (max-width: 520px) {
+  .okey-online-account-bar {
+    right: 0.55rem;
+    left: 0.55rem;
+    max-width: none;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .okey-online-lobby-shell {
+    padding-top: 5.5rem;
+  }
+}
+
+.okey-auth-card {
+  width: min(100%, 30rem);
+  border: 1px solid rgba(117, 75, 37, 0.24);
+  border-radius: 0.5rem;
+  background: rgba(255, 248, 234, 0.96);
+  box-shadow: var(--okey-shadow);
+  padding: clamp(1.25rem, 4vw, 2rem);
+}
+
+.okey-auth-card h1 {
+  margin-top: 0.45rem;
+  color: #063f36;
+  font-size: clamp(1.8rem, 6vw, 2.5rem);
+  font-weight: 950;
+  line-height: 1.05;
+}
+
+.okey-auth-card > p:not(.okey-eyebrow, .okey-auth-message, .okey-auth-success, .okey-auth-notice) {
+  margin-top: 0.75rem;
+  color: var(--okey-muted);
+}
+
+.okey-auth-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 1.3rem;
+  border: 1px solid rgba(117, 75, 37, 0.28);
+  border-radius: 0.45rem;
+  background: var(--okey-cream-soft);
+  padding: 0.22rem;
+}
+
+.okey-auth-tabs button {
+  min-height: 2.65rem;
+  border: 0;
+  border-radius: 0.3rem;
+  background: transparent;
+  color: var(--okey-muted);
+  cursor: pointer;
+  font-weight: 850;
+}
+
+.okey-auth-tabs button[aria-pressed="true"] {
+  background: #fffdf6;
+  box-shadow: 0 3px 9px rgba(68, 38, 17, 0.12);
+  color: var(--okey-felt-dark);
+}
+
+.okey-auth-form {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+
+.okey-auth-form label {
+  display: grid;
+  gap: 0.4rem;
+  color: #3b2415;
+  font-size: 0.87rem;
+  font-weight: 850;
+}
+
+.okey-auth-form .okey-input {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.7rem 0.8rem;
+}
+
+.okey-auth-form .okey-button,
+.okey-auth-card > .okey-button,
+.okey-auth-card > .okey-button-ghost {
+  display: inline-flex;
+  min-height: 3rem;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1rem;
+  padding: 0.7rem 1rem;
+  text-decoration: none;
+}
+
+.okey-auth-notice {
+  margin-top: 1rem;
+  border-left: 3px solid var(--okey-gold);
+  padding: 0.65rem 0.8rem;
+  color: #6a4b31;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.okey-auth-message,
+.okey-auth-success {
+  min-height: 1.35rem;
+  margin-top: 0.8rem;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.okey-auth-message {
+  color: var(--okey-red);
+}
+
+.okey-auth-success {
+  color: var(--okey-felt-dark);
+}
+
+.okey-auth-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.okey-auth-links a {
+  color: var(--okey-felt-dark);
+  font-weight: 800;
+  text-underline-offset: 0.2rem;
+}
+
 .okey-game-screen {
   position: relative;
   display: grid;

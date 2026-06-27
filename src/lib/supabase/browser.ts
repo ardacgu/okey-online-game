@@ -3,6 +3,8 @@
 import { createBrowserClient } from '@supabase/ssr';
 import type { Database } from '@/types/supabase';
 
+let browserClient: ReturnType<typeof createBrowserSupabaseClient> | null = null;
+
 export function canCreateBrowserSupabaseClient(): boolean {
   return Boolean(readBrowserSupabaseUrl() && readBrowserSupabasePublishableKey());
 }
@@ -16,6 +18,12 @@ export function createBrowserSupabaseClient() {
   }
 
   return createBrowserClient<Database>(url, publishableKey);
+}
+
+export function getBrowserSupabaseClient() {
+  browserClient ??= createBrowserSupabaseClient();
+
+  return browserClient;
 }
 
 function readBrowserSupabaseUrl(): string {
