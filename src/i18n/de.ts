@@ -86,6 +86,9 @@ export const de = {
     },
     priceLabel: 'Preis',
     unavailable: 'Bald verfügbar',
+    notPurchased: 'Nicht gekauft',
+    active: 'Aktiv',
+    purchased: 'Gekauft',
   },
   game: {
     localTitle: 'Lokales Testspiel',
