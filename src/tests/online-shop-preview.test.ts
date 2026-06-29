@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { OnlineShopPreview } from '@/online/client/OnlineShopPreview';
 
 describe('online shop preview', () => {
-  it('shows a non-interactive preview of planned cosmetic categories', () => {
+  it('shows the planned cosmetic categories and links to the shop', () => {
     const markup = renderToStaticMarkup(createElement(OnlineShopPreview));
 
     expect(markup).toContain('Shop kommt später');
@@ -12,7 +12,7 @@ describe('online shop preview', () => {
     expect(markup).toContain('Avatare');
     expect(markup).toContain('Rahmen');
     expect(markup).toContain('Tischdesigns');
-    expect(markup).not.toContain('<button');
-    expect(markup).not.toContain('href=');
+    expect(markup).toContain('Zum Shop');
+    expect(markup).toContain('href="/online/shop"');
   });
 });

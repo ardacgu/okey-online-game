@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { de } from '@/i18n/de';
 
 export function OnlineShopPreview() {
@@ -13,6 +14,9 @@ export function OnlineShopPreview() {
           <li key={category}>{category}</li>
         ))}
       </ul>
+      <Link className="okey-button-secondary w-fit px-4 py-2 text-sm" href="/online/shop">
+        {de.auth.shopLink}
+      </Link>
     </aside>
   );
 }

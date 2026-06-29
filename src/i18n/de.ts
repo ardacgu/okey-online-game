@@ -62,7 +62,20 @@ export const de = {
     shopPreviewText: 'Hier kannst du später Avatare, Rahmen und Designs freischalten.',
     shopPreviewCategoriesLabel: 'Geplante Shop-Kategorien',
     shopPreviewCategories: ['Avatare', 'Rahmen', 'Tischdesigns'],
+    shopLink: 'Zum Shop',
     saveProfile: 'Profil speichern',
+  },
+  shop: {
+    title: 'Shop',
+    subtitle: 'Schalte später Avatare, Rahmen und Tischdesigns frei.',
+    balance: '0 Münzen',
+    backToLobby: 'Zurück zur Online-Lobby',
+    categories: [
+      { title: 'Avatare', items: ['Simit', 'Lahmacun', 'Döner', 'Baklava', 'Çay'] },
+      { title: 'Rahmen', items: ['Holz', 'Bronze', 'Silber', 'Gold', 'Diamant'] },
+      { title: 'Tischdesigns', items: ['Klassisch', 'Türkisches Café', 'Bazaar', 'Istanbul'] },
+    ],
+    unavailable: 'Bald verfügbar',
   },
   game: {
     localTitle: 'Lokales Testspiel',
