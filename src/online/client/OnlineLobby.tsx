@@ -11,6 +11,7 @@ import {
 } from './online-auth-client';
 import { submitRoomRequestWithProfileSave } from './online-lobby-flow';
 import { formatOnlineErrorMessage } from './online-error-message';
+import { OnlineShopPreview } from './OnlineShopPreview';
 import { useMobileDebug } from '@/components/debug/use-mobile-debug';
 
 const profileRequestTimeoutMs = 900;
@@ -153,6 +154,7 @@ export function OnlineLobby() {
             Erstelle einen Raum, lade Mitspieler ein oder fuelle freie Plaetze mit Bots. Der Look bleibt derselbe
             wie im lokalen Spiel.
           </p>
+          <OnlineShopPreview />
         </div>
         <div className="okey-card rounded-[1.25rem] p-5">
           <label className="block text-sm font-black text-[#3b2415]" htmlFor="displayName">

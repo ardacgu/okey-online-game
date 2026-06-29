@@ -809,6 +809,71 @@ input {
   padding-top: 5rem;
 }
 
+.okey-online-shop-preview {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.5rem;
+  border: 1px solid rgba(117, 75, 37, 0.22);
+  border-radius: 1rem;
+  background:
+    radial-gradient(circle at top right, rgba(235, 184, 68, 0.24), transparent 48%),
+    rgba(255, 248, 225, 0.74);
+  padding: 1rem;
+}
+
+.okey-online-shop-kicker {
+  color: #93621d;
+  font-size: 0.68rem;
+  font-weight: 950;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.okey-online-shop-preview h2 {
+  margin-top: 0.2rem;
+  color: #3b2415;
+  font-size: 1.1rem;
+  font-weight: 950;
+}
+
+.okey-online-shop-preview div > p:last-child {
+  margin-top: 0.35rem;
+  color: #6a4b31;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.okey-online-shop-preview ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.okey-online-shop-preview li {
+  border: 1px solid rgba(151, 99, 25, 0.24);
+  border-radius: 999px;
+  background: rgba(255, 252, 241, 0.78);
+  padding: 0.3rem 0.6rem;
+  color: #624016;
+  font-size: 0.75rem;
+  font-weight: 850;
+}
+
+@media (min-width: 640px) {
+  .okey-online-shop-preview {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+
+  .okey-online-shop-preview ul {
+    max-width: 12rem;
+    justify-content: flex-end;
+  }
+}
+
 @media (max-width: 520px) {
   .okey-online-account-bar {
     right: 0.55rem;

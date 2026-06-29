@@ -57,7 +57,11 @@ export const de = {
     profileLoginRequired: 'Bitte logge dich ein, um dein Profil zu bearbeiten.',
     profileOverview: 'Profilübersicht',
     editProfileName: 'Profilnamen bearbeiten',
+    shopPreviewKicker: 'Vorschau',
     shopComingSoon: 'Shop kommt später',
+    shopPreviewText: 'Hier kannst du später Avatare, Rahmen und Designs freischalten.',
+    shopPreviewCategoriesLabel: 'Geplante Shop-Kategorien',
+    shopPreviewCategories: ['Avatare', 'Rahmen', 'Tischdesigns'],
     saveProfile: 'Profil speichern',
   },
   game: {
