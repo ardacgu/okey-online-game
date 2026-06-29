@@ -89,6 +89,8 @@ export const de = {
     notPurchased: 'Nicht gekauft',
     active: 'Aktiv',
     purchased: 'Gekauft',
+    loading: 'Shop wird geladen...',
+    loadError: 'Shop konnte nicht geladen werden.',
   },
   game: {
     localTitle: 'Lokales Testspiel',

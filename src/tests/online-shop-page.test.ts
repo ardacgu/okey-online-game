@@ -1,13 +1,17 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { OnlineShopPage } from '@/online/client/OnlineShopPage';
+import { GET as getShopReadModel } from '@/app/api/online/shop/route';
+import { OnlineShopPage, OnlineShopView } from '@/online/client/OnlineShopPage';
 import { de } from '@/i18n/de';
+import type { ShopReadModel } from '@/online/shop/shop-read-model';
 import { shopCategories, shopItems } from '@/online/shop/shop-items';
 
 describe('online shop page', () => {
-  it('shows the static shop foundations without purchase controls', () => {
-    const markup = renderToStaticMarkup(createElement(OnlineShopPage));
+  it('renders the shop read API response without purchase controls', async () => {
+    const response = getShopReadModel();
+    const readModel = (await response.json()) as ShopReadModel;
+    const markup = renderToStaticMarkup(createElement(OnlineShopView, { readModel, status: 'ready' }));
 
     expect(markup).toContain('Shop');
     expect(markup).toContain('Schalte später Avatare, Rahmen und Tischdesigns frei.');
@@ -27,5 +31,20 @@ describe('online shop page', () => {
     expect(markup.match(/Bald verfügbar/g)).toHaveLength(14);
     expect(markup).not.toContain('<button');
     expect(markup).not.toContain('Kaufen');
+  });
+
+  it('shows a stable loading state before the request completes', () => {
+    const markup = renderToStaticMarkup(createElement(OnlineShopPage));
+
+    expect(markup).toContain(de.shop.loading);
+    expect(markup).toContain('role="status"');
+  });
+
+  it('shows a stable error state without shop actions', () => {
+    const markup = renderToStaticMarkup(createElement(OnlineShopView, { status: 'error' }));
+
+    expect(markup).toContain(de.shop.loadError);
+    expect(markup).toContain('role="alert"');
+    expect(markup).not.toContain('<button');
   });
 });
