@@ -70,11 +70,21 @@ export const de = {
     subtitle: 'Schalte später Avatare, Rahmen und Tischdesigns frei.',
     balance: '0 Münzen',
     backToLobby: 'Zurück zur Online-Lobby',
-    categories: [
-      { title: 'Avatare', items: ['Simit', 'Lahmacun', 'Döner', 'Baklava', 'Çay'] },
-      { title: 'Rahmen', items: ['Holz', 'Bronze', 'Silber', 'Gold', 'Diamant'] },
-      { title: 'Tischdesigns', items: ['Klassisch', 'Türkisches Café', 'Bazaar', 'Istanbul'] },
-    ],
+    categoryLabels: {
+      avatar: 'Avatare',
+      frame: 'Rahmen',
+      table: 'Tischdesigns',
+    },
+    rarityLabel: 'Seltenheit',
+    rarityLabels: {
+      common: 'Standard',
+      wood: 'Holz',
+      bronze: 'Bronze',
+      silver: 'Silber',
+      gold: 'Gold',
+      diamond: 'Diamant',
+    },
+    priceLabel: 'Preis',
     unavailable: 'Bald verfügbar',
   },
   game: {

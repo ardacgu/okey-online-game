@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { de } from '@/i18n/de';
+import { shopCategories, shopItems } from '@/online/shop/shop-items';
 
 export function OnlineShopPage() {
   return (
@@ -17,15 +18,19 @@ export function OnlineShopPage() {
           </div>
 
           <div className="mt-8 grid gap-5 md:grid-cols-3">
-            {de.shop.categories.map((category, categoryIndex) => (
-              <section key={category.title} aria-labelledby={`shop-category-${categoryIndex}`}>
+            {shopCategories.map((category, categoryIndex) => (
+              <section key={category} aria-labelledby={`shop-category-${categoryIndex}`}>
                 <h2 className="text-xl font-black text-[#3b2415]" id={`shop-category-${categoryIndex}`}>
-                  {category.title}
+                  {de.shop.categoryLabels[category]}
                 </h2>
                 <ul className="mt-3 grid gap-2">
-                  {category.items.map((item) => (
-                    <li className="rounded-xl border border-[#7a4b25]/15 bg-[#fff8ea]/45 p-3" key={item}>
-                      <p className="font-bold text-[#3b2415]">{item}</p>
+                  {shopItems.filter((item) => item.category === category).map((item) => (
+                    <li className="rounded-xl border border-[#7a4b25]/15 bg-[#fff8ea]/45 p-3" key={item.id}>
+                      <p className="font-bold text-[#3b2415]">{item.name}</p>
+                      <p className="mt-1 text-xs text-[#5f452e]">
+                        {de.shop.priceLabel}: {item.price} {de.auth.coins} · {de.shop.rarityLabel}:{' '}
+                        {de.shop.rarityLabels[item.rarity]}
+                      </p>
                       <p className="mt-1 text-xs font-semibold text-[#7a5a2e]">{de.shop.unavailable}</p>
                     </li>
                   ))}
