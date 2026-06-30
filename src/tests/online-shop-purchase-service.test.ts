@@ -23,7 +23,7 @@ describe('online shop in-memory purchase service', () => {
 
   it('rejects unauthenticated viewers without changing state', () => {
     const state = createState();
-    const output = purchase({ viewer: { kind: 'unauthenticated' }, state });
+    const output = purchase({ viewer: { kind: 'anonymous' }, state });
 
     expect(output.result).toEqual({ ok: false, error: 'UNAUTHENTICATED' });
     expect(output.state).toBe(state);

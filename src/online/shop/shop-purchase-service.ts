@@ -1,5 +1,6 @@
 import type { ShopItem } from './shop-items';
 import { canAffordShopItem, hasOwnedShopItem, normalizeCoinBalance, type ShopInventory } from './shop-inventory';
+import { resolveShopPurchaseActor, type ShopPurchaseAuthInput } from './shop-purchase-auth';
 import {
   validateShopPurchaseRequest,
   type ShopPurchaseErrorCode,
@@ -9,10 +10,7 @@ import {
 import { buildShopReadModel } from './shop-read-model';
 import { getDefaultShopSelection, type ShopSelection } from './shop-selection';
 
-export type ShopPurchaseViewer =
-  | Readonly<{ kind: 'unauthenticated' }>
-  | Readonly<{ kind: 'guest' }>
-  | Readonly<{ kind: 'user'; userId: string }>;
+export type ShopPurchaseViewer = ShopPurchaseAuthInput;
 
 export type ProcessedShopPurchase = Readonly<{
   itemId: string;
@@ -51,12 +49,10 @@ export function purchaseShopItemInMemory({
     return purchaseFailure(state, validation.error);
   }
 
-  if (viewer.kind === 'unauthenticated' || (viewer.kind === 'user' && viewer.userId.trim().length === 0)) {
-    return purchaseFailure(state, 'UNAUTHENTICATED');
-  }
+  const actor = resolveShopPurchaseActor(viewer);
 
-  if (viewer.kind === 'guest') {
-    return purchaseFailure(state, 'GUEST_NOT_ALLOWED');
+  if (!actor.ok) {
+    return purchaseFailure(state, actor.error);
   }
 
   const { itemId, requestId } = validation.value;
