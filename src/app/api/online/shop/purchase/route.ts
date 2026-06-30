@@ -1,4 +1,5 @@
 import type { ShopPurchaseResult } from '@/online/shop/shop-purchase-contracts';
+import { mapExistingIdentityToShopPurchaseServerIdentity } from '@/online/shop/shop-purchase-identity-adapter';
 import type { ShopPurchaseRepository } from '@/online/shop/shop-purchase-repository';
 import { mapServerIdentityToPurchaseSessionSnapshot } from '@/online/shop/shop-purchase-server-identity';
 import { mapShopPurchaseSessionToAuthInput } from '@/online/shop/shop-purchase-session';
@@ -13,7 +14,8 @@ const disabledPurchaseRepository: ShopPurchaseRepository = {
 
 export async function POST(request: Request): Promise<Response> {
   const body = await readRequestBody(request);
-  const sessionSnapshot = mapServerIdentityToPurchaseSessionSnapshot({ kind: 'none' });
+  const serverIdentity = mapExistingIdentityToShopPurchaseServerIdentity(null);
+  const sessionSnapshot = mapServerIdentityToPurchaseSessionSnapshot(serverIdentity);
   const session = resolveShopPurchaseSessionFromSnapshot(sessionSnapshot);
   const authInput = mapShopPurchaseSessionToAuthInput(session);
   const result = await handleShopPurchase({
