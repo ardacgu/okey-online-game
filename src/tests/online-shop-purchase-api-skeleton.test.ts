@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
-const mockPurchaseShopItemInMemory = vi.hoisted(() => vi.fn());
 const mockCreateCookieSupabaseServerClient = vi.hoisted(() => vi.fn());
+const mockCreateInMemoryShopPurchaseRepository = vi.hoisted(() => vi.fn());
 
-vi.mock('@/online/shop/shop-purchase-service', () => ({
-  purchaseShopItemInMemory: mockPurchaseShopItemInMemory,
+vi.mock('@/online/shop/shop-purchase-in-memory-repository', () => ({
+  createInMemoryShopPurchaseRepository: mockCreateInMemoryShopPurchaseRepository,
 }));
 
 vi.mock('@/lib/supabase/server', () => ({
@@ -14,18 +14,14 @@ vi.mock('@/lib/supabase/server', () => ({
 const purchaseRoute = await import('@/app/api/online/shop/purchase/route');
 
 describe('online shop purchase API skeleton', () => {
-  it('returns a safe not-enabled response for a valid request without purchasing', async () => {
+  it('returns UNAUTHENTICATED for a valid request without purchasing', async () => {
     const response = await purchaseRoute.POST(
       jsonRequest({ itemId: 'avatar-lahmacun', requestId: 'request-123' }),
     );
 
-    expect(response.status).toBe(501);
-    expect(await response.json()).toEqual({
-      ok: false,
-      error: 'SERVER_ERROR',
-      message: 'Online shop purchases are not enabled yet.',
-    });
-    expect(mockPurchaseShopItemInMemory).not.toHaveBeenCalled();
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ ok: false, error: 'UNAUTHENTICATED' });
+    expect(mockCreateInMemoryShopPurchaseRepository).not.toHaveBeenCalled();
     expect(mockCreateCookieSupabaseServerClient).not.toHaveBeenCalled();
   });
 
@@ -39,7 +35,7 @@ describe('online shop purchase API skeleton', () => {
 
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({ ok: false, error: 'INVALID_REQUEST' });
-    expect(mockPurchaseShopItemInMemory).not.toHaveBeenCalled();
+    expect(mockCreateInMemoryShopPurchaseRepository).not.toHaveBeenCalled();
     expect(mockCreateCookieSupabaseServerClient).not.toHaveBeenCalled();
   });
 
