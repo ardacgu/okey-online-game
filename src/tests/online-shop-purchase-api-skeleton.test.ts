@@ -1,7 +1,12 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockCreateCookieSupabaseServerClient = vi.hoisted(() => vi.fn());
 const mockCreateInMemoryShopPurchaseRepository = vi.hoisted(() => vi.fn());
+const mockResolveExistingIdentityForShopPurchase = vi.hoisted(() =>
+  vi.fn(async (getIdentity: () => Promise<unknown>) => getIdentity()),
+);
 const mockMapExistingIdentityToShopPurchaseServerIdentity = vi.hoisted(() =>
   vi.fn(() => ({ kind: 'none' }) as const),
 );
@@ -21,6 +26,10 @@ vi.mock('@/online/shop/shop-purchase-in-memory-repository', () => ({
 
 vi.mock('@/lib/supabase/server', () => ({
   createCookieSupabaseServerClient: mockCreateCookieSupabaseServerClient,
+}));
+
+vi.mock('@/online/shop/shop-purchase-request-identity', () => ({
+  resolveExistingIdentityForShopPurchase: mockResolveExistingIdentityForShopPurchase,
 }));
 
 vi.mock('@/online/shop/shop-purchase-session-resolver', () => ({
@@ -53,6 +62,7 @@ describe('online shop purchase API skeleton', () => {
 
     expect(response.status).toBe(401);
     expect(await response.json()).toEqual({ ok: false, error: 'UNAUTHENTICATED' });
+    expect(mockResolveExistingIdentityForShopPurchase).toHaveBeenCalledOnce();
     expect(mockMapExistingIdentityToShopPurchaseServerIdentity).toHaveBeenCalledWith(null);
     expect(mockMapServerIdentityToPurchaseSessionSnapshot).toHaveBeenCalledWith({ kind: 'none' });
     expect(mockResolveShopPurchaseSessionFromSnapshot).toHaveBeenCalledWith({ kind: 'anonymous' });
@@ -80,6 +90,18 @@ describe('online shop purchase API skeleton', () => {
     expect('PUT' in purchaseRoute).toBe(false);
     expect('PATCH' in purchaseRoute).toBe(false);
     expect('DELETE' in purchaseRoute).toBe(false);
+  });
+
+  it('keeps request identity resolution local and purchase dependencies disabled', () => {
+    const routeSource = readFileSync(
+      join(process.cwd(), 'src/app/api/online/shop/purchase/route.ts'),
+      'utf8',
+    );
+
+    expect(routeSource).toContain('resolveExistingIdentityForShopPurchase');
+    expect(routeSource).not.toContain('getIdentityFromRequest');
+    expect(routeSource).not.toContain('shop-purchase-in-memory-repository');
+    expect(routeSource).not.toContain('@/lib/supabase');
   });
 });
 

@@ -1,6 +1,10 @@
 import type { ShopPurchaseResult } from '@/online/shop/shop-purchase-contracts';
 import { mapExistingIdentityToShopPurchaseServerIdentity } from '@/online/shop/shop-purchase-identity-adapter';
 import type { ShopPurchaseRepository } from '@/online/shop/shop-purchase-repository';
+import {
+  type GetShopPurchaseOnlineIdentity,
+  resolveExistingIdentityForShopPurchase,
+} from '@/online/shop/shop-purchase-request-identity';
 import { mapServerIdentityToPurchaseSessionSnapshot } from '@/online/shop/shop-purchase-server-identity';
 import { mapShopPurchaseSessionToAuthInput } from '@/online/shop/shop-purchase-session';
 import { resolveShopPurchaseSessionFromSnapshot } from '@/online/shop/shop-purchase-session-resolver';
@@ -12,9 +16,14 @@ const disabledPurchaseRepository: ShopPurchaseRepository = {
   },
 };
 
+const getDisabledPurchaseIdentity: GetShopPurchaseOnlineIdentity = async () => null;
+
 export async function POST(request: Request): Promise<Response> {
   const body = await readRequestBody(request);
-  const serverIdentity = mapExistingIdentityToShopPurchaseServerIdentity(null);
+  const existingIdentity = await resolveExistingIdentityForShopPurchase(
+    getDisabledPurchaseIdentity,
+  );
+  const serverIdentity = mapExistingIdentityToShopPurchaseServerIdentity(existingIdentity);
   const sessionSnapshot = mapServerIdentityToPurchaseSessionSnapshot(serverIdentity);
   const session = resolveShopPurchaseSessionFromSnapshot(sessionSnapshot);
   const authInput = mapShopPurchaseSessionToAuthInput(session);
