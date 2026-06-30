@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockCreateCookieSupabaseServerClient = vi.hoisted(() => vi.fn());
 const mockCreateInMemoryShopPurchaseRepository = vi.hoisted(() => vi.fn());
+const mockMapServerIdentityToPurchaseSessionSnapshot = vi.hoisted(() =>
+  vi.fn(() => ({ kind: 'anonymous' }) as const),
+);
 const mockResolveShopPurchaseSessionFromSnapshot = vi.hoisted(() =>
   vi.fn(() => ({ kind: 'anonymous' }) as const),
 );
@@ -19,6 +22,10 @@ vi.mock('@/lib/supabase/server', () => ({
 
 vi.mock('@/online/shop/shop-purchase-session-resolver', () => ({
   resolveShopPurchaseSessionFromSnapshot: mockResolveShopPurchaseSessionFromSnapshot,
+}));
+
+vi.mock('@/online/shop/shop-purchase-server-identity', () => ({
+  mapServerIdentityToPurchaseSessionSnapshot: mockMapServerIdentityToPurchaseSessionSnapshot,
 }));
 
 vi.mock('@/online/shop/shop-purchase-session', () => ({
@@ -39,6 +46,7 @@ describe('online shop purchase API skeleton', () => {
 
     expect(response.status).toBe(401);
     expect(await response.json()).toEqual({ ok: false, error: 'UNAUTHENTICATED' });
+    expect(mockMapServerIdentityToPurchaseSessionSnapshot).toHaveBeenCalledWith({ kind: 'none' });
     expect(mockResolveShopPurchaseSessionFromSnapshot).toHaveBeenCalledWith({ kind: 'anonymous' });
     expect(mockMapShopPurchaseSessionToAuthInput).toHaveBeenCalledWith({ kind: 'anonymous' });
     expect(mockCreateInMemoryShopPurchaseRepository).not.toHaveBeenCalled();
