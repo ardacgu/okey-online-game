@@ -1,10 +1,10 @@
+import { shouldUseSupabaseRepository } from '@/lib/supabase/config';
+import { createCookieSupabaseServerClient } from '@/lib/supabase/server';
+import type { ShopPurchaseSupabaseUserSnapshot } from '@/online/shop/shop-purchase-anonymous-status';
 import type { ShopPurchaseResult } from '@/online/shop/shop-purchase-contracts';
 import { mapExistingIdentityToShopPurchaseServerIdentity } from '@/online/shop/shop-purchase-identity-adapter';
+import { resolveExistingIdentityForShopPurchaseFromProjectUser } from '@/online/shop/shop-purchase-real-identity-adapter';
 import type { ShopPurchaseRepository } from '@/online/shop/shop-purchase-repository';
-import {
-  type GetShopPurchaseOnlineIdentity,
-  resolveExistingIdentityForShopPurchase,
-} from '@/online/shop/shop-purchase-request-identity';
 import { mapServerIdentityToPurchaseSessionSnapshot } from '@/online/shop/shop-purchase-server-identity';
 import { mapShopPurchaseSessionToAuthInput } from '@/online/shop/shop-purchase-session';
 import { resolveShopPurchaseSessionFromSnapshot } from '@/online/shop/shop-purchase-session-resolver';
@@ -16,13 +16,11 @@ const disabledPurchaseRepository: ShopPurchaseRepository = {
   },
 };
 
-const getDisabledPurchaseIdentity: GetShopPurchaseOnlineIdentity = async () => null;
-
 export async function POST(request: Request): Promise<Response> {
   const body = await readRequestBody(request);
-  const existingIdentity = await resolveExistingIdentityForShopPurchase(
-    getDisabledPurchaseIdentity,
-  );
+  const existingIdentity = await resolveExistingIdentityForShopPurchaseFromProjectUser(request, {
+    getUserSnapshot: getPurchaseSupabaseUserSnapshot,
+  });
   const serverIdentity = mapExistingIdentityToShopPurchaseServerIdentity(existingIdentity);
   const sessionSnapshot = mapServerIdentityToPurchaseSessionSnapshot(serverIdentity);
   const session = resolveShopPurchaseSessionFromSnapshot(sessionSnapshot);
@@ -34,6 +32,25 @@ export async function POST(request: Request): Promise<Response> {
   });
 
   return Response.json(result, { status: statusForPurchaseResult(result) });
+}
+
+async function getPurchaseSupabaseUserSnapshot(): Promise<ShopPurchaseSupabaseUserSnapshot> {
+  if (!shouldUseSupabaseRepository()) {
+    return null;
+  }
+
+  const supabase = await createCookieSupabaseServerClient();
+  const { data, error } = await supabase.auth.getUser();
+  const user = data.user;
+
+  if (error || !user) {
+    return null;
+  }
+
+  return {
+    id: user.id,
+    is_anonymous: typeof user.is_anonymous === 'boolean' ? user.is_anonymous : null,
+  };
 }
 
 async function readRequestBody(request: Request): Promise<unknown> {

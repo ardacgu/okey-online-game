@@ -119,7 +119,7 @@ describe('online shop purchase anonymous status', () => {
     expect(actor).toEqual({ ok: false, error: 'GUEST_NOT_ALLOWED' });
   });
 
-  it('has no client, remote request, cookie, or API-route dependency', () => {
+  it('has no client, remote request, or cookie dependency and leaves the GET route unchanged', () => {
     const resolverSource = readFileSync(
       join(process.cwd(), 'src/online/shop/shop-purchase-anonymous-status.ts'),
       'utf8',
@@ -138,7 +138,7 @@ describe('online shop purchase anonymous status', () => {
     expect(resolverSource).not.toContain('createClient');
     expect(resolverSource).not.toContain('fetch(');
     expect(resolverSource).not.toContain('cookies(');
-    expect(purchaseRouteSource).not.toContain('shop-purchase-anonymous-status');
+    expect(purchaseRouteSource).toContain('shop-purchase-anonymous-status');
     expect(readRouteSource).not.toContain('shop-purchase-anonymous-status');
   });
 });

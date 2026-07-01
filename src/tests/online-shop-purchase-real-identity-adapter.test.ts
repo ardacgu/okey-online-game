@@ -111,7 +111,7 @@ describe('online shop purchase real identity adapter', () => {
     expect(mockGetIdentityFromRequest).toHaveBeenCalledWith(apiRequest);
   });
 
-  it('is not connected to either shop API route', () => {
+  it('is connected only to the purchase API route', () => {
     const purchaseRouteSource = readFileSync(
       join(process.cwd(), 'src/app/api/online/shop/purchase/route.ts'),
       'utf8',
@@ -121,7 +121,7 @@ describe('online shop purchase real identity adapter', () => {
       'utf8',
     );
 
-    expect(purchaseRouteSource).not.toContain('shop-purchase-real-identity-adapter');
+    expect(purchaseRouteSource).toContain('shop-purchase-real-identity-adapter');
     expect(readRouteSource).not.toContain('shop-purchase-real-identity-adapter');
   });
 
