@@ -13,9 +13,10 @@ vi.mock('@/online/server/http', () => ({
   getIdentityFromRequest: mockGetIdentityFromRequest,
 }));
 
-const { resolveExistingIdentityForShopPurchaseFromProjectRequest } = await import(
-  '@/online/shop/shop-purchase-real-identity-adapter'
-);
+const {
+  resolveExistingIdentityForShopPurchaseFromProjectRequest,
+  resolveExistingIdentityForShopPurchaseFromProjectUser,
+} = await import('@/online/shop/shop-purchase-real-identity-adapter');
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -122,6 +123,126 @@ describe('online shop purchase real identity adapter', () => {
 
     expect(purchaseRouteSource).not.toContain('shop-purchase-real-identity-adapter');
     expect(readRouteSource).not.toContain('shop-purchase-real-identity-adapter');
+  });
+
+  describe('combined project and Supabase user identity', () => {
+    it('returns null without a project identity', async () => {
+      const getUserSnapshot = vi.fn();
+
+      await expect(
+        resolveExistingIdentityForShopPurchaseFromProjectUser(request(), {
+          getIdentity: vi.fn(async () => null),
+          getUserSnapshot,
+        }),
+      ).resolves.toBeNull();
+      expect(getUserSnapshot).not.toHaveBeenCalled();
+    });
+
+    it('maps a matching non-anonymous user snapshot', async () => {
+      await expect(
+        resolveExistingIdentityForShopPurchaseFromProjectUser(request(), {
+          getIdentity: vi.fn(async () => ({ playerId: 'user-1', displayName: 'Ada' })),
+          getUserSnapshot: vi.fn(async () => ({ id: 'user-1', is_anonymous: false })),
+        }),
+      ).resolves.toEqual({ userId: 'user-1', isAnonymous: false });
+    });
+
+    it('maps a matching anonymous user snapshot', async () => {
+      await expect(
+        resolveExistingIdentityForShopPurchaseFromProjectUser(request(), {
+          getIdentity: vi.fn(async () => ({
+            playerId: 'anonymous-user-1',
+            displayName: 'Gast',
+          })),
+          getUserSnapshot: vi.fn(async () => ({
+            id: 'anonymous-user-1',
+            is_anonymous: true,
+          })),
+        }),
+      ).resolves.toEqual({ userId: 'anonymous-user-1', isAnonymous: true });
+    });
+
+    it('keeps a combined anonymous identity out of the buyer path', async () => {
+      const existingIdentity = await resolveExistingIdentityForShopPurchaseFromProjectUser(
+        request(),
+        {
+          getIdentity: vi.fn(async () => ({
+            playerId: 'anonymous-user-1',
+            displayName: 'Gast',
+          })),
+          getUserSnapshot: vi.fn(async () => ({
+            id: 'anonymous-user-1',
+            is_anonymous: true,
+          })),
+        },
+      );
+      const serverIdentity = mapExistingIdentityToShopPurchaseServerIdentity(existingIdentity);
+      const sessionSnapshot = mapServerIdentityToPurchaseSessionSnapshot(serverIdentity);
+      const session = resolveShopPurchaseSessionFromSnapshot(sessionSnapshot);
+      const actor = resolveShopPurchaseActor(mapShopPurchaseSessionToAuthInput(session));
+
+      expect(actor).toEqual({ ok: false, error: 'GUEST_NOT_ALLOWED' });
+    });
+
+    it.each([null, undefined])('fails closed for a %s user snapshot', async (userSnapshot) => {
+      await expect(
+        resolveExistingIdentityForShopPurchaseFromProjectUser(request(), {
+          getIdentity: vi.fn(async () => ({ playerId: 'user-1', displayName: 'Ada' })),
+          getUserSnapshot: vi.fn(async () => userSnapshot),
+        }),
+      ).resolves.toBeNull();
+    });
+
+    it.each([{ id: 'user-1' }, { id: 'user-1', is_anonymous: null }])(
+      'fails closed for a missing or unknown anonymous status',
+      async (userSnapshot) => {
+        await expect(
+          resolveExistingIdentityForShopPurchaseFromProjectUser(request(), {
+            getIdentity: vi.fn(async () => ({ playerId: 'user-1', displayName: 'Ada' })),
+            getUserSnapshot: vi.fn(async () => userSnapshot),
+          }),
+        ).resolves.toBeNull();
+      },
+    );
+
+    it('fails closed when the project and Supabase user IDs differ', async () => {
+      await expect(
+        resolveExistingIdentityForShopPurchaseFromProjectUser(request(), {
+          getIdentity: vi.fn(async () => ({ playerId: 'user-1', displayName: 'Ada' })),
+          getUserSnapshot: vi.fn(async () => ({
+            id: 'different-user',
+            is_anonymous: false,
+          })),
+        }),
+      ).resolves.toBeNull();
+    });
+
+    it.each([
+      {
+        identity: { playerId: '   ', displayName: 'Ada' },
+        userSnapshot: { id: 'user-1', is_anonymous: false } as const,
+      },
+      {
+        identity: { playerId: 'user-1', displayName: 'Ada' },
+        userSnapshot: { id: '   ', is_anonymous: false } as const,
+      },
+    ])('fails closed when either user ID is empty', async ({ identity, userSnapshot }) => {
+      await expect(
+        resolveExistingIdentityForShopPurchaseFromProjectUser(request(), {
+          getIdentity: vi.fn(async () => identity),
+          getUserSnapshot: vi.fn(async () => userSnapshot),
+        }),
+      ).resolves.toBeNull();
+    });
+
+    it('accepts matching trimmed IDs', async () => {
+      await expect(
+        resolveExistingIdentityForShopPurchaseFromProjectUser(request(), {
+          getIdentity: vi.fn(async () => ({ playerId: '  user-1  ', displayName: 'Ada' })),
+          getUserSnapshot: vi.fn(async () => ({ id: ' user-1 ', is_anonymous: false })),
+        }),
+      ).resolves.toEqual({ userId: 'user-1', isAnonymous: false });
+    });
   });
 });
 

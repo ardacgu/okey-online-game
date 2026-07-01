@@ -1,5 +1,9 @@
 import type { OnlinePlayerIdentity } from '../domain/types';
 import { getIdentityFromRequest } from '../server/http';
+import {
+  getShopPurchaseAnonymousStatusForIdentity,
+  type ShopPurchaseSupabaseUserSnapshot,
+} from './shop-purchase-anonymous-status';
 import type { ShopPurchaseExistingIdentitySnapshot } from './shop-purchase-identity-adapter';
 import { resolveExistingIdentityForShopPurchase } from './shop-purchase-request-identity';
 
@@ -14,6 +18,15 @@ export type GetShopPurchaseAnonymousStatus = (
 
 export type ShopPurchaseProjectIdentityDependencies = Readonly<{
   getAnonymousStatus: GetShopPurchaseAnonymousStatus;
+  getIdentity?: GetShopPurchaseProjectIdentity;
+}>;
+
+export type GetShopPurchaseSupabaseUserSnapshot = (
+  request: Request,
+) => Promise<ShopPurchaseSupabaseUserSnapshot>;
+
+export type ShopPurchaseCombinedIdentityDependencies = Readonly<{
+  getUserSnapshot: GetShopPurchaseSupabaseUserSnapshot;
   getIdentity?: GetShopPurchaseProjectIdentity;
 }>;
 
@@ -45,5 +58,24 @@ export async function resolveExistingIdentityForShopPurchaseFromProjectRequest(
       identity,
       isAnonymous: typeof anonymousStatus === 'boolean' ? anonymousStatus : null,
     };
+  });
+}
+
+/**
+ * Combines the project identity with an already supplied Supabase user
+ * snapshot. The anonymous-status resolver verifies both IDs and rejects
+ * missing or unknown status before an existing purchase identity is created.
+ */
+export async function resolveExistingIdentityForShopPurchaseFromProjectUser(
+  request: Request,
+  dependencies: ShopPurchaseCombinedIdentityDependencies,
+): Promise<ShopPurchaseExistingIdentitySnapshot> {
+  return resolveExistingIdentityForShopPurchaseFromProjectRequest(request, {
+    getIdentity: dependencies.getIdentity,
+    getAnonymousStatus: async (_request, identity) => {
+      const userSnapshot = await dependencies.getUserSnapshot(request);
+
+      return getShopPurchaseAnonymousStatusForIdentity(userSnapshot, identity.playerId);
+    },
   });
 }
