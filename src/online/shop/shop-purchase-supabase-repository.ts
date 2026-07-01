@@ -1,12 +1,10 @@
-import type {
-  ShopPurchaseErrorCode,
-  ShopPurchaseSuccess,
-} from './shop-purchase-contracts';
+import type { ShopPurchaseErrorCode } from './shop-purchase-contracts';
 import type {
   ShopPurchaseRepository,
   ShopPurchaseRepositoryInput,
   ShopPurchaseRepositoryResult,
 } from './shop-purchase-repository';
+import type { ShopReadModel } from './shop-read-model';
 
 export type ShopPurchaseRpcParams = Readonly<{
   userId: string;
@@ -14,19 +12,37 @@ export type ShopPurchaseRpcParams = Readonly<{
   requestId: string;
 }>;
 
-export type ShopPurchaseRpcResult =
-  | ShopPurchaseSuccess
-  | Readonly<{ ok: false; error: string | null | undefined }>;
+export type ShopPurchaseRpcSuccess = Readonly<{
+  ok: true;
+  replayed: boolean;
+  itemId: string;
+  requestId: string;
+  pricePaid: number;
+  coinBalance: number;
+  ownedItemIds: readonly string[];
+}>;
+
+export type ShopPurchaseRpcFailure = Readonly<{
+  ok: false;
+  error: string;
+}>;
+
+export type ShopPurchaseRpcResult = ShopPurchaseRpcSuccess | ShopPurchaseRpcFailure;
 
 export type ShopPurchaseRpcInvoker = (
   params: ShopPurchaseRpcParams,
-) => Promise<ShopPurchaseRpcResult>;
+) => Promise<unknown>;
+
+export type ShopPurchaseReadModelLoader = (userId: string) => Promise<ShopReadModel>;
 
 export type SupabaseShopPurchaseRepositoryOptions = Readonly<{
   invokePurchaseRpc: ShopPurchaseRpcInvoker;
+  loadShopReadModel: ShopPurchaseReadModelLoader;
 }>;
 
 const mappedRpcErrorCodes = new Set<ShopPurchaseErrorCode>([
+  'UNAUTHENTICATED',
+  'GUEST_NOT_ALLOWED',
   'ITEM_NOT_FOUND',
   'ITEM_NOT_AVAILABLE',
   'ALREADY_OWNED',
@@ -41,9 +57,15 @@ const mappedRpcErrorCodes = new Set<ShopPurchaseErrorCode>([
  * It creates no Supabase client and performs no remote call by itself. The
  * injected RPC layer must resolve prices server-side, check balance and
  * ownership, and atomically persist coins, ownership, and request idempotency.
+ *
+ * The planned RPC returns a raw atomic purchase result, not ShopReadModel.
+ * After a validated success, the injected loader must fetch a fresh sanitized
+ * read model. A failed read returns SERVER_ERROR; retrying the same request is
+ * safe only because the RPC contract is idempotent.
  */
 export function createSupabaseShopPurchaseRepository({
   invokePurchaseRpc,
+  loadShopReadModel,
 }: SupabaseShopPurchaseRepositoryOptions): ShopPurchaseRepository {
   return {
     async purchaseItem(
@@ -58,16 +80,49 @@ export function createSupabaseShopPurchaseRepository({
       try {
         const result = await invokePurchaseRpc(params);
 
-        if (result.ok) {
-          return result;
+        if (isShopPurchaseRpcSuccess(result, params)) {
+          const shop = await loadShopReadModel(params.userId);
+
+          return { ok: true, shop };
         }
 
-        return { ok: false, error: mapShopPurchaseRpcError(result.error) };
+        if (isRecord(result) && result.ok === false) {
+          return { ok: false, error: mapShopPurchaseRpcError(result.error) };
+        }
+
+        return { ok: false, error: 'SERVER_ERROR' };
       } catch {
         return { ok: false, error: 'SERVER_ERROR' };
       }
     },
   };
+}
+
+function isShopPurchaseRpcSuccess(
+  result: unknown,
+  params: ShopPurchaseRpcParams,
+): result is ShopPurchaseRpcSuccess {
+  if (!isRecord(result) || result.ok !== true) {
+    return false;
+  }
+
+  return (
+    typeof result.replayed === 'boolean' &&
+    result.itemId === params.itemId &&
+    result.requestId === params.requestId &&
+    isNonNegativeInteger(result.pricePaid) &&
+    isNonNegativeInteger(result.coinBalance) &&
+    Array.isArray(result.ownedItemIds) &&
+    result.ownedItemIds.every((itemId) => typeof itemId === 'string' && itemId.trim().length > 0)
+  );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isNonNegativeInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
 }
 
 export function mapShopPurchaseRpcError(error: unknown): ShopPurchaseErrorCode {

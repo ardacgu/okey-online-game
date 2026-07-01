@@ -21,10 +21,10 @@
 -- A separate Service-Role invocation model would require a distinct security
 -- review and must remain server-only.
 --
--- The current TypeScript repository expects ShopPurchaseSuccess containing a
--- complete ShopReadModel. This draft returns an atomic raw JSONB purchase
--- result. A future server-side invoker must map a successful RPC result and a
--- fresh sanitized shop read into { ok: true, shop: ShopReadModel }.
+-- The TypeScript repository expects ShopPurchaseSuccess containing a complete
+-- ShopReadModel. This draft returns an atomic raw JSONB purchase result. The
+-- prepared repository validates it and then uses an injected fresh sanitized
+-- shop read to produce { ok: true, shop: ShopReadModel }.
 
 create or replace function public.purchase_shop_item(
   p_user_id uuid,

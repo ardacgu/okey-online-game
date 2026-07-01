@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ShopPurchaseRepository } from '@/online/shop/shop-purchase-repository';
 import {
   createSupabaseShopPurchaseRepository,
+  type ShopPurchaseReadModelLoader,
   type ShopPurchaseRpcInvoker,
+  type ShopPurchaseRpcSuccess,
 } from '@/online/shop/shop-purchase-supabase-repository';
 import { getStaticShopReadModel } from '@/online/shop/shop-read-service';
 
@@ -14,6 +16,16 @@ const input = {
   requestId: 'request-1',
 } as const;
 
+const rpcSuccess: ShopPurchaseRpcSuccess = {
+  ok: true,
+  replayed: false,
+  itemId: 'avatar-lahmacun',
+  requestId: 'request-1',
+  pricePaid: 250,
+  coinBalance: 750,
+  ownedItemIds: ['avatar-lahmacun'],
+};
+
 describe('online shop purchase Supabase repository', () => {
   it('implements the ShopPurchaseRepository interface', () => {
     const repository: ShopPurchaseRepository = createRepository(vi.fn());
@@ -21,22 +33,19 @@ describe('online shop purchase Supabase repository', () => {
     expect(repository.purchaseItem).toBeTypeOf('function');
   });
 
-  it('returns a successful fake RPC result', async () => {
-    const success = { ok: true, shop: getStaticShopReadModel() } as const;
-    const invokePurchaseRpc = vi.fn<ShopPurchaseRpcInvoker>().mockResolvedValue(success);
-    const repository = createRepository(invokePurchaseRpc);
+  it('maps the planned SQL success JSON to ShopPurchaseSuccess through a fresh read', async () => {
+    const shop = getStaticShopReadModel();
+    const invokePurchaseRpc = vi.fn<ShopPurchaseRpcInvoker>().mockResolvedValue(rpcSuccess);
+    const loadShopReadModel = vi.fn<ShopPurchaseReadModelLoader>().mockResolvedValue(shop);
+    const repository = createRepository(invokePurchaseRpc, loadShopReadModel);
 
-    await expect(repository.purchaseItem(input)).resolves.toBe(success);
-    expect(invokePurchaseRpc).toHaveBeenCalledWith({
-      userId: 'user-1',
-      itemId: 'avatar-lahmacun',
-      requestId: 'request-1',
-    });
+    await expect(repository.purchaseItem(input)).resolves.toEqual({ ok: true, shop });
+    expect(invokePurchaseRpc).toHaveBeenCalledWith(input);
+    expect(loadShopReadModel).toHaveBeenCalledWith('user-1');
   });
 
   it('trims identifiers before invoking the RPC boundary', async () => {
-    const success = { ok: true, shop: getStaticShopReadModel() } as const;
-    const invokePurchaseRpc = vi.fn<ShopPurchaseRpcInvoker>().mockResolvedValue(success);
+    const invokePurchaseRpc = vi.fn<ShopPurchaseRpcInvoker>().mockResolvedValue(rpcSuccess);
     const repository = createRepository(invokePurchaseRpc);
 
     await repository.purchaseItem({
@@ -49,6 +58,8 @@ describe('online shop purchase Supabase repository', () => {
   });
 
   it.each([
+    'UNAUTHENTICATED',
+    'GUEST_NOT_ALLOWED',
     'ITEM_NOT_FOUND',
     'ITEM_NOT_AVAILABLE',
     'ALREADY_OWNED',
@@ -56,17 +67,19 @@ describe('online shop purchase Supabase repository', () => {
     'PURCHASE_CONFLICT',
     'INVALID_REQUEST',
     'SERVER_ERROR',
-  ] as const)('maps the %s RPC error', async (error) => {
-    const repository = createRepository(vi.fn<ShopPurchaseRpcInvoker>().mockResolvedValue({
-      ok: false,
-      error,
-    }));
+  ] as const)('maps the planned SQL %s error', async (error) => {
+    const loadShopReadModel = vi.fn<ShopPurchaseReadModelLoader>();
+    const repository = createRepository(
+      vi.fn<ShopPurchaseRpcInvoker>().mockResolvedValue({ ok: false, error }),
+      loadShopReadModel,
+    );
 
     await expect(repository.purchaseItem(input)).resolves.toEqual({ ok: false, error });
+    expect(loadShopReadModel).not.toHaveBeenCalled();
   });
 
   it.each(['UNKNOWN_RPC_ERROR', null, undefined])(
-    'maps an unknown RPC error to SERVER_ERROR',
+    'maps an unknown SQL error to SERVER_ERROR',
     async (error) => {
       const repository = createRepository(
         vi.fn<ShopPurchaseRpcInvoker>().mockResolvedValue({ ok: false, error }),
@@ -79,6 +92,29 @@ describe('online shop purchase Supabase repository', () => {
     },
   );
 
+  it.each([
+    null,
+    undefined,
+    {},
+    { ok: true },
+    { ...rpcSuccess, itemId: 'different-item' },
+    { ...rpcSuccess, requestId: 'different-request' },
+    { ...rpcSuccess, coinBalance: -1 },
+    { ...rpcSuccess, ownedItemIds: [null] },
+  ])('maps a missing or invalid RPC result to SERVER_ERROR', async (result) => {
+    const loadShopReadModel = vi.fn<ShopPurchaseReadModelLoader>();
+    const repository = createRepository(
+      vi.fn<ShopPurchaseRpcInvoker>().mockResolvedValue(result),
+      loadShopReadModel,
+    );
+
+    await expect(repository.purchaseItem(input)).resolves.toEqual({
+      ok: false,
+      error: 'SERVER_ERROR',
+    });
+    expect(loadShopReadModel).not.toHaveBeenCalled();
+  });
+
   it('maps an invoker exception to SERVER_ERROR', async () => {
     const repository = createRepository(
       vi.fn<ShopPurchaseRpcInvoker>().mockRejectedValue(new Error('RPC unavailable')),
@@ -90,15 +126,44 @@ describe('online shop purchase Supabase repository', () => {
     });
   });
 
-  it('rejects empty identifiers without invoking the RPC boundary', async () => {
+  it('maps a post-purchase read exception to SERVER_ERROR', async () => {
+    const repository = createRepository(
+      vi.fn<ShopPurchaseRpcInvoker>().mockResolvedValue(rpcSuccess),
+      vi.fn<ShopPurchaseReadModelLoader>().mockRejectedValue(new Error('Read unavailable')),
+    );
+
+    await expect(repository.purchaseItem(input)).resolves.toEqual({
+      ok: false,
+      error: 'SERVER_ERROR',
+    });
+  });
+
+  it('rejects empty identifiers without invoking either dependency', async () => {
     const invokePurchaseRpc = vi.fn<ShopPurchaseRpcInvoker>();
-    const repository = createRepository(invokePurchaseRpc);
+    const loadShopReadModel = vi.fn<ShopPurchaseReadModelLoader>();
+    const repository = createRepository(invokePurchaseRpc, loadShopReadModel);
 
     await expect(repository.purchaseItem({ ...input, requestId: '   ' })).resolves.toEqual({
       ok: false,
       error: 'INVALID_REQUEST',
     });
     expect(invokePurchaseRpc).not.toHaveBeenCalled();
+    expect(loadShopReadModel).not.toHaveBeenCalled();
+  });
+
+  it('passes no frontend price or coin balance to the RPC invoker', async () => {
+    const invokePurchaseRpc = vi.fn<ShopPurchaseRpcInvoker>().mockResolvedValue(rpcSuccess);
+    const repository = createRepository(invokePurchaseRpc);
+
+    await repository.purchaseItem(input);
+
+    expect(invokePurchaseRpc).toHaveBeenCalledWith({
+      userId: 'user-1',
+      itemId: 'avatar-lahmacun',
+      requestId: 'request-1',
+    });
+    expect(invokePurchaseRpc.mock.calls[0]?.[0]).not.toHaveProperty('price');
+    expect(invokePurchaseRpc.mock.calls[0]?.[0]).not.toHaveProperty('coinBalance');
   });
 
   it('has no Supabase client or active API-route dependency', () => {
@@ -125,6 +190,11 @@ describe('online shop purchase Supabase repository', () => {
   });
 });
 
-function createRepository(invokePurchaseRpc: ShopPurchaseRpcInvoker): ShopPurchaseRepository {
-  return createSupabaseShopPurchaseRepository({ invokePurchaseRpc });
+function createRepository(
+  invokePurchaseRpc: ShopPurchaseRpcInvoker,
+  loadShopReadModel: ShopPurchaseReadModelLoader = vi.fn(async () =>
+    getStaticShopReadModel(),
+  ),
+): ShopPurchaseRepository {
+  return createSupabaseShopPurchaseRepository({ invokePurchaseRpc, loadShopReadModel });
 }
