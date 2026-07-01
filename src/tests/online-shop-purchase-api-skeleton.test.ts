@@ -144,8 +144,10 @@ describe('online shop purchase API skeleton', () => {
 
     expect(routeSource).toContain('resolveExistingIdentityForShopPurchaseFromProjectUser');
     expect(routeSource).toContain('createCookieSupabaseServerClient');
+    expect(routeSource).toContain('createShopPurchaseRepositoryForRuntime');
     expect(routeSource).not.toContain('shop-purchase-in-memory-repository');
     expect(routeSource).not.toContain('shop-purchase-supabase-repository');
+    expect(routeSource).not.toContain('shop-purchase-rpc-invoker');
     expect(routeSource).not.toContain('.from(');
     expect(routeSource).not.toContain('coinBalance');
     expect(routeSource).not.toContain('getIdentityFromRequest');

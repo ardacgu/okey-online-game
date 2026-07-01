@@ -4,17 +4,11 @@ import type { ShopPurchaseSupabaseUserSnapshot } from '@/online/shop/shop-purcha
 import type { ShopPurchaseResult } from '@/online/shop/shop-purchase-contracts';
 import { mapExistingIdentityToShopPurchaseServerIdentity } from '@/online/shop/shop-purchase-identity-adapter';
 import { resolveExistingIdentityForShopPurchaseFromProjectUser } from '@/online/shop/shop-purchase-real-identity-adapter';
-import type { ShopPurchaseRepository } from '@/online/shop/shop-purchase-repository';
+import { createShopPurchaseRepositoryForRuntime } from '@/online/shop/shop-purchase-repository-factory';
 import { mapServerIdentityToPurchaseSessionSnapshot } from '@/online/shop/shop-purchase-server-identity';
 import { mapShopPurchaseSessionToAuthInput } from '@/online/shop/shop-purchase-session';
 import { resolveShopPurchaseSessionFromSnapshot } from '@/online/shop/shop-purchase-session-resolver';
 import { handleShopPurchase } from '@/online/shop/shop-purchase-use-case';
-
-const disabledPurchaseRepository: ShopPurchaseRepository = {
-  async purchaseItem() {
-    return { ok: false, error: 'SERVER_ERROR' };
-  },
-};
 
 export async function POST(request: Request): Promise<Response> {
   const body = await readRequestBody(request);
@@ -28,7 +22,7 @@ export async function POST(request: Request): Promise<Response> {
   const result = await handleShopPurchase({
     requestBody: body,
     authInput,
-    repository: disabledPurchaseRepository,
+    repository: createShopPurchaseRepositoryForRuntime(),
   });
 
   return Response.json(result, { status: statusForPurchaseResult(result) });
