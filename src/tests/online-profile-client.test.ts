@@ -4,7 +4,8 @@ vi.mock('@/lib/supabase/browser', () => ({
   createBrowserSupabaseClient: vi.fn(),
 }));
 
-const { saveOnlineProfileBestEffort } = await import('@/online/client/online-auth-client');
+const browserSupabase = await import('@/lib/supabase/browser');
+const { ensureOnlineIdentity, saveOnlineProfileBestEffort } = await import('@/online/client/online-auth-client');
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -12,6 +13,45 @@ afterEach(() => {
 });
 
 describe('online profile persistence client', () => {
+  it('uses the server fallback identity route for Supabase guest sessions', async () => {
+    vi.mocked(browserSupabase.createBrowserSupabaseClient).mockReturnValue({
+      auth: {
+        getSession: vi.fn().mockResolvedValue({ data: { session: null } }),
+      },
+    } as never);
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === '/api/online/config') {
+        return new Response(JSON.stringify({ mode: 'supabase' }));
+      }
+
+      return new Response(JSON.stringify({ ok: true, mode: 'supabase' }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(ensureOnlineIdentity('Ada')).resolves.toEqual({ mode: 'supabase', developmentIdentity: null });
+    expect(fetchMock).toHaveBeenCalledWith('/api/online/fallback-identity', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ displayName: 'Ada' }),
+    }));
+  });
+
+  it('surfaces disabled anonymous auth from the server fallback identity route', async () => {
+    vi.mocked(browserSupabase.createBrowserSupabaseClient).mockReturnValue({
+      auth: {
+        getSession: vi.fn().mockResolvedValue({ data: { session: null } }),
+      },
+    } as never);
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === '/api/online/config') {
+        return new Response(JSON.stringify({ mode: 'supabase' }));
+      }
+
+      return new Response(JSON.stringify({ error: { message: 'Anonymous sign-ins are disabled' } }), { status: 400 });
+    }));
+
+    await expect(ensureOnlineIdentity('Ada')).rejects.toThrow('Anonymous sign-ins are disabled');
+  });
+
   it('does not reject room setup when profile persistence returns an error', async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ error: { message: 'Profil nicht verfuegbar' } }), { status: 400 }));
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});

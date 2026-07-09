@@ -14,6 +14,8 @@ describe('mobile debug components', () => {
     expect(enabled).toContain('React probe mounted: no');
     expect(enabled).toContain('Client smoke mounted: no');
     expect(enabled).toContain('Inline debug script: waiting');
+    expect(enabled).toContain('Input: waiting');
+    expect(enabled).toContain('Viewport: waiting');
     expect(enabled).toContain('Native scripts: pending');
     expect(enabled).toContain('First chunk fetch: pending');
     expect(enabled).toContain('Window errors: none | Resource errors: none');

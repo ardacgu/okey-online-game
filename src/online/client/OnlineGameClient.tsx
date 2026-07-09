@@ -199,7 +199,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   const botThinkingPlayerId = turnTimer?.kind === 'bot' ? turnTimer.activePlayerId : null;
   const humanTimerPlayerId = turnTimer?.kind === 'human' ? turnTimer.activePlayerId : null;
   const isFinished = game?.status === 'finished';
-  const showWinDialog = Boolean(game?.result && dismissedWinGameId !== game.gameId);
+  const showWinDialog = Boolean(game?.status === 'finished' && dismissedWinGameId !== game.gameId);
 
   async function sendCommand(type: CommandType, tileId?: string) {
     if (!identity || !game || commandInFlightRef.current) {
@@ -966,9 +966,11 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
           </aside>
         ) : null}
         {dragPreview ? <OnlineDragPreview preview={dragPreview} /> : null}
-        {game?.result && showWinDialog ? (
+        {game?.status === 'finished' && showWinDialog ? (
           <WinDialog
             result={game.result}
+            finishReason={game.result ? 'declaredWin' : 'drawPileEmpty'}
+            rewardCoins={game.winRewardCoins}
             players={game.players.map(toTablePlayer)}
             onClose={() => setDismissedWinGameId(game.gameId)}
             onNewGame={() => router.push('/online/room/' + game.roomCode + '?view=lobby')}

@@ -24,4 +24,10 @@ describe('online user-facing error messages', () => {
   it('uses a friendly profile fallback', () => {
     expect(formatOnlineErrorMessage(new Error('AbortError'), 'profile')).toBe('Online-Verbindung ist gerade langsam. Bitte warte kurz und versuche es erneut.');
   });
+
+  it('explains disabled local anonymous auth instead of hiding it behind a generic room error', () => {
+    expect(formatOnlineErrorMessage(new Error('Anonymous sign-ins are disabled'), 'roomCreate')).toBe(
+      'Gast-Anmeldung ist in der lokalen Supabase-Konfiguration deaktiviert. Aktiviere Anonymous Sign-ins und starte Supabase lokal neu.',
+    );
+  });
 });

@@ -8,6 +8,14 @@ export function formatOnlineErrorMessage(error: unknown, context: OnlineErrorCon
     return 'Online-Verbindung ist gerade langsam. Bitte warte kurz und versuche es erneut.';
   }
 
+  if (/anonymous sign-ins are disabled|anonymous.*disabled|anonyme anmeldung/.test(normalized)) {
+    return 'Gast-Anmeldung ist in der lokalen Supabase-Konfiguration deaktiviert. Aktiviere Anonymous Sign-ins und starte Supabase lokal neu.';
+  }
+
+  if (/bitte melde dich anonym an|unauthorized/.test(normalized)) {
+    return 'Gast-Anmeldung fehlt. Bitte starte den Gastmodus erneut und prüfe die lokale Supabase-Auth-Konfiguration.';
+  }
+
   if (/nicht gefunden|room_not_found|invalid_room_code/.test(normalized)) {
     return context === 'roomJoin' ? 'Raum wurde nicht gefunden. Prüfe den Code.' : 'Der Raum wurde nicht gefunden.';
   }

@@ -3276,6 +3276,28 @@ body.is-dragging-tile,
 }
 
 @media (max-width: 900px) and (pointer: coarse) {
+  .okey-game-screen:has(.okey-local-start-panel) {
+    min-height: 100svh;
+    grid-template-rows: auto auto;
+  }
+
+  .okey-game-screen:has(.okey-local-start-panel) .okey-local-header-actions {
+    display: none;
+  }
+
+  .okey-game-screen:has(.okey-local-start-panel) .okey-game-table-wrap {
+    display: none;
+  }
+
+  .okey-game-screen:has(.okey-local-start-panel) .okey-local-start-panel {
+    position: relative;
+    top: auto;
+    left: auto;
+    width: min(28rem, 100%);
+    margin: 0.75rem auto calc(5.5rem + env(safe-area-inset-bottom));
+    transform: none;
+  }
+
   .okey-mobile-game-mode-prompt {
     position: fixed;
     right: max(0.7rem, env(safe-area-inset-right));

@@ -22,6 +22,11 @@ export async function POST(request: Request) {
       const { error } = await supabase.auth.signInAnonymously({ options: { data: { display_name: displayName } } });
 
       if (error) {
+        console.warn('ONLINE_ROOM_CREATE_SUPABASE_FAILED', {
+          message: error.message,
+          code: error.code ?? null,
+          status: error.status ?? null,
+        });
         throw new Error(error.message || 'Anonyme Anmeldung fehlgeschlagen.');
       }
     }
