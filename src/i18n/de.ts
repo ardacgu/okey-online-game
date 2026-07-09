@@ -11,6 +11,38 @@ export const de = {
   home: {
     greeting: 'Merhaba!',
     subtitle: 'Klassisches türkisches Okey mit warmem Holz, grüner Tischfläche und klarer Bedienung für lokale und Online-Runden.',
+    rulesButton: 'Spielregeln',
+    rulesModalTitle: 'Wie spielt man Okey?',
+    rulesClose: 'Schließen',
+    rulesPrevious: 'Zurück',
+    rulesNext: 'Weiter',
+    rulesProgress: (current: number, total: number) => `${current} / ${total}`,
+    rulesSlides: [
+      {
+        title: 'Ziel des Spiels',
+        text: 'Bringe alle Steine in gültige Kombinationen. Wer zuerst eine gültige Hand hat und beendet, gewinnt.',
+      },
+      {
+        title: 'Die Steine',
+        text: 'Es gibt Zahlen von 1 bis 13 in mehreren Farben. Der Okey ist der Joker; der falsche Joker ersetzt den echten Okey-Stein.',
+      },
+      {
+        title: 'Reihen / Folgen',
+        text: 'Eine Reihe besteht aus aufeinanderfolgenden Zahlen derselben Farbe.',
+      },
+      {
+        title: 'Gruppen',
+        text: 'Eine Gruppe besteht aus gleichen Zahlen in verschiedenen Farben.',
+      },
+      {
+        title: 'Zugablauf',
+        text: 'Ziehe einen Stein, verbessere deine Hand und lege danach einen Stein ab.',
+      },
+      {
+        title: 'Gewinnen oder Unentschieden',
+        text: 'Du gewinnst mit einer vollständig gültigen Hand. Ist der Stapel leer und niemand gewinnt, endet die Runde unentschieden.',
+      },
+    ],
     localInfoTitle: 'Lokales Spiel',
     localInfoText: 'Mit Freunden spielen',
     onlineInfoTitle: 'Online Spielen',
