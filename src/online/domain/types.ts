@@ -15,6 +15,8 @@ export type OnlineCommandType = 'drawFromPile' | 'takePreviousDiscard' | 'discar
 export type OnlinePlayerIdentity = Readonly<{
   playerId: string;
   displayName: string;
+  isAnonymous?: boolean;
+  hasStoredProfileName?: boolean;
 }>;
 
 export type RoomMember = Readonly<{

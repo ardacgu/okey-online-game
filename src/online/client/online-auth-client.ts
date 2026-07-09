@@ -1,6 +1,7 @@
 'use client';
 
 import { createBrowserSupabaseClient } from '@/lib/supabase/browser';
+import { generateGuestDisplayName } from '@/online/domain/online-display-name';
 import { authHeaders as developmentAuthHeaders, ensureDevelopmentIdentity, readStoredDevelopmentIdentity, type StoredDevelopmentIdentity } from './dev-identity-client';
 
 export type OnlineClientMode = 'memory' | 'supabase';
@@ -27,13 +28,13 @@ export async function getOnlineClientMode(): Promise<OnlineClientMode> {
   return cachedMode;
 }
 
-export async function ensureOnlineIdentity(displayName: string): Promise<OnlineClientIdentity> {
+export async function ensureOnlineIdentity(displayName?: string): Promise<OnlineClientIdentity> {
   const mode = await getOnlineClientMode();
 
   if (mode === 'memory') {
     return {
       mode,
-      developmentIdentity: await ensureDevelopmentIdentity(displayName),
+      developmentIdentity: await ensureDevelopmentIdentity(displayName ?? generateGuestDisplayName()),
     };
   }
 
@@ -79,11 +80,11 @@ export function onlineAuthHeaders(identity: OnlineClientIdentity): HeadersInit {
   };
 }
 
-async function ensureSupabaseFallbackIdentity(displayName: string): Promise<void> {
+async function ensureSupabaseFallbackIdentity(displayName?: string): Promise<void> {
   const response = await fetch('/api/online/fallback-identity', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ displayName }),
+    body: JSON.stringify(displayName ? { displayName } : {}),
   });
 
   if (!response.ok) {

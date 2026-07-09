@@ -9,7 +9,15 @@ export async function GET(request: Request) {
   try {
     const identity = await getIdentityFromRequest(request);
 
-    return okJson({ ok: true, profile: { userId: identity.playerId, displayName: identity.displayName } });
+    return okJson({
+      ok: true,
+      profile: {
+        userId: identity.playerId,
+        displayName: identity.displayName,
+        isGuest: identity.isAnonymous === true,
+        requiresDisplayNameSetup: identity.isAnonymous !== true && identity.hasStoredProfileName === false,
+      },
+    });
   } catch (error) {
     return errorJson(error);
   }

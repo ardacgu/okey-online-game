@@ -35,6 +35,28 @@ describe('online profile persistence client', () => {
     }));
   });
 
+  it('lets the server generate a persistent guest name when no name is provided', async () => {
+    vi.mocked(browserSupabase.createBrowserSupabaseClient).mockReturnValue({
+      auth: {
+        getSession: vi.fn().mockResolvedValue({ data: { session: null } }),
+      },
+    } as never);
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === '/api/online/config') {
+        return new Response(JSON.stringify({ mode: 'supabase' }));
+      }
+
+      return new Response(JSON.stringify({ ok: true, mode: 'supabase' }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(ensureOnlineIdentity()).resolves.toEqual({ mode: 'supabase', developmentIdentity: null });
+    expect(fetchMock).toHaveBeenCalledWith('/api/online/fallback-identity', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({}),
+    }));
+  });
+
   it('surfaces disabled anonymous auth from the server fallback identity route', async () => {
     vi.mocked(browserSupabase.createBrowserSupabaseClient).mockReturnValue({
       auth: {

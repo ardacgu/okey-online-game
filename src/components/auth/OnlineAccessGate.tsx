@@ -27,7 +27,7 @@ export function OnlineAccessGate({ initialGuestAccess }: Readonly<{ initialGuest
     return (
       <>
         <OnlineAccountBar guestAccess={guestAccess} onResetGuestAccess={resetGuestAccess} />
-        <OnlineLobby />
+        <OnlineLobby guestAccess={guestAccess} />
       </>
     );
   }

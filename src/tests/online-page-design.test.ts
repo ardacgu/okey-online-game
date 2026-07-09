@@ -18,4 +18,12 @@ describe('online page design content', () => {
     expect(lobbySource).toContain("onClick={createRoom}");
     expect(lobbySource).toContain("onClick={joinRoom}");
   });
+
+  it('keeps guest and profile names read-only during room actions', () => {
+    expect(lobbySource).toContain('Gäste erhalten automatisch einen Namen für diese Sitzung.');
+    expect(lobbySource).toContain('Eingeloggte Spieler verwenden ihren gespeicherten Profilnamen.');
+    expect(lobbySource).toContain('readOnly');
+    expect(lobbySource).toContain('disabled');
+    expect(lobbySource).not.toContain('body: JSON.stringify({ displayName');
+  });
 });

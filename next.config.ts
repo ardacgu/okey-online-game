@@ -10,7 +10,6 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: [
     '127.0.0.1',
     'localhost',
-    '192.168.13.196',
     '192.168.178.52',
     '172.20.10.3',
     '192.168.2.74',

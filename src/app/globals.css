@@ -114,6 +114,7 @@ input {
 }
 
 .okey-home-page::before {
+  position: fixed;
   z-index: 0;
   background-image: url('/images/okey-background.png');
   background-position: center;
@@ -122,6 +123,7 @@ input {
 }
 
 .okey-home-page::after {
+  position: fixed;
   z-index: 1;
   background:
     linear-gradient(90deg, rgba(47, 25, 9, 0.16) 0%, rgba(47, 25, 9, 0.055) 30%, rgba(47, 25, 9, 0) 60%),
@@ -418,13 +420,25 @@ input {
 
 @media (max-width: 520px) {
   .okey-home-page {
-    overflow: hidden;
+    display: grid;
+    height: auto;
+    min-height: 100svh;
+    grid-template-areas:
+      "brand"
+      "menu"
+      "bottom";
+    align-content: center;
+    gap: 0.75rem;
+    overflow: hidden auto;
+    padding: max(0.65rem, env(safe-area-inset-top)) 0.65rem max(0.75rem, env(safe-area-inset-bottom));
   }
 
   .okey-home-brand {
-    top: 0.65rem;
-    left: 0.65rem;
-    width: min(18rem, calc(100vw - 1.3rem));
+    position: relative;
+    inset: auto;
+    grid-area: brand;
+    width: min(17rem, 100%);
+    justify-self: center;
     gap: 0.65rem;
     padding-right: 0.9rem;
   }
@@ -443,11 +457,14 @@ input {
   }
 
   .okey-home-menu {
-    top: 5.35rem;
-    left: 0.75rem;
-    width: calc(100vw - 1.5rem);
+    position: relative;
+    inset: auto;
+    grid-area: menu;
+    width: 100%;
+    max-width: 23rem;
+    justify-self: center;
     border-radius: 1.25rem;
-    padding-top: 1rem;
+    padding: 0.95rem;
   }
 
   .okey-home-kicker {
@@ -463,7 +480,7 @@ input {
 
   .okey-home-menu h1 {
     margin-top: 0.55rem;
-    font-size: clamp(3.1rem, 17vw, 4.2rem);
+    font-size: clamp(2.55rem, 14vw, 3.45rem);
     letter-spacing: -0.085em;
     white-space: normal;
   }
@@ -476,9 +493,9 @@ input {
   }
 
   .okey-home-actions {
-    width: min(100%, 21rem);
+    width: 100%;
     gap: 0.58rem;
-    margin-left: 0.35rem;
+    margin-left: 0;
     margin-top: 1rem;
   }
 
@@ -498,10 +515,12 @@ input {
   }
 
   .okey-home-bottom-nav {
-    right: 0.65rem;
-    bottom: 0.72rem;
-    left: 0.65rem;
-    width: auto;
+    position: relative;
+    inset: auto;
+    grid-area: bottom;
+    width: 100%;
+    max-width: 24rem;
+    justify-self: center;
     min-height: 8.4rem;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     border-radius: 1rem;
@@ -529,6 +548,136 @@ input {
 
   .okey-home-bottom-item p {
     font-size: 0.6rem;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .okey-home-page {
+    display: grid;
+    height: auto;
+    min-height: 100svh;
+    grid-template-areas:
+      "brand"
+      "menu"
+      "bottom";
+    grid-template-columns: 1fr;
+    align-content: center;
+    align-items: center;
+    gap: 0.45rem;
+    overflow: hidden auto;
+    padding: max(0.55rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+  }
+
+  .okey-home-brand,
+  .okey-home-menu,
+  .okey-home-bottom-nav {
+    position: relative;
+    inset: auto;
+    transform: none;
+  }
+
+  .okey-home-brand {
+    grid-area: brand;
+    align-self: start;
+    width: min(14rem, 100%);
+    justify-self: center;
+    gap: 0.5rem;
+    padding: 0.28rem 0.7rem 0.28rem 0.28rem;
+  }
+
+  .okey-home-logo {
+    width: 2.55rem;
+    height: 2.55rem;
+  }
+
+  .okey-home-brand strong {
+    font-size: 0.78rem;
+  }
+
+  .okey-home-brand span {
+    display: none;
+  }
+
+  .okey-home-menu {
+    grid-area: menu;
+    width: min(42rem, 100%);
+    justify-self: center;
+    border-radius: 1rem;
+    padding: 0.75rem 0.85rem;
+  }
+
+  .okey-home-kicker {
+    justify-content: flex-start;
+    font-size: 0.55rem;
+    letter-spacing: 0.08em;
+  }
+
+  .okey-home-kicker::before,
+  .okey-home-kicker::after {
+    width: 0.65rem;
+  }
+
+  .okey-home-menu h1 {
+    margin-top: 0.35rem;
+    font-size: clamp(2.25rem, 8vw, 3.1rem);
+    letter-spacing: -0.075em;
+  }
+
+  .okey-home-subtitle {
+    max-width: 34rem;
+    margin-top: 0.35rem;
+    font-size: 0.76rem;
+    line-height: 1.25;
+  }
+
+  .okey-home-actions {
+    width: 100%;
+    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+    gap: 0.45rem;
+    margin: 0.55rem 0 0;
+  }
+
+  .okey-home-actions .okey-button,
+  .okey-home-button,
+  .okey-home-debug-link {
+    min-width: 0;
+    min-height: 2.45rem;
+    width: 100%;
+    border-radius: 0.7rem;
+    padding: 0.45rem 0.55rem;
+    font-size: 0.62rem;
+  }
+
+  .okey-home-bottom-nav {
+    grid-area: bottom;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    width: min(48rem, 100%);
+    justify-self: center;
+    min-height: 0;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-radius: 0.85rem;
+  }
+
+  .okey-home-bottom-item {
+    gap: 0.4rem;
+    padding: 0.45rem 0.55rem;
+  }
+
+  .okey-home-bottom-item > span {
+    width: 1.55rem;
+    height: 1.55rem;
+    font-size: 1rem;
+  }
+
+  .okey-home-bottom-item strong {
+    font-size: 0.58rem;
+  }
+
+  .okey-home-bottom-item p,
+  .okey-home-bottom-item:not(:last-child)::after {
+    display: none;
   }
 }
 
@@ -1351,13 +1500,75 @@ input {
   }
 }
 
+@media (max-width: 860px), (max-height: 520px) and (pointer: coarse) {
+  .okey-online-page,
+  .okey-online-access-page {
+    height: auto;
+    min-height: 100svh;
+    overflow: hidden auto;
+    background-attachment: scroll;
+  }
+
+  .okey-online-account-bar {
+    position: relative;
+    top: auto;
+    right: auto;
+    left: auto;
+    z-index: 3;
+    width: min(calc(100% - 1.4rem), 34rem);
+    max-width: none;
+    margin: max(0.7rem, env(safe-area-inset-top)) auto 0;
+  }
+
+  .okey-online-back-button {
+    position: relative;
+    top: auto;
+    left: auto;
+    width: fit-content;
+    margin: 0.75rem 0 0 max(0.75rem, env(safe-area-inset-left));
+  }
+
+  .okey-online-lobby-shell {
+    height: auto;
+    min-height: auto;
+    padding-top: 0.85rem;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .okey-online-account-bar {
+    width: min(calc(100% - 1.2rem), 42rem);
+    min-height: 2.7rem;
+    gap: 0.35rem 0.55rem;
+    padding: 0.28rem 0.5rem;
+  }
+
+  .okey-online-account-bar .okey-online-avatar-has-image,
+  .okey-online-account-bar .okey-online-avatar {
+    width: 2.1rem;
+    height: 2.1rem;
+  }
+
+  .okey-online-account-actions {
+    grid-column: auto;
+    border-top: 0;
+    border-left: 1px solid rgba(117, 75, 37, 0.16);
+    padding-top: 0;
+    padding-left: 0.55rem;
+  }
+
+  .okey-online-lobby-shell {
+    padding-bottom: 0.75rem;
+  }
+}
+
 /* Avatar shop: a focused storefront using the online landing page atmosphere. */
 .okey-avatar-shop-page {
   position: relative;
   isolation: isolate;
   min-height: 100svh;
   overflow-x: hidden;
-  background: #2b180c url('/images/okey-background.png') center / cover fixed;
+  background: #2b180c;
 }
 
 .okey-avatar-shop-page::before {
@@ -1367,7 +1578,8 @@ input {
   background:
     linear-gradient(115deg, rgba(36, 18, 7, 0.58), rgba(35, 18, 7, 0.12) 54%, rgba(35, 18, 7, 0.42)),
     radial-gradient(circle at 78% 14%, rgba(255, 226, 143, 0.24), transparent 30rem),
-    linear-gradient(180deg, rgba(255, 244, 205, 0.08), rgba(31, 15, 5, 0.28));
+    linear-gradient(180deg, rgba(255, 244, 205, 0.08), rgba(31, 15, 5, 0.28)),
+    url('/images/okey-background.png') center / cover no-repeat;
   content: '';
   pointer-events: none;
 }
@@ -1677,14 +1889,30 @@ input {
 }
 
 @media (max-width: 620px) {
+  .okey-avatar-shop-page {
+    min-height: 100dvh;
+  }
+
   .okey-avatar-shop-shell {
-    padding-inline: 0.8rem;
+    gap: 0.75rem;
+    padding: 0.8rem 0.8rem calc(1.4rem + env(safe-area-inset-bottom));
   }
 
   .okey-avatar-shop-header {
     align-items: stretch;
     flex-direction: column;
     border-radius: 1.25rem;
+    gap: 0.85rem;
+    padding: 0.95rem;
+  }
+
+  .okey-avatar-shop-header-copy h1 {
+    font-size: clamp(2rem, 11vw, 2.75rem);
+  }
+
+  .okey-avatar-shop-header-copy > p:last-child {
+    font-size: 0.82rem;
+    line-height: 1.35;
   }
 
   .okey-avatar-shop-header-actions {
@@ -1699,22 +1927,141 @@ input {
 
   .okey-avatar-shop-card {
     display: grid;
-    grid-template-columns: minmax(8.5rem, 42%) 1fr;
+    grid-template-columns: 1fr;
+    max-width: 25rem;
+    margin-inline: auto;
+    width: 100%;
   }
 
   .okey-avatar-shop-image-wrap {
-    height: 100%;
-    min-height: 10.5rem;
+    width: min(100%, 15rem);
+    min-height: 0;
+    margin-inline: auto;
+    aspect-ratio: 1;
   }
 
   .okey-avatar-shop-section-heading {
     align-items: flex-start;
     flex-direction: column;
+    gap: 0.45rem;
+  }
+
+  .okey-avatar-shop-card-body {
+    gap: 0.45rem;
+    padding: 0.7rem;
+  }
+
+  .okey-avatar-shop-card-title {
+    display: grid;
+    align-items: start;
+    gap: 0.2rem;
+  }
+
+  .okey-avatar-shop-card-title h3 {
+    overflow: visible;
+    font-size: 1rem;
+    text-overflow: clip;
+    white-space: normal;
+  }
+
+  .okey-avatar-shop-card-title p {
+    justify-self: start;
+    font-size: 0.72rem;
+  }
+
+  .okey-avatar-shop-status {
+    min-height: 0;
+    font-size: 0.72rem;
+  }
+
+  .okey-avatar-shop-buy,
+  .okey-avatar-shop-purchased,
+  .okey-avatar-shop-unavailable {
+    min-height: 2.15rem;
+    padding: 0.4rem 0.55rem;
+    font-size: 0.72rem;
   }
 
   .okey-avatar-shop-footer {
     align-items: flex-start;
     flex-direction: column;
+  }
+}
+
+@media (max-width: 900px), (max-height: 520px) {
+  .okey-avatar-shop-page::before {
+    background-attachment: scroll;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .okey-avatar-shop-shell {
+    gap: 0.65rem;
+    padding: 0.65rem max(0.7rem, env(safe-area-inset-right)) 0.8rem max(0.7rem, env(safe-area-inset-left));
+  }
+
+  .okey-avatar-shop-header {
+    align-items: center;
+    border-radius: 1rem;
+    padding: 0.75rem 0.9rem;
+  }
+
+  .okey-avatar-shop-header-copy h1 {
+    font-size: clamp(1.9rem, 6vw, 2.6rem);
+  }
+
+  .okey-avatar-shop-header-copy > p:last-child {
+    margin-top: 0.35rem;
+    font-size: 0.76rem;
+    line-height: 1.25;
+  }
+
+  .okey-avatar-shop-header-actions {
+    gap: 0.45rem;
+  }
+
+  .okey-avatar-shop-balance {
+    min-height: 2.25rem;
+    padding: 0.28rem 0.65rem 0.28rem 0.4rem;
+  }
+
+  .okey-avatar-shop-balance > span {
+    width: 1.45rem;
+    height: 1.45rem;
+  }
+
+  .okey-avatar-shop-collection,
+  .okey-avatar-shop-state {
+    border-radius: 1rem;
+    padding: 0.75rem;
+  }
+
+  .okey-avatar-shop-state {
+    min-height: 11rem;
+  }
+
+  .okey-avatar-shop-section-heading {
+    margin-bottom: 0.6rem;
+  }
+
+  .okey-avatar-shop-grid {
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  }
+
+  .okey-avatar-shop-card-body {
+    gap: 0.4rem;
+    padding: 0.55rem;
+  }
+
+  .okey-avatar-shop-buy,
+  .okey-avatar-shop-purchased,
+  .okey-avatar-shop-unavailable {
+    min-height: 2rem;
+  }
+
+  .okey-avatar-shop-footer {
+    border-radius: 0.8rem;
+    padding: 0.5rem 0.75rem;
   }
 }
 

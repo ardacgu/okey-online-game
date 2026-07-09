@@ -31,7 +31,9 @@ export async function getIdentityFromRequest(request: Request): Promise<OnlinePl
 
     return {
       playerId: user.id,
-      displayName: profileDisplayName ?? readMetadataDisplayName(user.user_metadata),
+      displayName: profileDisplayName.displayName ?? readMetadataDisplayName(user.user_metadata),
+      isAnonymous: user.is_anonymous === true,
+      hasStoredProfileName: profileDisplayName.displayName !== null,
     };
   }
 
@@ -49,7 +51,7 @@ export async function getIdentityFromRequest(request: Request): Promise<OnlinePl
 async function readProfileDisplayName(
   supabase: Awaited<ReturnType<typeof createCookieSupabaseServerClient>>,
   userId: string,
-): Promise<string | null> {
+): Promise<{ displayName: string | null }> {
   try {
     const result = await Promise.race([
       supabase.from('profiles').select('display_name').eq('user_id', userId).maybeSingle(),
@@ -57,18 +59,18 @@ async function readProfileDisplayName(
     ]);
 
     if (!result) {
-      return null;
+      return { displayName: null };
     }
 
     if (result.error) {
       logSafeSupabaseError('Supabase profile read failed', result.error);
-      return null;
+      return { displayName: null };
     }
 
-    return typeof result.data?.display_name === 'string' ? result.data.display_name : null;
+    return { displayName: typeof result.data?.display_name === 'string' ? result.data.display_name : null };
   } catch (error) {
     logSafeSupabaseError('Supabase profile read failed', error);
-    return null;
+    return { displayName: null };
   }
 }
 

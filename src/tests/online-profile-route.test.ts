@@ -40,10 +40,51 @@ beforeEach(() => {
 describe('online profile route', () => {
   it('returns the current session profile name', async () => {
     const response = await GET(new Request('http://localhost/api/online/profiles'));
-    const data = (await response.json()) as { profile: { userId: string; displayName: string } };
+    const data = (await response.json()) as {
+      profile: { userId: string; displayName: string; isGuest: boolean; requiresDisplayNameSetup: boolean };
+    };
 
     expect(response.status).toBe(200);
-    expect(data.profile).toEqual({ userId: 'session-user-id', displayName: 'Session User' });
+    expect(data.profile).toEqual({
+      userId: 'session-user-id',
+      displayName: 'Session User',
+      isGuest: false,
+      requiresDisplayNameSetup: false,
+    });
+  });
+
+  it('marks signed-in users without a stored profile name for one-time setup', async () => {
+    mockGetIdentityFromRequest.mockResolvedValue({
+      playerId: 'session-user-id',
+      displayName: 'Session User',
+      isAnonymous: false,
+      hasStoredProfileName: false,
+    });
+
+    const response = await GET(new Request('http://localhost/api/online/profiles'));
+    const data = (await response.json()) as { profile: { isGuest: boolean; requiresDisplayNameSetup: boolean } };
+
+    expect(response.status).toBe(200);
+    expect(data.profile).toMatchObject({ isGuest: false, requiresDisplayNameSetup: true });
+  });
+
+  it('marks anonymous Supabase users as guests without editable name setup', async () => {
+    mockGetIdentityFromRequest.mockResolvedValue({
+      playerId: 'guest-user-id',
+      displayName: 'Spieler 4827',
+      isAnonymous: true,
+      hasStoredProfileName: false,
+    });
+
+    const response = await GET(new Request('http://localhost/api/online/profiles'));
+    const data = (await response.json()) as { profile: { displayName: string; isGuest: boolean; requiresDisplayNameSetup: boolean } };
+
+    expect(response.status).toBe(200);
+    expect(data.profile).toMatchObject({
+      displayName: 'Spieler 4827',
+      isGuest: true,
+      requiresDisplayNameSetup: false,
+    });
   });
 
   it('accepts a valid displayName request body', async () => {

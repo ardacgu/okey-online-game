@@ -25,7 +25,12 @@ describe('online request identity', () => {
 
     const identity = await getIdentityFromRequest(jsonRequest({ playerId: 'browser-user-id', displayName: 'Browser Name' }));
 
-    expect(identity).toEqual({ playerId: 'session-user-id', displayName: 'Testspieler' });
+    expect(identity).toMatchObject({
+      playerId: 'session-user-id',
+      displayName: 'Testspieler',
+      isAnonymous: false,
+      hasStoredProfileName: true,
+    });
   });
 
   it('falls back to auth metadata when no profile exists', async () => {
@@ -33,7 +38,12 @@ describe('online request identity', () => {
 
     const identity = await getIdentityFromRequest(jsonRequest({}));
 
-    expect(identity).toEqual({ playerId: 'session-user-id', displayName: 'Arda' });
+    expect(identity).toMatchObject({
+      playerId: 'session-user-id',
+      displayName: 'Arda',
+      isAnonymous: false,
+      hasStoredProfileName: false,
+    });
   });
 
   it('falls back to auth metadata when the profile lookup fails', async () => {
@@ -41,7 +51,12 @@ describe('online request identity', () => {
 
     const identity = await getIdentityFromRequest(jsonRequest({}));
 
-    expect(identity).toEqual({ playerId: 'session-user-id', displayName: 'Arda' });
+    expect(identity).toMatchObject({
+      playerId: 'session-user-id',
+      displayName: 'Arda',
+      isAnonymous: false,
+      hasStoredProfileName: false,
+    });
   });
 
   it('uses Spieler when neither a profile nor auth metadata provides a usable name', async () => {
@@ -49,17 +64,36 @@ describe('online request identity', () => {
 
     const identity = await getIdentityFromRequest(jsonRequest({}));
 
-    expect(identity).toEqual({ playerId: 'session-user-id', displayName: 'Spieler' });
+    expect(identity).toMatchObject({
+      playerId: 'session-user-id',
+      displayName: 'Spieler',
+      isAnonymous: false,
+      hasStoredProfileName: false,
+    });
+  });
+
+  it('keeps anonymous Supabase users marked as guests for lobby naming', async () => {
+    mockCreateCookieSupabaseServerClient.mockResolvedValue(createIdentityClient(null, 'Spieler 4827', null, true));
+
+    const identity = await getIdentityFromRequest(jsonRequest({}));
+
+    expect(identity).toMatchObject({
+      playerId: 'session-user-id',
+      displayName: 'Spieler 4827',
+      isAnonymous: true,
+      hasStoredProfileName: false,
+    });
   });
 });
 
-function createIdentityClient(profileDisplayName: string | null, metadataDisplayName: string, profileError: unknown = null) {
+function createIdentityClient(profileDisplayName: string | null, metadataDisplayName: string, profileError: unknown = null, isAnonymous = false) {
   return {
     auth: {
       getUser: vi.fn(async () => ({
         data: {
           user: {
             id: 'session-user-id',
+            is_anonymous: isAnonymous,
             user_metadata: {
               display_name: metadataDisplayName,
             },
