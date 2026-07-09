@@ -25,6 +25,136 @@ export type Database = {
         };
         Relationships: [];
       };
+      shop_items: {
+        Row: {
+          id: string;
+          name: string;
+          category: string;
+          rarity: string;
+          price: number;
+          available: boolean;
+          description: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id: string;
+          name: string;
+          category: string;
+          rarity: string;
+          price?: number;
+          available?: boolean;
+          description?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          name?: string;
+          category?: string;
+          rarity?: string;
+          price?: number;
+          available?: boolean;
+          description?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      shop_wallets: {
+        Row: {
+          user_id: string;
+          coin_balance: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          coin_balance?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          coin_balance?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      shop_owned_items: {
+        Row: {
+          user_id: string;
+          item_id: string;
+          created_at: string;
+        };
+        Insert: {
+          user_id: string;
+          item_id: string;
+          created_at?: string;
+        };
+        Update: never;
+        Relationships: [];
+      };
+      shop_selections: {
+        Row: {
+          user_id: string;
+          selected_avatar_id: string | null;
+          selected_frame_id: string | null;
+          selected_table_design_id: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          selected_avatar_id?: string | null;
+          selected_frame_id?: string | null;
+          selected_table_design_id?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          selected_avatar_id?: string | null;
+          selected_frame_id?: string | null;
+          selected_table_design_id?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      shop_purchase_transactions: {
+        Row: {
+          id: string;
+          user_id: string;
+          item_id: string;
+          request_id: string;
+          price_paid: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          item_id: string;
+          request_id: string;
+          price_paid: number;
+          created_at?: string;
+        };
+        Update: never;
+        Relationships: [];
+      };
+      shop_coin_rewards: {
+        Row: {
+          id: string;
+          user_id: string;
+          source_type: string;
+          source_id: string;
+          amount: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          source_type: string;
+          source_id: string;
+          amount: number;
+          created_at?: string;
+        };
+        Update: never;
+        Relationships: [];
+      };
       online_rooms: {
         Row: {
           room_id: string;
@@ -214,6 +344,39 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      get_room_public_shop_selections: {
+        Args: { p_room_id: string };
+        Returns: Array<{
+          user_id: string;
+          active_avatar: string;
+          active_frame: string;
+          active_table: string;
+        }>;
+      };
+      get_game_public_shop_selections: {
+        Args: { p_game_id: string };
+        Returns: Array<{
+          user_id: string;
+          active_avatar: string;
+          active_frame: string;
+          active_table: string;
+        }>;
+      };
+      purchase_shop_item: {
+        Args: {
+          p_user_id: string;
+          p_item_id: string;
+          p_request_id: string;
+        };
+        Returns: Json;
+      };
+      select_shop_item: {
+        Args: {
+          p_user_id: string;
+          p_item_id: string;
+        };
+        Returns: Json;
+      };
       persist_online_game_command: {
         Args: {
           p_game_id: string;

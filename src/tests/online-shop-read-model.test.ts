@@ -32,8 +32,6 @@ describe('online shop read model', () => {
     expect(readModel.selectedTableDesignId).toBe(selection.selectedTableDesign);
     expect(readModel.items.filter((item) => item.selected).map((item) => item.id)).toEqual([
       selection.selectedAvatar,
-      selection.selectedFrame,
-      selection.selectedTableDesign,
     ]);
     expect(readModel.items.find((item) => item.id === 'avatar-simit')).toMatchObject({
       owned: true,

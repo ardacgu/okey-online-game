@@ -75,7 +75,9 @@ export function buildShopReadModel({ items, inventory, selection }: BuildShopRea
     coinBalance: normalizeCoinBalance(inventory.coinBalance),
     items: items.map((item) => {
       const owned = hasOwnedShopItem(inventory, item.id);
-      const selected = isSelectedShopItem(item, selection);
+      // A fallback selection id is not proof of ownership. Only persisted,
+      // owned items may be presented as active.
+      const selected = owned && isSelectedShopItem(item, selection);
 
       return {
         id: item.id,

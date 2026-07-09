@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import type { BotDifficulty } from '@/types/game';
-import type { RoomView } from '../domain/types';
+import { OnlineAvatarBadge } from '@/components/auth/OnlineAvatarBadge';
+import type { RoomMemberView, RoomView } from '../domain/types';
 import { onlineAuthHeaders, readOnlineIdentity, type OnlineClientIdentity } from './online-auth-client';
 import { formatOnlineErrorMessage, type OnlineErrorContext } from './online-error-message';
 import { useOnlineRealtime } from './useOnlineRealtime';
@@ -154,7 +155,7 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
                   {seat.member ? 'besetzt' : 'frei'}
                 </span>
               </div>
-              <p className="mt-3 min-h-8 text-xl font-black text-[#23180f]">{seat.member?.displayName ?? 'Frei'}</p>
+              <OnlineRoomSeatIdentity member={seat.member} />
               <p className="text-sm font-semibold text-[#72573d]">{seat.member?.type === 'bot' ? 'Bot ' + (seat.member.botDifficulty ?? 'medium') : seat.member ? 'Mensch' : 'Offen'}</p>
               <button
                 className="okey-button-secondary mt-3 w-full px-3 py-2 text-sm"
@@ -223,6 +224,20 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
     });
     await readApiResponse(response);
   }
+}
+
+export function OnlineRoomSeatIdentity({ member }: Readonly<{ member: RoomMemberView | null }>) {
+  return (
+    <div className="mt-3 flex min-h-8 items-center gap-3">
+      {member?.type === 'human' && member.publicShopSelection ? (
+        <OnlineAvatarBadge
+          avatarId={member.publicShopSelection.activeAvatar}
+          frameId={member.publicShopSelection.activeFrame}
+        />
+      ) : null}
+      <p className="text-xl font-black text-[#23180f]">{member?.displayName ?? 'Frei'}</p>
+    </div>
+  );
 }
 
 async function readApiResponse<T = unknown>(response: Response): Promise<T> {

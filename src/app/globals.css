@@ -634,6 +634,43 @@ input {
   box-shadow: 0 0 0 1px rgba(117, 75, 37, 0.38), 0 3px 8px rgba(47, 25, 9, 0.18);
 }
 
+.okey-online-avatar-has-image {
+  border: 0 !important;
+  border-radius: 0.7rem;
+  outline: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+.okey-online-avatar-has-image > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.okey-online-avatar-has-image::before,
+.okey-online-avatar-has-image::after,
+.okey-online-avatar-has-image > span,
+.okey-online-avatar-has-image > span::before,
+.okey-online-avatar-has-image > span::after {
+  display: none !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  content: none !important;
+}
+
+.okey-online-account-bar .okey-online-avatar-has-image {
+  width: 2.65rem;
+  height: 2.65rem;
+  border-radius: 0.78rem;
+}
+
 .okey-online-avatar-simit > span {
   width: 1.25rem;
   height: 1.25rem;
@@ -656,6 +693,32 @@ input {
 
 .okey-online-avatar-simit::after {
   transform: rotate(115deg);
+}
+
+.okey-online-avatar-lahmacun > span,
+.okey-online-avatar-doner > span,
+.okey-online-avatar-baklava > span,
+.okey-online-avatar-cay > span {
+  color: #fff2cf;
+  font-size: 1.25rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.okey-online-frame-bronze {
+  box-shadow: 0 0 0 3px #a96732, 0 3px 8px rgba(47, 25, 9, 0.22);
+}
+
+.okey-online-frame-silver {
+  box-shadow: 0 0 0 3px #b9c0c8, 0 3px 8px rgba(47, 25, 9, 0.22);
+}
+
+.okey-online-frame-gold {
+  box-shadow: 0 0 0 3px #e4ad2f, 0 3px 10px rgba(111, 68, 6, 0.3);
+}
+
+.okey-online-frame-diamond {
+  box-shadow: 0 0 0 3px #77d8dd, 0 0 12px rgba(71, 196, 204, 0.7);
 }
 
 .okey-online-avatar-guest > span::before,
@@ -885,6 +948,1105 @@ input {
 
   .okey-online-lobby-shell {
     padding-top: 5.5rem;
+  }
+}
+
+/* Online landing page: scoped visual refresh matching the warm home screen. */
+.okey-online-page,
+.okey-online-access-page {
+  position: relative;
+  isolation: isolate;
+  height: 100svh;
+  min-height: 100svh;
+  overflow: hidden;
+  background: #2b180c url('/images/okey-background.png') center / cover fixed;
+}
+
+.okey-online-page::before,
+.okey-online-access-page::before {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(35, 18, 7, 0.52), rgba(35, 18, 7, 0.14) 58%, rgba(35, 18, 7, 0.34)),
+    radial-gradient(circle at 18% 32%, rgba(255, 239, 190, 0.22), transparent 34rem),
+    linear-gradient(180deg, rgba(255, 246, 218, 0.08), rgba(32, 16, 6, 0.2));
+  content: '';
+  pointer-events: none;
+}
+
+.okey-online-lobby-shell {
+  display: grid;
+  height: 100svh;
+  min-height: 0;
+  align-items: center;
+  padding-top: 5.2rem;
+  padding-bottom: 0.9rem;
+}
+
+.okey-online-lobby-grid {
+  display: grid;
+  width: 100%;
+  gap: clamp(1rem, 2vw, 1.6rem);
+  grid-template-columns: minmax(0, 1.35fr) minmax(20rem, 0.75fr);
+  align-items: stretch;
+  max-height: calc(100svh - 6.1rem);
+}
+
+.okey-online-hero-panel,
+.okey-online-room-panel {
+  border: 1px solid rgba(255, 248, 234, 0.68);
+  background: linear-gradient(145deg, rgba(255, 250, 239, 0.88), rgba(239, 220, 187, 0.8));
+  box-shadow: 0 28px 70px rgba(31, 15, 5, 0.32), inset 0 1px rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(16px);
+}
+
+.okey-online-hero-panel {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.65rem;
+  padding: clamp(1.25rem, 2.4vw, 2rem);
+}
+
+.okey-online-hero-panel::after {
+  position: absolute;
+  top: -7rem;
+  right: -5rem;
+  width: 18rem;
+  height: 18rem;
+  border: 1px solid rgba(151, 99, 25, 0.15);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2.5rem rgba(222, 170, 68, 0.06), 0 0 0 5rem rgba(222, 170, 68, 0.04);
+  content: '';
+  pointer-events: none;
+}
+
+.okey-online-back-button {
+  position: fixed;
+  z-index: 30;
+  top: max(0.85rem, env(safe-area-inset-top));
+  left: max(1rem, env(safe-area-inset-left));
+  display: inline-flex;
+  min-height: 2.7rem;
+  align-items: center;
+  border: 1px solid rgba(255, 248, 234, 0.72);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 250, 240, 0.96), rgba(239, 220, 187, 0.9));
+  box-shadow: 0 12px 28px rgba(31, 15, 5, 0.24), inset 0 1px rgba(255, 255, 255, 0.92);
+  padding: 0.55rem 0.9rem;
+  color: #174c3f;
+  font-size: 0.78rem;
+  font-weight: 900;
+  text-decoration: none;
+  backdrop-filter: blur(12px);
+}
+
+.okey-online-back-button:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.24rem;
+}
+
+.okey-online-hero-panel h1 {
+  position: relative;
+  z-index: 1;
+  max-width: 12ch;
+  margin-top: 0.6rem;
+  color: #25150b;
+  font-size: clamp(2.55rem, 4.9vw, 4.5rem);
+  font-weight: 950;
+  letter-spacing: -0.055em;
+  line-height: 0.94;
+}
+
+.okey-online-hero-copy {
+  position: relative;
+  z-index: 1;
+  max-width: 42rem;
+  margin-top: 0.85rem;
+  color: #624832;
+  font-size: clamp(0.95rem, 1.5vw, 1.08rem);
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.okey-online-feature-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 0.85rem;
+}
+
+.okey-online-feature-row > span {
+  border: 1px solid rgba(23, 76, 63, 0.16);
+  border-radius: 999px;
+  background: rgba(255, 252, 242, 0.72);
+  padding: 0.42rem 0.7rem;
+  color: #6a4b31;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.okey-online-feature-row strong {
+  color: #07523f;
+  font-weight: 950;
+}
+
+.okey-online-room-panel {
+  border-radius: 1.4rem;
+  padding: clamp(1rem, 2vw, 1.35rem);
+}
+
+.okey-online-room-panel-heading h2 {
+  margin-top: 0.35rem;
+  color: #25150b;
+  font-size: clamp(1.5rem, 2.5vw, 1.9rem);
+  font-weight: 950;
+  letter-spacing: -0.03em;
+}
+
+.okey-online-room-panel-heading > p:last-child {
+  margin-top: 0.25rem;
+  color: #72573d;
+  font-size: 0.86rem;
+  line-height: 1.35;
+}
+
+.okey-online-field-group {
+  margin-top: 0.8rem;
+}
+
+.okey-online-field-group label {
+  display: block;
+  margin-bottom: 0.45rem;
+  color: #3b2415;
+  font-size: 0.75rem;
+  font-weight: 950;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.okey-online-action-card {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: 0.65rem;
+  border: 1px solid rgba(117, 75, 37, 0.16);
+  border-radius: 1rem;
+  background: rgba(255, 252, 242, 0.68);
+  padding: 0.7rem;
+}
+
+.okey-online-action-card > div {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.okey-online-action-card > div > span {
+  display: inline-grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  place-items: center;
+  border-radius: 50%;
+  background: #0b5b4c;
+  color: #fff7e7;
+  font-size: 0.65rem;
+  font-weight: 950;
+}
+
+.okey-online-action-card h3 {
+  color: #3b2415;
+  font-size: 0.92rem;
+  font-weight: 950;
+}
+
+.okey-online-action-create {
+  border-color: rgba(11, 91, 76, 0.2);
+  background: rgba(230, 245, 234, 0.55);
+}
+
+.okey-online-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-top: 0.45rem;
+  color: #8a6a4b;
+  font-size: 0.68rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.okey-online-divider::before,
+.okey-online-divider::after {
+  height: 1px;
+  flex: 1;
+  background: rgba(117, 75, 37, 0.16);
+  content: '';
+}
+
+.okey-online-shop-preview {
+  position: relative;
+  z-index: 1;
+  margin-top: 0.9rem;
+  border-color: rgba(11, 91, 76, 0.18);
+  border-radius: 1.2rem;
+  background:
+    radial-gradient(circle at top right, rgba(235, 184, 68, 0.22), transparent 45%),
+    rgba(255, 252, 241, 0.68);
+  padding: 0.8rem;
+}
+
+.okey-online-account-bar {
+  top: max(0.75rem, env(safe-area-inset-top));
+  right: max(1rem, env(safe-area-inset-right));
+  min-height: 3.4rem;
+  gap: 0.6rem 0.9rem;
+  border-color: rgba(255, 248, 234, 0.72);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 250, 240, 0.97), rgba(239, 220, 187, 0.94));
+  box-shadow: 0 16px 38px rgba(31, 15, 5, 0.28), inset 0 1px rgba(255, 255, 255, 0.95);
+  padding: 0.4rem 0.65rem;
+  backdrop-filter: blur(14px);
+}
+
+.okey-online-account-identity {
+  display: grid;
+  min-width: 6rem;
+}
+
+.okey-online-account-identity span {
+  color: #806249;
+  font-size: 0.58rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.okey-online-account-identity strong {
+  max-width: 11rem;
+  overflow: hidden;
+  color: #2d1a0e;
+  font-size: 0.82rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.okey-online-account-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  border-left: 1px solid rgba(117, 75, 37, 0.16);
+  padding-left: 0.75rem;
+}
+
+.okey-online-account-bar a,
+.okey-online-account-bar button {
+  text-decoration: none;
+}
+
+.okey-online-account-bar a:hover,
+.okey-online-account-bar button:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2rem;
+}
+
+.okey-online-access-card {
+  border-color: rgba(255, 248, 234, 0.68);
+  border-radius: 1.6rem;
+  background: linear-gradient(145deg, rgba(255, 250, 239, 0.96), rgba(239, 220, 187, 0.9));
+  box-shadow: 0 28px 70px rgba(31, 15, 5, 0.34), inset 0 1px rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(16px);
+}
+
+@media (max-width: 860px) {
+  .okey-online-page,
+  .okey-online-access-page {
+    height: auto;
+    min-height: 100svh;
+    overflow: hidden auto;
+  }
+
+  .okey-online-lobby-shell {
+    height: auto;
+    min-height: 100svh;
+  }
+
+  .okey-online-lobby-grid {
+    grid-template-columns: 1fr;
+    max-height: none;
+  }
+
+  .okey-online-hero-panel h1 {
+    max-width: 14ch;
+  }
+}
+
+@media (max-width: 600px) {
+  .okey-online-account-bar {
+    right: 0.55rem;
+    left: 0.55rem;
+    display: grid;
+    max-width: none;
+    min-height: 3.6rem;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    border-radius: 1.1rem;
+    text-align: left;
+  }
+
+  .okey-online-account-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+    border-top: 1px solid rgba(117, 75, 37, 0.14);
+    border-left: 0;
+    padding-top: 0.45rem;
+    padding-left: 0;
+  }
+
+  .okey-online-lobby-shell {
+    padding-top: 10.5rem;
+  }
+
+  .okey-online-hero-panel,
+  .okey-online-room-panel {
+    border-radius: 1.25rem;
+  }
+
+  .okey-online-back-button {
+    top: 7rem;
+    left: 1rem;
+  }
+
+  .okey-online-hero-panel h1 {
+    font-size: clamp(2.45rem, 14vw, 3.5rem);
+  }
+}
+
+@media (min-width: 861px) and (max-height: 760px) {
+  .okey-online-lobby-shell {
+    padding-top: 4.7rem;
+    padding-bottom: 0.65rem;
+  }
+
+  .okey-online-lobby-grid {
+    max-height: calc(100svh - 5.35rem);
+  }
+
+  .okey-online-hero-panel {
+    padding: 1.15rem 1.5rem;
+  }
+
+  .okey-online-hero-panel h1 {
+    font-size: clamp(2.5rem, 4.5vw, 3.65rem);
+  }
+
+  .okey-online-hero-copy,
+  .okey-online-feature-row,
+  .okey-online-shop-preview {
+    margin-top: 0.65rem;
+  }
+
+  .okey-online-room-panel {
+    padding: 0.9rem 1.1rem;
+  }
+}
+
+/* Avatar shop: a focused storefront using the online landing page atmosphere. */
+.okey-avatar-shop-page {
+  position: relative;
+  isolation: isolate;
+  min-height: 100svh;
+  overflow-x: hidden;
+  background: #2b180c url('/images/okey-background.png') center / cover fixed;
+}
+
+.okey-avatar-shop-page::before {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background:
+    linear-gradient(115deg, rgba(36, 18, 7, 0.58), rgba(35, 18, 7, 0.12) 54%, rgba(35, 18, 7, 0.42)),
+    radial-gradient(circle at 78% 14%, rgba(255, 226, 143, 0.24), transparent 30rem),
+    linear-gradient(180deg, rgba(255, 244, 205, 0.08), rgba(31, 15, 5, 0.28));
+  content: '';
+  pointer-events: none;
+}
+
+.okey-avatar-shop-shell {
+  display: grid;
+  gap: 1rem;
+  padding-top: clamp(1rem, 2.6vh, 1.8rem);
+  padding-bottom: clamp(1.25rem, 3vh, 2.25rem);
+}
+
+.okey-avatar-shop-header,
+.okey-avatar-shop-collection,
+.okey-avatar-shop-state,
+.okey-avatar-shop-footer {
+  border: 1px solid rgba(255, 248, 234, 0.68);
+  background: linear-gradient(145deg, rgba(255, 250, 239, 0.9), rgba(239, 220, 187, 0.82));
+  box-shadow: 0 24px 60px rgba(31, 15, 5, 0.3), inset 0 1px rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(16px);
+}
+
+.okey-avatar-shop-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  border-radius: 1.55rem;
+  padding: clamp(1.15rem, 2vw, 1.7rem) clamp(1.2rem, 2.5vw, 2rem);
+}
+
+.okey-avatar-shop-header-copy h1 {
+  margin-top: 0.2rem;
+  color: #25150b;
+  font-size: clamp(2.25rem, 4.2vw, 4rem);
+  font-weight: 950;
+  letter-spacing: -0.055em;
+  line-height: 0.95;
+}
+
+.okey-avatar-shop-header-copy > p:last-child {
+  max-width: 43rem;
+  margin-top: 0.55rem;
+  color: #624832;
+  font-size: clamp(0.86rem, 1.25vw, 1rem);
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.okey-avatar-shop-header-actions {
+  display: grid;
+  flex: 0 0 auto;
+  justify-items: end;
+  gap: 0.7rem;
+}
+
+.okey-avatar-shop-balance {
+  display: inline-flex;
+  min-height: 2.8rem;
+  align-items: center;
+  gap: 0.35rem;
+  border: 1px solid rgba(117, 75, 37, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 252, 242, 0.78);
+  padding: 0.45rem 0.85rem 0.45rem 0.5rem;
+  color: #5e442d;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.okey-avatar-shop-balance > span {
+  display: inline-grid;
+  width: 1.9rem;
+  height: 1.9rem;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #f4cf63, #bc741d);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.55);
+  color: #49290c;
+  font-size: 1rem;
+}
+
+.okey-avatar-shop-balance strong {
+  color: #2d1a0e;
+  font-size: 1rem;
+  font-weight: 950;
+}
+
+.okey-avatar-shop-back {
+  color: #174c3f;
+  font-size: 0.78rem;
+  font-weight: 900;
+  text-decoration: none;
+}
+
+.okey-avatar-shop-back:hover,
+.okey-avatar-shop-section-heading > a:hover,
+.okey-avatar-shop-footer a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.22rem;
+}
+
+.okey-avatar-shop-error {
+  border: 1px solid rgba(153, 27, 27, 0.2);
+  border-radius: 0.9rem;
+  background: rgba(254, 242, 242, 0.94);
+  padding: 0.75rem 1rem;
+  color: #991b1b;
+  font-size: 0.84rem;
+  font-weight: 750;
+}
+
+.okey-avatar-shop-collection {
+  border-radius: 1.55rem;
+  padding: clamp(1rem, 2vw, 1.5rem);
+}
+
+.okey-avatar-shop-section-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.9rem;
+}
+
+.okey-avatar-shop-section-heading h2 {
+  margin-top: 0.15rem;
+  color: #2d1a0e;
+  font-size: clamp(1.4rem, 2.4vw, 2rem);
+  font-weight: 950;
+  letter-spacing: -0.035em;
+}
+
+.okey-avatar-shop-section-heading > a {
+  color: #0b5b4c;
+  font-size: 0.8rem;
+  font-weight: 900;
+  text-decoration: none;
+}
+
+.okey-avatar-shop-grid {
+  display: grid;
+  gap: clamp(0.7rem, 1.25vw, 1rem);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  list-style: none;
+}
+
+.okey-avatar-shop-card {
+  overflow: hidden;
+  border: 1px solid rgba(117, 75, 37, 0.17);
+  border-radius: 1.2rem;
+  background: rgba(255, 252, 242, 0.75);
+  box-shadow: 0 12px 30px rgba(74, 43, 17, 0.12), inset 0 1px rgba(255, 255, 255, 0.9);
+}
+
+.okey-avatar-shop-image-wrap {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: transparent;
+}
+
+.okey-avatar-shop-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: transform 180ms ease;
+}
+
+.okey-avatar-shop-card:hover .okey-avatar-shop-image {
+  transform: scale(1.025);
+}
+
+.okey-avatar-shop-image-missing {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  color: #765b41;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.okey-avatar-shop-rarity {
+  position: absolute;
+  right: 0.55rem;
+  bottom: 0.55rem;
+  border: 1px solid rgba(255, 255, 255, 0.68);
+  border-radius: 999px;
+  background: rgba(71, 43, 20, 0.82);
+  box-shadow: 0 5px 15px rgba(34, 18, 7, 0.22);
+  padding: 0.3rem 0.55rem;
+  color: #fff9ed;
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  backdrop-filter: blur(8px);
+}
+
+.okey-avatar-shop-rarity-gold {
+  background: rgba(155, 101, 11, 0.88);
+}
+
+.okey-avatar-shop-rarity-diamond {
+  background: rgba(20, 112, 118, 0.88);
+}
+
+.okey-avatar-shop-card-body {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.8rem;
+}
+
+.okey-avatar-shop-card-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.okey-avatar-shop-card-title h3 {
+  overflow: hidden;
+  color: #2d1a0e;
+  font-size: clamp(0.9rem, 1.45vw, 1.08rem);
+  font-weight: 950;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.okey-avatar-shop-card-title p {
+  flex: 0 0 auto;
+  color: #76532f;
+  font-size: 0.68rem;
+  font-weight: 750;
+}
+
+.okey-avatar-shop-card-title strong {
+  color: #3c2515;
+  font-size: 0.86rem;
+  font-weight: 950;
+}
+
+.okey-avatar-shop-status {
+  min-height: 1rem;
+  color: #6e5338;
+  font-size: 0.68rem;
+  font-weight: 850;
+}
+
+.okey-avatar-shop-status.is-owned {
+  color: #08705a;
+}
+
+.okey-avatar-shop-status.is-blocked {
+  color: #9a4e23;
+}
+
+.okey-avatar-shop-buy,
+.okey-avatar-shop-purchased,
+.okey-avatar-shop-unavailable {
+  width: 100%;
+  min-height: 2.35rem;
+  border-radius: 0.75rem;
+  padding: 0.45rem 0.6rem;
+  font-size: 0.72rem;
+  font-weight: 950;
+}
+
+.okey-avatar-shop-purchased,
+.okey-avatar-shop-unavailable {
+  border: 1px solid rgba(117, 75, 37, 0.14);
+  background: rgba(225, 215, 193, 0.58);
+  color: #705a43;
+}
+
+.okey-avatar-shop-state {
+  display: grid;
+  min-height: 24rem;
+  place-items: center;
+  border-radius: 1.55rem;
+  padding: 2rem;
+  color: #5f452e;
+  font-weight: 800;
+}
+
+.okey-avatar-shop-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8rem 1.15rem;
+  border-radius: 1rem;
+  padding: 0.65rem 1rem;
+  color: #61472f;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.okey-avatar-shop-footer a {
+  color: #0b5b4c;
+  font-weight: 900;
+  text-decoration: none;
+}
+
+@media (max-width: 1050px) {
+  .okey-avatar-shop-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 620px) {
+  .okey-avatar-shop-shell {
+    padding-inline: 0.8rem;
+  }
+
+  .okey-avatar-shop-header {
+    align-items: stretch;
+    flex-direction: column;
+    border-radius: 1.25rem;
+  }
+
+  .okey-avatar-shop-header-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .okey-avatar-shop-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .okey-avatar-shop-card {
+    display: grid;
+    grid-template-columns: minmax(8.5rem, 42%) 1fr;
+  }
+
+  .okey-avatar-shop-image-wrap {
+    height: 100%;
+    min-height: 10.5rem;
+  }
+
+  .okey-avatar-shop-section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .okey-avatar-shop-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+/* Online profile: compact avatar wardrobe using the same assets as the shop. */
+.okey-profile-page {
+  position: relative;
+  isolation: isolate;
+  height: 100svh;
+  overflow: hidden;
+  background: #2b180c url('/images/okey-background.png') center / cover fixed;
+}
+
+.okey-profile-page::before {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background:
+    linear-gradient(105deg, rgba(35, 18, 7, 0.52), rgba(35, 18, 7, 0.1) 56%, rgba(35, 18, 7, 0.42)),
+    radial-gradient(circle at 72% 18%, rgba(255, 226, 143, 0.22), transparent 28rem),
+    linear-gradient(180deg, rgba(255, 246, 218, 0.06), rgba(32, 16, 6, 0.22));
+  content: '';
+  pointer-events: none;
+}
+
+.okey-profile-card.okey-auth-card {
+  width: min(100%, 76rem);
+  max-height: calc(100svh - 2rem);
+  overflow: hidden;
+  border-color: rgba(255, 248, 234, 0.7);
+  border-radius: 1.6rem;
+  background: linear-gradient(145deg, rgba(255, 250, 239, 0.92), rgba(239, 220, 187, 0.84));
+  box-shadow: 0 28px 70px rgba(31, 15, 5, 0.34), inset 0 1px rgba(255, 255, 255, 0.92);
+  padding: clamp(1rem, 2vw, 1.5rem);
+  backdrop-filter: blur(16px);
+}
+
+.okey-profile-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid rgba(117, 75, 37, 0.14);
+  padding-bottom: 0.8rem;
+}
+
+.okey-profile-card .okey-profile-header h1 {
+  margin-top: 0.1rem;
+  color: #25150b;
+  font-size: clamp(1.85rem, 3.3vw, 3rem);
+  letter-spacing: -0.045em;
+}
+
+.okey-profile-header > a {
+  border: 1px solid rgba(117, 75, 37, 0.17);
+  border-radius: 999px;
+  background: rgba(255, 252, 242, 0.72);
+  padding: 0.55rem 0.8rem;
+  color: #174c3f;
+  font-size: 0.75rem;
+  font-weight: 900;
+  text-decoration: none;
+}
+
+.okey-profile-header > a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2rem;
+}
+
+.okey-profile-layout {
+  display: grid;
+  min-height: 0;
+  gap: clamp(0.8rem, 1.5vw, 1.2rem);
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 19rem);
+  margin-top: 0.9rem;
+}
+
+.okey-profile-avatar-area {
+  display: grid;
+  min-width: 0;
+  gap: 0.8rem;
+}
+
+.okey-profile-avatar-hero,
+.okey-profile-avatar-collection,
+.okey-profile-edit-panel {
+  border: 1px solid rgba(117, 75, 37, 0.16);
+  border-radius: 1.15rem;
+  background: rgba(255, 252, 242, 0.65);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.86);
+}
+
+.okey-profile-avatar-hero {
+  display: flex;
+  min-height: 9rem;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.8rem 1rem;
+  background:
+    radial-gradient(circle at 12% 45%, rgba(237, 193, 93, 0.25), transparent 14rem),
+    rgba(255, 252, 242, 0.68);
+}
+
+.okey-profile-avatar-hero > .okey-online-avatar-with-label .okey-online-avatar {
+  width: clamp(6.6rem, 11vw, 8.5rem);
+  height: clamp(6.6rem, 11vw, 8.5rem);
+  border-width: 4px;
+  border-radius: clamp(1.1rem, 2vw, 1.5rem);
+  box-shadow: 0 0 0 2px rgba(117, 75, 37, 0.28), 0 12px 28px rgba(54, 29, 10, 0.22);
+}
+
+.okey-profile-avatar-hero h2 {
+  margin-top: 0.15rem;
+  color: #2d1a0e;
+  font-size: clamp(1.45rem, 2.6vw, 2.15rem);
+  font-weight: 950;
+  letter-spacing: -0.035em;
+}
+
+.okey-profile-avatar-hero div > p:last-child {
+  color: #72573d;
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+
+.okey-profile-coin-balance {
+  margin-left: auto;
+  border: 1px solid rgba(117, 75, 37, 0.17);
+  border-radius: 999px;
+  background: rgba(255, 248, 224, 0.88);
+  padding: 0.5rem 0.7rem;
+  color: #4b2d16;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.okey-profile-avatar-collection {
+  min-height: 0;
+  padding: 0.8rem;
+}
+
+.okey-profile-avatar-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.okey-profile-avatar-heading h2 {
+  margin-top: 0.1rem;
+  color: #2d1a0e;
+  font-size: 1.3rem;
+  font-weight: 950;
+  letter-spacing: -0.025em;
+}
+
+.okey-profile-avatar-heading > span {
+  color: #765a40;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.okey-profile-avatar-grid {
+  display: grid;
+  gap: 0.55rem;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-top: 0.65rem;
+  list-style: none;
+}
+
+.okey-profile-avatar-card {
+  display: grid;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid rgba(117, 75, 37, 0.15);
+  border-radius: 0.85rem;
+  background: rgba(255, 253, 246, 0.78);
+}
+
+.okey-profile-avatar-card.is-active {
+  border-color: rgba(10, 112, 89, 0.55);
+  box-shadow: 0 0 0 2px rgba(10, 112, 89, 0.12);
+}
+
+.okey-profile-avatar-card > img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: transparent;
+}
+
+.okey-profile-avatar-card > div {
+  display: grid;
+  min-width: 0;
+  padding: 0.42rem 0.5rem 0;
+}
+
+.okey-profile-avatar-card strong {
+  overflow: hidden;
+  color: #382113;
+  font-size: 0.76rem;
+  font-weight: 950;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.okey-profile-avatar-card span {
+  color: #80664b;
+  font-size: 0.6rem;
+  font-weight: 750;
+}
+
+.okey-profile-avatar-card > p,
+.okey-profile-avatar-card > button {
+  min-height: 1.9rem;
+  margin: 0.4rem;
+  border-radius: 0.55rem;
+  font-size: 0.65rem;
+  font-weight: 950;
+}
+
+.okey-profile-avatar-card > p {
+  display: grid;
+  place-items: center;
+  background: rgba(10, 112, 89, 0.12);
+  color: #08705a;
+}
+
+.okey-profile-avatar-card > button {
+  border: 1px solid rgba(11, 91, 76, 0.24);
+  background: rgba(230, 245, 234, 0.72);
+  color: #07523f;
+  cursor: pointer;
+}
+
+.okey-profile-avatar-card > button:disabled {
+  cursor: wait;
+  opacity: 0.58;
+}
+
+.okey-profile-inventory-message {
+  margin-top: 0.65rem;
+  color: #72573d;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.okey-profile-inventory-message.is-error {
+  color: #b9312d;
+}
+
+.okey-profile-edit-panel {
+  align-self: start;
+  padding: 1rem;
+}
+
+.okey-profile-edit-panel h2 {
+  margin-top: 0.15rem;
+  color: #2d1a0e;
+  font-size: 1.15rem;
+  font-weight: 950;
+}
+
+.okey-profile-edit-panel .okey-online-profile-email {
+  margin-top: 0.3rem;
+  overflow: hidden;
+  font-size: 0.7rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.okey-profile-edit-panel .okey-auth-form {
+  gap: 0.65rem;
+  margin-top: 0.8rem;
+}
+
+.okey-profile-edit-panel .okey-auth-form .okey-input {
+  min-height: 2.55rem;
+}
+
+.okey-profile-edit-panel .okey-auth-form .okey-button {
+  min-height: 2.55rem;
+  margin-top: 0;
+}
+
+.okey-profile-edit-panel .okey-auth-message,
+.okey-profile-edit-panel .okey-auth-success {
+  min-height: 0.85rem;
+  margin-top: 0.3rem;
+  font-size: 0.68rem;
+}
+
+@media (max-width: 900px), (max-height: 660px) {
+  .okey-profile-page {
+    height: auto;
+    min-height: 100svh;
+    overflow: hidden auto;
+  }
+
+  .okey-profile-card.okey-auth-card {
+    max-height: none;
+  }
+
+  .okey-profile-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 620px) {
+  .okey-profile-page {
+    place-items: start center;
+    padding: 0.75rem;
+  }
+
+  .okey-profile-card.okey-auth-card {
+    border-radius: 1.2rem;
+  }
+
+  .okey-profile-header {
+    align-items: flex-start;
+  }
+
+  .okey-profile-avatar-hero {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .okey-profile-coin-balance {
+    margin-left: 0;
+  }
+
+  .okey-profile-avatar-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -1586,6 +2748,56 @@ input {
 .okey-seat-info {
   min-width: 4.4rem;
   position: relative;
+}
+
+.okey-seat-info-with-avatar {
+  display: grid;
+  min-width: 9.4rem;
+  align-items: center;
+  grid-template-columns: 4.35rem minmax(0, 1fr);
+  grid-template-rows: auto auto auto;
+  column-gap: 0.55rem;
+  padding-bottom: 0.18rem;
+  text-align: left;
+}
+
+.okey-seat-info-with-avatar > .okey-online-avatar-with-label {
+  grid-column: 1;
+  grid-row: 1 / 4;
+}
+
+.okey-seat-info-with-avatar > .okey-online-avatar-with-label .okey-online-avatar-has-image {
+  width: 4.25rem;
+  height: 4.25rem;
+  border: 0;
+  border-radius: 1rem;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+
+.okey-seat-info-with-avatar > div {
+  grid-column: 2;
+  margin-top: 0;
+}
+
+.okey-bot-seat-horizontal .okey-human-opponent-info {
+  max-width: 9.6rem;
+}
+
+.okey-seat-left .okey-seat-info-with-avatar,
+.okey-seat-right .okey-seat-info-with-avatar {
+  min-width: 7.6rem;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  column-gap: 0.4rem;
+}
+
+.okey-seat-left .okey-seat-info-with-avatar > .okey-online-avatar-with-label .okey-online-avatar,
+.okey-seat-right .okey-seat-info-with-avatar > .okey-online-avatar-with-label .okey-online-avatar {
+  width: 3.4rem;
+  height: 3.4rem;
+  border-radius: 0.85rem;
 }
 
 .okey-bot-seat-layout {
@@ -2614,6 +3826,29 @@ body.is-dragging-tile,
     align-items: center;
     gap: 0.16rem;
     line-height: 1;
+  }
+
+  .okey-mobile-seat-avatar {
+    display: inline-flex;
+    flex: 0 0 auto;
+  }
+
+  .okey-mobile-seat-avatar .okey-online-avatar-has-image {
+    width: 1.95rem;
+    height: 1.95rem;
+    border: 0;
+    border-radius: 0.52rem;
+    outline: 0;
+    background: transparent;
+    box-shadow: none;
+    padding: 0;
+  }
+
+  .okey-mobile-seat-left .okey-mobile-seat-avatar .okey-online-avatar,
+  .okey-mobile-seat-right .okey-mobile-seat-avatar .okey-online-avatar {
+    width: 1.65rem;
+    height: 1.65rem;
+    border-radius: 0.44rem;
   }
 
   .okey-mobile-seat-label strong {

@@ -5,7 +5,7 @@ import { useState, type FormEvent } from 'react';
 import { de } from '@/i18n/de';
 import { saveCurrentProfile } from '@/lib/auth/client';
 import { useAuth } from './AuthProvider';
-import { OnlineProfileOverview } from './OnlineProfileOverview';
+import { ProfileInventory } from './ProfileInventory';
 
 export function ProfileForm() {
   const { status, user, refreshProfile } = useAuth();
@@ -47,22 +47,31 @@ export function ProfileForm() {
   }
 
   return (
-    <div className="okey-auth-card">
-      <p className="okey-eyebrow">{de.auth.account}</p>
-      <h1>{de.auth.profile}</h1>
-      <OnlineProfileOverview displayName={user.displayName} />
-      <p className="okey-online-profile-email">{user.email}</p>
-      <h2 className="okey-online-profile-edit-title">{de.auth.editProfileName}</h2>
-      <form className="okey-auth-form" onSubmit={submit}>
-        <label>
-          <span>{de.auth.displayName}</span>
-          <input className="okey-input" name="displayName" autoComplete="nickname" maxLength={24} required defaultValue={user.displayName} />
-        </label>
-        <button className="okey-button" type="submit" disabled={busy}>{busy ? de.auth.working : de.auth.saveProfile}</button>
-      </form>
-      <p className="okey-auth-message" role="alert">{error}</p>
-      <p className="okey-auth-success" role="status">{message}</p>
-      <Link className="okey-button-ghost" href="/online">{de.auth.backOnline}</Link>
+    <div className="okey-auth-card okey-profile-card">
+      <header className="okey-profile-header">
+        <div>
+          <p className="okey-eyebrow">{de.auth.account}</p>
+          <h1>{de.auth.profile}</h1>
+        </div>
+        <Link href="/online">← {de.auth.backOnline}</Link>
+      </header>
+      <div className="okey-profile-layout">
+        <ProfileInventory displayName={user.displayName} />
+        <section className="okey-profile-edit-panel" aria-labelledby="profile-edit-title">
+          <p className="okey-eyebrow">Spielerprofil</p>
+          <h2 id="profile-edit-title">{de.auth.editProfileName}</h2>
+          <p className="okey-online-profile-email">{user.email}</p>
+          <form className="okey-auth-form" onSubmit={submit}>
+            <label>
+              <span>{de.auth.displayName}</span>
+              <input className="okey-input" name="displayName" autoComplete="nickname" maxLength={24} required defaultValue={user.displayName} />
+            </label>
+            <button className="okey-button" type="submit" disabled={busy}>{busy ? de.auth.working : de.auth.saveProfile}</button>
+          </form>
+          <p className="okey-auth-message" role="alert">{error}</p>
+          <p className="okey-auth-success" role="status">{message}</p>
+        </section>
+      </div>
     </div>
   );
 }

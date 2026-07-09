@@ -55,10 +55,10 @@ describe('online shop purchase contracts', () => {
       'ITEM_NOT_FOUND',
       'ITEM_NOT_AVAILABLE',
       'ALREADY_OWNED',
-      'NOT_ENOUGH_COINS',
+      'INSUFFICIENT_FUNDS',
       'INVALID_REQUEST',
       'PURCHASE_CONFLICT',
-      'SERVER_ERROR',
+      'PURCHASE_FAILED',
     ]);
   });
 });

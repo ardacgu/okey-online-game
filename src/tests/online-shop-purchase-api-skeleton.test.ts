@@ -7,6 +7,8 @@ const mockCreateInMemoryShopPurchaseRepository = vi.hoisted(() => vi.fn());
 const mockGetIdentityFromRequest = vi.hoisted(() => vi.fn());
 const mockGetUser = vi.hoisted(() => vi.fn());
 const mockShouldUseSupabaseRepository = vi.hoisted(() => vi.fn());
+const mockCreateShopPurchaseRepositoryForRuntime = vi.hoisted(() => vi.fn());
+const mockPurchaseItem = vi.hoisted(() => vi.fn());
 
 vi.mock('@/online/shop/shop-purchase-in-memory-repository', () => ({
   createInMemoryShopPurchaseRepository: mockCreateInMemoryShopPurchaseRepository,
@@ -20,6 +22,10 @@ vi.mock('@/lib/supabase/server', () => ({
   createCookieSupabaseServerClient: mockCreateCookieSupabaseServerClient,
 }));
 
+vi.mock('@/online/shop/shop-purchase-repository-factory', () => ({
+  createShopPurchaseRepositoryForRuntime: mockCreateShopPurchaseRepositoryForRuntime,
+}));
+
 vi.mock('@/online/server/http', () => ({
   getIdentityFromRequest: mockGetIdentityFromRequest,
 }));
@@ -30,6 +36,8 @@ beforeEach(() => {
   vi.resetAllMocks();
   mockShouldUseSupabaseRepository.mockReturnValue(true);
   mockCreateCookieSupabaseServerClient.mockResolvedValue({ auth: { getUser: mockGetUser } });
+  mockCreateShopPurchaseRepositoryForRuntime.mockReturnValue({ purchaseItem: mockPurchaseItem });
+  mockPurchaseItem.mockResolvedValue({ ok: false, error: 'PURCHASE_FAILED' });
   mockGetIdentityFromRequest.mockRejectedValue(new Error('No session'));
   mockGetUser.mockResolvedValue({ data: { user: null }, error: null });
 });
@@ -42,7 +50,8 @@ describe('online shop purchase API skeleton', () => {
 
     expect(response.status).toBe(401);
     expect(await response.json()).toEqual({ ok: false, error: 'UNAUTHENTICATED' });
-    expect(mockCreateCookieSupabaseServerClient).not.toHaveBeenCalled();
+    expect(mockCreateCookieSupabaseServerClient).toHaveBeenCalledOnce();
+    expect(mockPurchaseItem).not.toHaveBeenCalled();
     expect(mockCreateInMemoryShopPurchaseRepository).not.toHaveBeenCalled();
   });
 
@@ -66,19 +75,32 @@ describe('online shop purchase API skeleton', () => {
     expect(mockCreateInMemoryShopPurchaseRepository).not.toHaveBeenCalled();
   });
 
-  it('returns the disabled SERVER_ERROR response for a real authenticated user', async () => {
+  it('returns an updated shop model for a real authenticated user', async () => {
     mockGetIdentityFromRequest.mockResolvedValue({ playerId: 'user-1', displayName: 'Ada' });
     mockGetUser.mockResolvedValue({
       data: { user: { id: 'user-1', is_anonymous: false } },
       error: null,
     });
+    const shop = {
+      coinBalance: 0,
+      items: [],
+      selectedAvatarId: 'avatar-simit',
+      selectedFrameId: 'frame-wood',
+      selectedTableDesignId: 'table-classic',
+    };
+    mockPurchaseItem.mockResolvedValue({ ok: true, shop });
 
     const response = await purchaseRoute.POST(
       jsonRequest({ itemId: 'avatar-lahmacun', requestId: 'request-123' }),
     );
 
-    expect(response.status).toBe(501);
-    expect(await response.json()).toEqual({ ok: false, error: 'SERVER_ERROR' });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true, shop });
+    expect(mockPurchaseItem).toHaveBeenCalledWith({
+      userId: 'user-1',
+      itemId: 'avatar-lahmacun',
+      requestId: 'request-123',
+    });
     expect(mockCreateInMemoryShopPurchaseRepository).not.toHaveBeenCalled();
   });
 
@@ -132,7 +154,7 @@ describe('online shop purchase API skeleton', () => {
     expect('DELETE' in purchaseRoute).toBe(false);
   });
 
-  it('keeps purchase persistence disabled and the GET shop route unchanged', () => {
+  it('activates only the reviewed Supabase purchase path', () => {
     const routeSource = readFileSync(
       join(process.cwd(), 'src/app/api/online/shop/purchase/route.ts'),
       'utf8',
@@ -146,8 +168,6 @@ describe('online shop purchase API skeleton', () => {
     expect(routeSource).toContain('createCookieSupabaseServerClient');
     expect(routeSource).toContain('createShopPurchaseRepositoryForRuntime');
     expect(routeSource).not.toContain('shop-purchase-in-memory-repository');
-    expect(routeSource).not.toContain('shop-purchase-supabase-repository');
-    expect(routeSource).not.toContain('shop-purchase-rpc-invoker');
     expect(routeSource).not.toContain('.from(');
     expect(routeSource).not.toContain('coinBalance');
     expect(routeSource).not.toContain('getIdentityFromRequest');

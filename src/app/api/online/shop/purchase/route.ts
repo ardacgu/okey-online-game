@@ -12,8 +12,9 @@ import { handleShopPurchase } from '@/online/shop/shop-purchase-use-case';
 
 export async function POST(request: Request): Promise<Response> {
   const body = await readRequestBody(request);
+  const supabase = shouldUseSupabaseRepository() ? await createCookieSupabaseServerClient() : null;
   const existingIdentity = await resolveExistingIdentityForShopPurchaseFromProjectUser(request, {
-    getUserSnapshot: getPurchaseSupabaseUserSnapshot,
+    getUserSnapshot: async () => getPurchaseSupabaseUserSnapshot(supabase),
   });
   const serverIdentity = mapExistingIdentityToShopPurchaseServerIdentity(existingIdentity);
   const sessionSnapshot = mapServerIdentityToPurchaseSessionSnapshot(serverIdentity);
@@ -22,18 +23,19 @@ export async function POST(request: Request): Promise<Response> {
   const result = await handleShopPurchase({
     requestBody: body,
     authInput,
-    repository: createShopPurchaseRepositoryForRuntime(),
+    repository: createShopPurchaseRepositoryForRuntime(supabase),
   });
 
   return Response.json(result, { status: statusForPurchaseResult(result) });
 }
 
-async function getPurchaseSupabaseUserSnapshot(): Promise<ShopPurchaseSupabaseUserSnapshot> {
-  if (!shouldUseSupabaseRepository()) {
+async function getPurchaseSupabaseUserSnapshot(
+  supabase: Awaited<ReturnType<typeof createCookieSupabaseServerClient>> | null,
+): Promise<ShopPurchaseSupabaseUserSnapshot> {
+  if (!supabase) {
     return null;
   }
 
-  const supabase = await createCookieSupabaseServerClient();
   const { data, error } = await supabase.auth.getUser();
   const user = data.user;
 
@@ -57,7 +59,7 @@ async function readRequestBody(request: Request): Promise<unknown> {
 
 function statusForPurchaseResult(result: ShopPurchaseResult): number {
   if (result.ok) {
-    return 501;
+    return 200;
   }
 
   switch (result.error) {
@@ -67,7 +69,14 @@ function statusForPurchaseResult(result: ShopPurchaseResult): number {
       return 401;
     case 'GUEST_NOT_ALLOWED':
       return 403;
+    case 'ITEM_NOT_FOUND':
+      return 404;
+    case 'ITEM_NOT_AVAILABLE':
+    case 'ALREADY_OWNED':
+    case 'INSUFFICIENT_FUNDS':
+    case 'PURCHASE_CONFLICT':
+      return 409;
     default:
-      return 501;
+      return 500;
   }
 }

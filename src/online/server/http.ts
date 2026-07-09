@@ -108,6 +108,7 @@ export function errorJson(error: unknown, options: ErrorJsonOptions = {}): NextR
       error: {
         code: onlineError.code,
         message: onlineError.message,
+        ...(onlineError.retryAfterMs !== null ? { retryAfterMs: onlineError.retryAfterMs } : {}),
       },
       ...(includeDevelopmentDetails ? { developmentDetails: options.developmentDetails } : {}),
     },
@@ -128,6 +129,7 @@ function statusForError(code: OnlineGameError['code']): number {
       return 404;
     case 'VERSION_CONFLICT':
     case 'DUPLICATE_COMMAND':
+    case 'TIMER_NOT_DUE':
       return 409;
     default:
       return 400;

@@ -89,7 +89,7 @@ export function purchaseShopItemInMemory({
   }
 
   if (!canAffordShopItem(inventory, item)) {
-    return purchaseFailure(state, 'NOT_ENOUGH_COINS');
+    return purchaseFailure(state, 'INSUFFICIENT_FUNDS');
   }
 
   const nextInventory: ShopInventory = {

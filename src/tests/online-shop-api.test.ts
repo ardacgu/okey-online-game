@@ -1,39 +1,62 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { de } from '@/i18n/de';
 import type { ShopReadModel } from '@/online/shop/shop-read-model';
 
 const mockCreateCookieSupabaseServerClient = vi.hoisted(() => vi.fn());
+const mockGetSupabaseShopReadModel = vi.hoisted(() => vi.fn());
 
 vi.mock('@/lib/supabase/server', () => ({
   createCookieSupabaseServerClient: mockCreateCookieSupabaseServerClient,
 }));
 
+vi.mock('@/online/shop/shop-supabase-read-service', () => ({
+  getSupabaseShopReadModel: mockGetSupabaseShopReadModel,
+}));
+
 const shopRoute = await import('@/app/api/online/shop/route');
 
 describe('online shop read API', () => {
-  it('returns the local shop read model for guests and signed-in users', async () => {
-    const response = shopRoute.GET();
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockCreateCookieSupabaseServerClient.mockResolvedValue({ kind: 'cookie-client' });
+    mockGetSupabaseShopReadModel.mockResolvedValue(createReadModel());
+  });
+
+  it('returns the Supabase-backed shop read model', async () => {
+    const response = await shopRoute.GET();
     const readModel = (await response.json()) as ShopReadModel;
 
     expect(response.status).toBe(200);
     expect(readModel.coinBalance).toBe(0);
-    expect(readModel.items).toHaveLength(14);
-    expect(readModel.items.every((item) => item.available === false)).toBe(true);
-    expect(readModel.items.every((item) => item.owned === false)).toBe(true);
-    expect(readModel.items.every((item) => item.canBuy === false)).toBe(true);
-    expect(readModel.items.every((item) => item.canSelect === false)).toBe(true);
-    expect(readModel.items.every((item) => item.statusLabel === de.shop.unavailable)).toBe(true);
-    expect(readModel).toMatchObject({
-      selectedAvatarId: 'avatar-simit',
-      selectedFrameId: 'frame-wood',
-      selectedTableDesignId: 'table-classic',
-    });
+    expect(readModel.items).toEqual([
+      expect.objectContaining({
+        id: 'avatar-simit',
+        available: true,
+        statusLabel: de.shop.notPurchased,
+      }),
+      expect.objectContaining({
+        id: 'frame-wood',
+        available: false,
+        statusLabel: de.shop.unavailable,
+      }),
+    ]);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(mockCreateCookieSupabaseServerClient).toHaveBeenCalledOnce();
+    expect(mockGetSupabaseShopReadModel).toHaveBeenCalledWith({ kind: 'cookie-client' });
   });
 
-  it('does not access Supabase shop tables', () => {
-    shopRoute.GET();
+  it('returns a traceable server error without a static fallback', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockGetSupabaseShopReadModel.mockRejectedValue(new Error('database unavailable'));
 
-    expect(mockCreateCookieSupabaseServerClient).not.toHaveBeenCalled();
+    const response = await shopRoute.GET();
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({
+      ok: false,
+      error: 'SHOP_READ_FAILED',
+    });
+    expect(consoleError).toHaveBeenCalledWith('Online shop read failed.', 'database unavailable');
   });
 
   it('exports no write handlers', () => {
@@ -43,3 +66,40 @@ describe('online shop read API', () => {
     expect('DELETE' in shopRoute).toBe(false);
   });
 });
+
+function createReadModel(): ShopReadModel {
+  return {
+    coinBalance: 0,
+    selectedAvatarId: 'avatar-simit',
+    selectedFrameId: 'frame-wood',
+    selectedTableDesignId: 'table-classic',
+    items: [
+      {
+        id: 'avatar-simit',
+        name: 'Simit',
+        category: 'avatar',
+        rarity: 'wood',
+        price: 0,
+        available: true,
+        owned: false,
+        selected: false,
+        canBuy: true,
+        canSelect: false,
+        statusLabel: de.shop.notPurchased,
+      },
+      {
+        id: 'frame-wood',
+        name: 'Holz',
+        category: 'frame',
+        rarity: 'wood',
+        price: 0,
+        available: false,
+        owned: false,
+        selected: false,
+        canBuy: false,
+        canSelect: false,
+        statusLabel: de.shop.unavailable,
+      },
+    ],
+  };
+}

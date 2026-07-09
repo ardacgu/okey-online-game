@@ -65,7 +65,7 @@ describe('online shop in-memory purchase service', () => {
     const state = createState({ coinBalance: availableItem.price - 1 });
     const output = purchase({ state });
 
-    expect(output.result).toEqual({ ok: false, error: 'NOT_ENOUGH_COINS' });
+    expect(output.result).toEqual({ ok: false, error: 'INSUFFICIENT_FUNDS' });
     expect(output.state).toBe(state);
   });
 

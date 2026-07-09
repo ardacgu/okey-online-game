@@ -83,24 +83,24 @@ describe('online shop purchase RPC invoker', () => {
     new Error('RPC failed'),
     { code: 'PGRST000', message: 'Transport failed' },
     'transport-error',
-  ])('maps an RPC client error to SERVER_ERROR', async (error) => {
+  ])('maps an RPC client error to PURCHASE_FAILED', async (error) => {
     const invokePurchaseRpc = createShopPurchaseRpcInvoker({
       rpc: createRpcMock({ data: null, error }),
     });
 
     await expect(invokePurchaseRpc(params)).resolves.toEqual({
       ok: false,
-      error: 'SERVER_ERROR',
+      error: 'PURCHASE_FAILED',
     });
   });
 
-  it('maps an RPC client exception to SERVER_ERROR', async () => {
+  it('maps an RPC client exception to PURCHASE_FAILED', async () => {
     const rpc = vi.fn<ShopPurchaseRpcClient['rpc']>().mockRejectedValue(new Error('Offline'));
     const invokePurchaseRpc = createShopPurchaseRpcInvoker({ rpc });
 
     await expect(invokePurchaseRpc(params)).resolves.toEqual({
       ok: false,
-      error: 'SERVER_ERROR',
+      error: 'PURCHASE_FAILED',
     });
   });
 

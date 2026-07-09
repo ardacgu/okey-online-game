@@ -623,6 +623,26 @@ describe('online turn timers', () => {
     expect(botView.turnTimer?.kind).toBe('bot');
   }, 20_000);
 
+  it('reports only the remaining server time when an online timer command arrives early', async () => {
+    const { service, setNow, game } = await createHostBotGame();
+    const tile = privateHand(game, 'p1')[0];
+    const afterHuman = await service.submitGameCommand(command(game, 'discardTile', 'cmd-bot-early-ready', tile.id), players[0]);
+    const botReady = afterHuman.game as PlayerGameViewResponse;
+    const deadlineAt = botReady.turnTimer?.deadlineAt ?? 0;
+    const earlyCommand = timerCommand(botReady, 'botTurn', 'cmd-bot-early');
+
+    setNow(deadlineAt - 40);
+    await expect(service.submitTurnTimerCommand(earlyCommand, players[0])).rejects.toMatchObject({
+      code: 'TIMER_NOT_DUE',
+      retryAfterMs: 40,
+    });
+
+    setNow(deadlineAt);
+    const applied = await service.submitTurnTimerCommand({ ...earlyCommand, commandId: 'cmd-bot-after-deadline' }, players[0]);
+
+    expect(applied.game?.version).toBe(botReady.version + 1);
+  }, 20_000);
+
   it('does not apply duplicate online bot timer commands twice', async () => {
     const { service, setNow, game } = await createHostBotGame();
     const tile = privateHand(game, 'p1')[0];

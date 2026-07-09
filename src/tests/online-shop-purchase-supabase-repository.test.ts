@@ -63,10 +63,10 @@ describe('online shop purchase Supabase repository', () => {
     'ITEM_NOT_FOUND',
     'ITEM_NOT_AVAILABLE',
     'ALREADY_OWNED',
-    'NOT_ENOUGH_COINS',
+    'INSUFFICIENT_FUNDS',
     'PURCHASE_CONFLICT',
     'INVALID_REQUEST',
-    'SERVER_ERROR',
+    'PURCHASE_FAILED',
   ] as const)('maps the planned SQL %s error', async (error) => {
     const loadShopReadModel = vi.fn<ShopPurchaseReadModelLoader>();
     const repository = createRepository(
@@ -79,7 +79,7 @@ describe('online shop purchase Supabase repository', () => {
   });
 
   it.each(['UNKNOWN_RPC_ERROR', null, undefined])(
-    'maps an unknown SQL error to SERVER_ERROR',
+    'maps an unknown SQL error to PURCHASE_FAILED',
     async (error) => {
       const repository = createRepository(
         vi.fn<ShopPurchaseRpcInvoker>().mockResolvedValue({ ok: false, error }),
@@ -87,7 +87,7 @@ describe('online shop purchase Supabase repository', () => {
 
       await expect(repository.purchaseItem(input)).resolves.toEqual({
         ok: false,
-        error: 'SERVER_ERROR',
+        error: 'PURCHASE_FAILED',
       });
     },
   );
@@ -101,7 +101,7 @@ describe('online shop purchase Supabase repository', () => {
     { ...rpcSuccess, requestId: 'different-request' },
     { ...rpcSuccess, coinBalance: -1 },
     { ...rpcSuccess, ownedItemIds: [null] },
-  ])('maps a missing or invalid RPC result to SERVER_ERROR', async (result) => {
+  ])('maps a missing or invalid RPC result to PURCHASE_FAILED', async (result) => {
     const loadShopReadModel = vi.fn<ShopPurchaseReadModelLoader>();
     const repository = createRepository(
       vi.fn<ShopPurchaseRpcInvoker>().mockResolvedValue(result),
@@ -110,23 +110,23 @@ describe('online shop purchase Supabase repository', () => {
 
     await expect(repository.purchaseItem(input)).resolves.toEqual({
       ok: false,
-      error: 'SERVER_ERROR',
+      error: 'PURCHASE_FAILED',
     });
     expect(loadShopReadModel).not.toHaveBeenCalled();
   });
 
-  it('maps an invoker exception to SERVER_ERROR', async () => {
+  it('maps an invoker exception to PURCHASE_FAILED', async () => {
     const repository = createRepository(
       vi.fn<ShopPurchaseRpcInvoker>().mockRejectedValue(new Error('RPC unavailable')),
     );
 
     await expect(repository.purchaseItem(input)).resolves.toEqual({
       ok: false,
-      error: 'SERVER_ERROR',
+      error: 'PURCHASE_FAILED',
     });
   });
 
-  it('maps a post-purchase read exception to SERVER_ERROR', async () => {
+  it('maps a post-purchase read exception to PURCHASE_FAILED', async () => {
     const repository = createRepository(
       vi.fn<ShopPurchaseRpcInvoker>().mockResolvedValue(rpcSuccess),
       vi.fn<ShopPurchaseReadModelLoader>().mockRejectedValue(new Error('Read unavailable')),
@@ -134,7 +134,7 @@ describe('online shop purchase Supabase repository', () => {
 
     await expect(repository.purchaseItem(input)).resolves.toEqual({
       ok: false,
-      error: 'SERVER_ERROR',
+      error: 'PURCHASE_FAILED',
     });
   });
 

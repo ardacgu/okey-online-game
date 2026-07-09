@@ -7,6 +7,7 @@ import { getOkeyLabel } from '@/lib/tile-format';
 import { de } from '@/i18n/de';
 import { getRelativeTablePositions } from '@/game-engine';
 import { MobileGameTable } from './MobileGameTable';
+import type { PublicShopSelectionView } from '@/online/domain/types';
 
 export type GameTableProps = Readonly<{
   state: GameState;
@@ -31,6 +32,7 @@ export type GameTableProps = Readonly<{
   activeDropTarget: TableDropTarget;
   mobileLandscapeMode?: boolean;
   localLeftOpponentDiscardAlignment?: boolean;
+  playerShopSelections?: Readonly<Record<string, PublicShopSelectionView | null>>;
 }>;
 
 export function GameTable({
@@ -56,6 +58,7 @@ export function GameTable({
   activeDropTarget = { type: 'none' },
   mobileLandscapeMode = false,
   localLeftOpponentDiscardAlignment = false,
+  playerShopSelections = {},
 }: GameTableProps) {
   if (mobileLandscapeMode) {
     return (
@@ -80,6 +83,7 @@ export function GameTable({
         onStartDrawDrag={onStartDrawDrag}
         onStartDiscardDrag={onStartDiscardDrag}
         activeDropTarget={activeDropTarget}
+        playerShopSelections={playerShopSelections}
       />
     );
   }
@@ -92,6 +96,7 @@ export function GameTable({
         'okey-table-shell w-full min-w-0 max-w-full overflow-hidden p-3 sm:p-5',
         localLeftOpponentDiscardAlignment ? 'okey-local-left-opponent-discard-alignment' : '',
       ].join(' ')}
+      data-table-design={playerShopSelections[humanPlayer.id]?.activeTable}
     >
       <div className="okey-table-grid">
         <div className="okey-table-area-top">
@@ -110,6 +115,7 @@ export function GameTable({
             discardInteractive={canTakeDiscard && topPlayer.id === previousPlayerId}
             onTakeDiscard={onTakeDiscard}
             onStartDiscardDrag={onStartDiscardDrag}
+            publicShopSelection={playerShopSelections[topPlayer.id]}
           />
         </div>
 
@@ -129,6 +135,7 @@ export function GameTable({
             discardInteractive={canTakeDiscard && leftPlayer.id === previousPlayerId}
             onTakeDiscard={onTakeDiscard}
             onStartDiscardDrag={onStartDiscardDrag}
+            publicShopSelection={playerShopSelections[leftPlayer.id]}
           />
         </div>
 
@@ -182,6 +189,7 @@ export function GameTable({
             discardInteractive={canTakeDiscard && rightPlayer.id === previousPlayerId}
             onTakeDiscard={onTakeDiscard}
             onStartDiscardDrag={onStartDiscardDrag}
+            publicShopSelection={playerShopSelections[rightPlayer.id]}
           />
         </div>
 
@@ -201,6 +209,7 @@ export function GameTable({
             discardDropTarget={activeDropTarget.type === 'discard'}
             onTakeDiscard={onTakeDiscard}
             onStartDiscardDrag={onStartDiscardDrag}
+            publicShopSelection={playerShopSelections[humanPlayer.id]}
           />
         </div>
 

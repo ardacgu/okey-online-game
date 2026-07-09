@@ -46,10 +46,10 @@ const mappedRpcErrorCodes = new Set<ShopPurchaseErrorCode>([
   'ITEM_NOT_FOUND',
   'ITEM_NOT_AVAILABLE',
   'ALREADY_OWNED',
-  'NOT_ENOUGH_COINS',
+  'INSUFFICIENT_FUNDS',
   'PURCHASE_CONFLICT',
   'INVALID_REQUEST',
-  'SERVER_ERROR',
+  'PURCHASE_FAILED',
 ]);
 
 /**
@@ -60,7 +60,7 @@ const mappedRpcErrorCodes = new Set<ShopPurchaseErrorCode>([
  *
  * The planned RPC returns a raw atomic purchase result, not ShopReadModel.
  * After a validated success, the injected loader must fetch a fresh sanitized
- * read model. A failed read returns SERVER_ERROR; retrying the same request is
+ * read model. A failed read returns PURCHASE_FAILED; retrying the same request is
  * safe only because the RPC contract is idempotent.
  */
 export function createSupabaseShopPurchaseRepository({
@@ -90,9 +90,9 @@ export function createSupabaseShopPurchaseRepository({
           return { ok: false, error: mapShopPurchaseRpcError(result.error) };
         }
 
-        return { ok: false, error: 'SERVER_ERROR' };
+        return { ok: false, error: 'PURCHASE_FAILED' };
       } catch {
-        return { ok: false, error: 'SERVER_ERROR' };
+        return { ok: false, error: 'PURCHASE_FAILED' };
       }
     },
   };
@@ -128,7 +128,7 @@ function isNonNegativeInteger(value: unknown): value is number {
 export function mapShopPurchaseRpcError(error: unknown): ShopPurchaseErrorCode {
   return typeof error === 'string' && mappedRpcErrorCodes.has(error as ShopPurchaseErrorCode)
     ? (error as ShopPurchaseErrorCode)
-    : 'SERVER_ERROR';
+    : 'PURCHASE_FAILED';
 }
 
 function normalizePurchaseRpcParams(

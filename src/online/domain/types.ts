@@ -26,6 +26,17 @@ export type RoomMember = Readonly<{
   botDifficulty?: BotDifficulty;
 }>;
 
+export type PublicShopSelectionView = Readonly<{
+  activeAvatar: string;
+  activeFrame: string;
+  activeTable: string;
+}>;
+
+export type RoomMemberView = RoomMember &
+  Readonly<{
+    publicShopSelection?: PublicShopSelectionView | null;
+  }>;
+
 export type RoomSeat = Readonly<{
   seatIndex: 0 | 1 | 2 | 3;
   memberId: string | null;
@@ -108,6 +119,7 @@ export type PublicPlayerView = Readonly<{
   connected: boolean;
   isHost: boolean;
   botDifficulty: BotDifficulty | null;
+  publicShopSelection?: PublicShopSelectionView | null;
 }>;
 
 export type PrivatePlayerView = PublicPlayerView &
@@ -156,8 +168,8 @@ export type RoomView = Readonly<{
   status: RoomStatus;
   hostMemberId: string | null;
   ownMemberId: string | null;
-  seats: readonly (RoomSeat & { member: RoomMember | null })[];
-  members: readonly RoomMember[];
+  seats: readonly (RoomSeat & { member: RoomMemberView | null })[];
+  members: readonly RoomMemberView[];
   gameId: string | null;
   updatedAt: number;
 }>;
@@ -196,6 +208,7 @@ export type PlayerGameViewResponse = PublicGameView &
     selfPlayerId: string;
     takeableDiscard: TakeableDiscardView;
     players: readonly PlayerGameView[];
+    winRewardCoins?: number | null;
   }>;
 
 export type OnlineErrorResponse = Readonly<{
@@ -203,6 +216,7 @@ export type OnlineErrorResponse = Readonly<{
   error: Readonly<{
     code: OnlineErrorCode;
     message: string;
+    retryAfterMs?: number;
   }>;
   room?: RoomView | null;
   game?: PlayerGameViewResponse | PublicGameView | null;

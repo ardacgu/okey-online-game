@@ -12,6 +12,7 @@ export type OnlineErrorCode =
   | 'GAME_ALREADY_FINISHED'
   | 'NOT_ACTIVE_PLAYER'
   | 'INVALID_GAME_PHASE'
+  | 'TIMER_NOT_DUE'
   | 'VERSION_CONFLICT'
   | 'DUPLICATE_COMMAND'
   | 'INVALID_COMMAND'
@@ -23,6 +24,7 @@ export class OnlineGameError extends Error {
   constructor(
     public readonly code: OnlineErrorCode,
     message: string,
+    public readonly retryAfterMs: number | null = null,
   ) {
     super(message);
     this.name = 'OnlineGameError';

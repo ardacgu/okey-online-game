@@ -7,11 +7,18 @@ import {
 } from '@/components/auth/OnlineCurrencyBadge';
 
 describe('online currency badge', () => {
-  it('renders a static zero balance without profile or persistence data', () => {
+  it('keeps zero as the safe fallback balance', () => {
     const markup = renderToStaticMarkup(createElement(OnlineCurrencyBadge));
 
     expect(defaultOnlineCurrencyBalance).toBe(0);
     expect(markup).toContain('data-currency-balance="0"');
     expect(markup).toContain('0 Münzen');
+  });
+
+  it('renders a current server-provided wallet balance', () => {
+    const markup = renderToStaticMarkup(createElement(OnlineCurrencyBadge, { balance: 375 }));
+
+    expect(markup).toContain('data-currency-balance="375"');
+    expect(markup).toContain('375 Münzen');
   });
 });

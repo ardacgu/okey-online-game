@@ -69,7 +69,7 @@ describe('online shop purchase use case', () => {
   });
 
   it('returns a structured repository failure unchanged', async () => {
-    const repositoryFailure = { ok: false, error: 'NOT_ENOUGH_COINS' } as const;
+    const repositoryFailure = { ok: false, error: 'INSUFFICIENT_FUNDS' } as const;
     const repository = createRepository(repositoryFailure);
     const result = await handleShopPurchase({
       requestBody: validRequest,
@@ -93,7 +93,7 @@ describe('online shop purchase use case', () => {
   });
 });
 
-function createRepository(result: ShopPurchaseRepositoryResult = { ok: false, error: 'SERVER_ERROR' }) {
+function createRepository(result: ShopPurchaseRepositoryResult = { ok: false, error: 'PURCHASE_FAILED' }) {
   return {
     purchaseItem: vi.fn<ShopPurchaseRepository['purchaseItem']>().mockResolvedValue(result),
   } satisfies ShopPurchaseRepository;

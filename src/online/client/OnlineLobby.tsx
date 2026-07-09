@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import {
   ensureOnlineIdentity,
   onlineAuthHeaders,
@@ -145,63 +146,67 @@ export function OnlineLobby() {
   }
 
   return (
-    <main className="okey-page">
-      <section className="okey-page-shell okey-online-lobby-shell grid min-h-screen content-center gap-6 md:grid-cols-[minmax(0,1fr)_400px] md:items-center">
-        <div className="okey-glass-card rounded-[1.5rem] p-5 sm:p-7">
-          <p className="okey-eyebrow">Lokaler Online-Prototyp</p>
-          <h1 className="mt-3 text-5xl font-black tracking-tight text-[#23180f] sm:text-6xl">Okey Online</h1>
-          <p className="mt-4 max-w-2xl text-base leading-7 text-[#5f452e]">
-            Erstelle einen Raum, lade Mitspieler ein oder fuelle freie Plaetze mit Bots. Der Look bleibt derselbe
-            wie im lokalen Spiel.
-          </p>
-          <OnlineShopPreview />
-        </div>
-        <div className="okey-card rounded-[1.25rem] p-5">
-          <label className="block text-sm font-black text-[#3b2415]" htmlFor="displayName">
-            Anzeigename
-          </label>
-          <input
-            id="displayName"
-            className="okey-input mt-2 w-full px-3 py-3 text-base"
-            maxLength={24}
-            value={displayName}
-            onChange={(event) => {
-              displayNameDirtyRef.current = true;
-              setDisplayName(event.target.value);
-            }}
-          />
-          <button
-            className="okey-button mt-4 w-full px-4 py-3 text-sm"
-            disabled={busy}
-            onClick={createRoom}
-          >
-            {pendingAction === 'create' ? 'Raum wird erstellt ...' : 'Raum erstellen'}
-          </button>
-          <div className="mt-5 rounded-2xl border border-[#7a4b25]/12 bg-[#fff8ea]/45 p-3">
-            <label className="block text-sm font-black text-[#3b2415]" htmlFor="roomCode">
-              Raumcode
-            </label>
-            <input
-              id="roomCode"
-              className="okey-input mt-2 w-full px-3 py-3 text-center text-lg font-black uppercase tracking-wide"
-              maxLength={8}
-              value={roomCode}
-              onChange={(event) => setRoomCode(event.target.value)}
-            />
-            <button
-              className="okey-button-secondary mt-3 w-full px-4 py-3 text-sm"
-              disabled={busy}
-              onClick={joinRoom}
-            >
-            {pendingAction === 'join' ? 'Beitreten ...' : 'Raum beitreten'}
-            </button>
+    <main className="okey-page okey-online-page">
+      <Link className="okey-online-back-button" href="/">← Zurück zur Startseite</Link>
+      <section className="okey-page-shell okey-online-lobby-shell">
+        <div className="okey-online-lobby-grid">
+          <div className="okey-online-hero-panel">
+            <p className="okey-eyebrow">Okey Online</p>
+            <h1>Gemeinsam spielen.<br />Runden gewinnen.</h1>
+            <p className="okey-online-hero-copy">
+              Erstelle Räume, spiele mit Freunden oder Bots und sammle Münzen für deinen Avatar.
+            </p>
+            <div className="okey-online-feature-row" aria-label="Online-Funktionen">
+              <span><strong>4</strong> Plätze</span>
+              <span><strong>Live</strong> Räume</span>
+              <span><strong>+ Coins</strong> für Siege</span>
+            </div>
+            <OnlineShopPreview />
           </div>
-          <p className="mt-3 min-h-5 text-sm font-semibold text-[#b9312d]" aria-live="polite">
-            {message}
-          </p>
-          <p className="min-h-5 text-xs font-medium text-[#7a5a2e]" aria-live="polite">
-            {profileNotice}
-          </p>
+          <div className="okey-online-room-panel">
+            <div className="okey-online-room-panel-heading">
+              <p className="okey-eyebrow">Deine Runde</p>
+              <h2>Spielraum öffnen</h2>
+              <p>Name wählen, Raum starten oder mit Code beitreten.</p>
+            </div>
+            <div className="okey-online-field-group">
+              <label htmlFor="displayName">Anzeigename</label>
+              <input
+                id="displayName"
+                className="okey-input w-full px-4 py-3 text-base"
+                maxLength={24}
+                value={displayName}
+                onChange={(event) => {
+                  displayNameDirtyRef.current = true;
+                  setDisplayName(event.target.value);
+                }}
+              />
+            </div>
+            <section className="okey-online-action-card okey-online-action-create" aria-labelledby="create-room-title">
+              <div><span>01</span><h3 id="create-room-title">Neuen Raum erstellen</h3></div>
+              <button className="okey-button w-full px-4 py-3 text-sm" disabled={busy} onClick={createRoom}>
+                {pendingAction === 'create' ? 'Raum wird erstellt ...' : 'Raum erstellen'}
+              </button>
+            </section>
+            <div className="okey-online-divider"><span>oder</span></div>
+            <section className="okey-online-action-card" aria-labelledby="join-room-title">
+              <div><span>02</span><h3 id="join-room-title">Bestehendem Raum beitreten</h3></div>
+              <label className="sr-only" htmlFor="roomCode">Raumcode</label>
+              <input
+                id="roomCode"
+                className="okey-input w-full px-3 py-3 text-center text-lg font-black uppercase tracking-[0.16em]"
+                maxLength={8}
+                placeholder="RAUMCODE"
+                value={roomCode}
+                onChange={(event) => setRoomCode(event.target.value)}
+              />
+              <button className="okey-button-secondary w-full px-4 py-3 text-sm" disabled={busy} onClick={joinRoom}>
+                {pendingAction === 'join' ? 'Beitreten ...' : 'Raum beitreten'}
+              </button>
+            </section>
+            <p className="mt-2 min-h-5 text-sm font-semibold text-[#b9312d]" aria-live="polite">{message}</p>
+            <p className="min-h-5 text-xs font-medium text-[#7a5a2e]" aria-live="polite">{profileNotice}</p>
+          </div>
         </div>
       </section>
     </main>

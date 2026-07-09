@@ -37,12 +37,12 @@ export function createShopPurchaseRpcInvoker(
       const response = await client.rpc(shopPurchaseRpcFunctionName, rpcParams);
 
       if (response.error !== null && response.error !== undefined) {
-        return { ok: false, error: 'SERVER_ERROR' };
+        return { ok: false, error: 'PURCHASE_FAILED' };
       }
 
       return response.data;
     } catch {
-      return { ok: false, error: 'SERVER_ERROR' };
+      return { ok: false, error: 'PURCHASE_FAILED' };
     }
   };
 }
