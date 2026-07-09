@@ -155,6 +155,81 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      admin_coin_adjustments: {
+        Row: {
+          id: string;
+          admin_user_id: string;
+          target_user_id: string;
+          amount_delta: number;
+          balance_before: number;
+          balance_after: number;
+          reason: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          admin_user_id: string;
+          target_user_id: string;
+          amount_delta: number;
+          balance_before: number;
+          balance_after: number;
+          reason: string;
+          created_at?: string;
+        };
+        Update: never;
+        Relationships: [];
+      };
+      admin_user_bans: {
+        Row: {
+          id: string;
+          target_user_id: string;
+          admin_user_id: string;
+          reason: string;
+          banned_until: string | null;
+          is_permanent: boolean;
+          revoked_at: string | null;
+          revoked_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          target_user_id: string;
+          admin_user_id: string;
+          reason: string;
+          banned_until?: string | null;
+          is_permanent?: boolean;
+          revoked_at?: string | null;
+          revoked_by?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          revoked_at?: string | null;
+          revoked_by?: string | null;
+        };
+        Relationships: [];
+      };
+      admin_user_ban_audit: {
+        Row: {
+          id: string;
+          admin_user_id: string;
+          target_user_id: string;
+          action: string;
+          banned_until: string | null;
+          reason: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          admin_user_id: string;
+          target_user_id: string;
+          action: string;
+          banned_until?: string | null;
+          reason: string;
+          created_at?: string;
+        };
+        Update: never;
+        Relationships: [];
+      };
       online_rooms: {
         Row: {
           room_id: string;
@@ -374,6 +449,33 @@ export type Database = {
         Args: {
           p_user_id: string;
           p_item_id: string;
+        };
+        Returns: Json;
+      };
+      admin_adjust_shop_coins: {
+        Args: {
+          p_admin_user_id: string;
+          p_target_user_id: string;
+          p_amount_delta: number;
+          p_reason: string;
+        };
+        Returns: Json;
+      };
+      admin_ban_user: {
+        Args: {
+          p_admin_user_id: string;
+          p_target_user_id: string;
+          p_banned_until: string | null;
+          p_is_permanent: boolean;
+          p_reason: string;
+        };
+        Returns: Json;
+      };
+      admin_unban_user: {
+        Args: {
+          p_admin_user_id: string;
+          p_target_user_id: string;
+          p_reason: string;
         };
         Returns: Json;
       };

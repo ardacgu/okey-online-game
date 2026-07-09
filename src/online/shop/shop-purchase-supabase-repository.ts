@@ -42,6 +42,7 @@ export type SupabaseShopPurchaseRepositoryOptions = Readonly<{
 
 const mappedRpcErrorCodes = new Set<ShopPurchaseErrorCode>([
   'UNAUTHENTICATED',
+  'ACCOUNT_BANNED',
   'GUEST_NOT_ALLOWED',
   'ITEM_NOT_FOUND',
   'ITEM_NOT_AVAILABLE',

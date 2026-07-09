@@ -2,7 +2,7 @@ import { shouldUseSupabaseRepository } from '@/lib/supabase/config';
 import { createCookieSupabaseServerClient } from '@/lib/supabase/server';
 import { generateGuestDisplayName } from '@/online/domain/online-display-name';
 import { issueDevelopmentIdentity } from '@/online/server/dev-identity';
-import { errorJson, okJson, readJson } from '@/online/server/http';
+import { assertSupabaseUserIsAllowed, errorJson, okJson, readJson } from '@/online/server/http';
 import { assertRecord, parseDisplayNameOrDefault } from '@/online/server/validation';
 
 export async function POST(request: Request) {
@@ -30,7 +30,11 @@ export async function POST(request: Request) {
         });
         throw new Error(error.message || 'Anonyme Anmeldung fehlgeschlagen.');
       }
-    } else if (existing.user.is_anonymous && !hasUsableDisplayName(existing.user.user_metadata)) {
+    } else {
+      await assertSupabaseUserIsAllowed(existing.user.id);
+    }
+
+    if (existing.user?.is_anonymous && !hasUsableDisplayName(existing.user.user_metadata)) {
       const { error } = await supabase.auth.updateUser({ data: { display_name: displayName } });
 
       if (error) {

@@ -59,6 +59,7 @@ describe('online shop purchase Supabase repository', () => {
 
   it.each([
     'UNAUTHENTICATED',
+    'ACCOUNT_BANNED',
     'GUEST_NOT_ALLOWED',
     'ITEM_NOT_FOUND',
     'ITEM_NOT_AVAILABLE',

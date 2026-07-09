@@ -1,4 +1,5 @@
 import type { OnlinePlayerIdentity } from '../domain/types';
+import { isOnlineGameError } from '../domain/errors';
 import type { ShopPurchaseExistingIdentitySnapshot } from './shop-purchase-identity-adapter';
 
 export type ResolvedShopPurchaseOnlineIdentity = Readonly<{
@@ -24,7 +25,11 @@ export async function resolveExistingIdentityForShopPurchase(
 
   try {
     resolvedIdentity = await getIdentity();
-  } catch {
+  } catch (error) {
+    if (isOnlineGameError(error) && error.code === 'ACCOUNT_BANNED') {
+      throw error;
+    }
+
     return null;
   }
 

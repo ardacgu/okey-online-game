@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockShouldUseSupabaseRepository = vi.hoisted(() => vi.fn());
 const mockCreateCookieSupabaseServerClient = vi.hoisted(() => vi.fn());
+const mockAssertUserIsNotBanned = vi.hoisted(() => vi.fn());
 
 vi.mock('@/lib/supabase/config', () => ({
   shouldUseSupabaseRepository: mockShouldUseSupabaseRepository,
@@ -11,12 +12,24 @@ vi.mock('@/lib/supabase/server', () => ({
   createCookieSupabaseServerClient: mockCreateCookieSupabaseServerClient,
 }));
 
+vi.mock('@/admin/server/admin-ban-service', async () => {
+  const actual = await vi.importActual<typeof import('@/admin/server/admin-ban-service')>(
+    '@/admin/server/admin-ban-service',
+  );
+
+  return {
+    ...actual,
+    assertUserIsNotBanned: mockAssertUserIsNotBanned,
+  };
+});
+
 const { getIdentityFromRequest } = await import('@/online/server/http');
 
 beforeEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
   mockShouldUseSupabaseRepository.mockReturnValue(true);
+  mockAssertUserIsNotBanned.mockResolvedValue(undefined);
 });
 
 describe('online request identity', () => {

@@ -12,6 +12,10 @@ export function formatOnlineErrorMessage(error: unknown, context: OnlineErrorCon
     return 'Gast-Anmeldung ist in der lokalen Supabase-Konfiguration deaktiviert. Aktiviere Anonymous Sign-ins und starte Supabase lokal neu.';
   }
 
+  if (/account_banned|gesperrt/.test(normalized)) {
+    return formatAccountBanMessage(message);
+  }
+
   if (/bitte melde dich anonym an|unauthorized/.test(normalized)) {
     return 'Gast-Anmeldung fehlt. Bitte starte den Gastmodus erneut und prüfe die lokale Supabase-Auth-Konfiguration.';
   }
@@ -45,6 +49,26 @@ export function formatOnlineErrorMessage(error: unknown, context: OnlineErrorCon
   }
 
   return fallbackMessage(context);
+}
+
+export function formatAccountBanMessage(message: string): string {
+  const trimmedMessage = message.trim();
+
+  if (!trimmedMessage || trimmedMessage === 'ACCOUNT_BANNED') {
+    return 'Sie sind dauerhaft gesperrt.';
+  }
+
+  const legacyUntilMatch = trimmedMessage.match(/gesperrt bis\s+(.+?)\.?$/i);
+
+  if (legacyUntilMatch?.[1]) {
+    return `Sie sind bis zum ${legacyUntilMatch[1]} gesperrt.`;
+  }
+
+  if (/dein konto ist gesperrt/i.test(trimmedMessage)) {
+    return trimmedMessage.replace(/dein konto ist gesperrt/i, 'Sie sind dauerhaft gesperrt');
+  }
+
+  return trimmedMessage;
 }
 
 function fallbackMessage(context: OnlineErrorContext): string {

@@ -30,4 +30,27 @@ describe('online user-facing error messages', () => {
       'Gast-Anmeldung ist in der lokalen Supabase-Konfiguration deaktiviert. Aktiviere Anonymous Sign-ins und starte Supabase lokal neu.',
     );
   });
+
+  it('shows a clear permanent ban message while creating or joining rooms', () => {
+    const message = 'Sie sind dauerhaft gesperrt. Grund: Wiederholter Regelverstoß';
+
+    expect(formatOnlineErrorMessage(new Error(message), 'roomCreate')).toBe(message);
+    expect(formatOnlineErrorMessage(new Error(message), 'roomJoin')).toBe(message);
+  });
+
+  it('shows a clear temporary ban message with date and reason', () => {
+    const message = 'Sie sind bis zum 11.7.2026, 10:00:00 gesperrt. Grund: Test';
+
+    expect(formatOnlineErrorMessage(new Error(message), 'roomCreate')).toBe(message);
+    expect(formatOnlineErrorMessage(new Error(message), 'roomJoin')).toBe(message);
+  });
+
+  it('keeps normal room fallbacks unchanged', () => {
+    expect(formatOnlineErrorMessage(new Error('Unbekannter Serverfehler'), 'roomCreate')).toBe(
+      'Raum konnte nicht erstellt werden. Bitte versuche es gleich nochmal.',
+    );
+    expect(formatOnlineErrorMessage(new Error('Unbekannter Serverfehler'), 'roomJoin')).toBe(
+      'Raum konnte nicht betreten werden. Bitte versuche es gleich nochmal.',
+    );
+  });
 });

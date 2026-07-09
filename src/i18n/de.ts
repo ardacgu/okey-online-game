@@ -141,6 +141,7 @@ export const de = {
     winReward: (amount: number) => `+${amount} Münzen erhalten`,
     actionErrors: {
       UNAUTHENTICATED: 'Bitte melde dich an, um den Shop zu verwenden.',
+      ACCOUNT_BANNED: 'Dein Konto ist gesperrt.',
       GUEST_NOT_ALLOWED: 'Gastkonten können keine Shop-Items kaufen oder ausrüsten.',
       ITEM_NOT_FOUND: 'Dieses Shop-Item wurde nicht gefunden.',
       ITEM_NOT_AVAILABLE: 'Dieses Shop-Item ist noch nicht verfügbar.',

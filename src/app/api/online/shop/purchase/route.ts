@@ -1,5 +1,6 @@
 import { shouldUseSupabaseRepository } from '@/lib/supabase/config';
 import { createCookieSupabaseServerClient } from '@/lib/supabase/server';
+import { isOnlineGameError } from '@/online/domain/errors';
 import type { ShopPurchaseSupabaseUserSnapshot } from '@/online/shop/shop-purchase-anonymous-status';
 import type { ShopPurchaseResult } from '@/online/shop/shop-purchase-contracts';
 import { mapExistingIdentityToShopPurchaseServerIdentity } from '@/online/shop/shop-purchase-identity-adapter';
@@ -11,22 +12,30 @@ import { resolveShopPurchaseSessionFromSnapshot } from '@/online/shop/shop-purch
 import { handleShopPurchase } from '@/online/shop/shop-purchase-use-case';
 
 export async function POST(request: Request): Promise<Response> {
-  const body = await readRequestBody(request);
-  const supabase = shouldUseSupabaseRepository() ? await createCookieSupabaseServerClient() : null;
-  const existingIdentity = await resolveExistingIdentityForShopPurchaseFromProjectUser(request, {
-    getUserSnapshot: async () => getPurchaseSupabaseUserSnapshot(supabase),
-  });
-  const serverIdentity = mapExistingIdentityToShopPurchaseServerIdentity(existingIdentity);
-  const sessionSnapshot = mapServerIdentityToPurchaseSessionSnapshot(serverIdentity);
-  const session = resolveShopPurchaseSessionFromSnapshot(sessionSnapshot);
-  const authInput = mapShopPurchaseSessionToAuthInput(session);
-  const result = await handleShopPurchase({
-    requestBody: body,
-    authInput,
-    repository: createShopPurchaseRepositoryForRuntime(supabase),
-  });
+  try {
+    const body = await readRequestBody(request);
+    const supabase = shouldUseSupabaseRepository() ? await createCookieSupabaseServerClient() : null;
+    const existingIdentity = await resolveExistingIdentityForShopPurchaseFromProjectUser(request, {
+      getUserSnapshot: async () => getPurchaseSupabaseUserSnapshot(supabase),
+    });
+    const serverIdentity = mapExistingIdentityToShopPurchaseServerIdentity(existingIdentity);
+    const sessionSnapshot = mapServerIdentityToPurchaseSessionSnapshot(serverIdentity);
+    const session = resolveShopPurchaseSessionFromSnapshot(sessionSnapshot);
+    const authInput = mapShopPurchaseSessionToAuthInput(session);
+    const result = await handleShopPurchase({
+      requestBody: body,
+      authInput,
+      repository: createShopPurchaseRepositoryForRuntime(supabase),
+    });
 
-  return Response.json(result, { status: statusForPurchaseResult(result) });
+    return Response.json(result, { status: statusForPurchaseResult(result) });
+  } catch (error) {
+    if (isOnlineGameError(error) && error.code === 'ACCOUNT_BANNED') {
+      return Response.json({ ok: false, error: 'ACCOUNT_BANNED' }, { status: 403 });
+    }
+
+    throw error;
+  }
 }
 
 async function getPurchaseSupabaseUserSnapshot(
@@ -67,6 +76,7 @@ function statusForPurchaseResult(result: ShopPurchaseResult): number {
       return 400;
     case 'UNAUTHENTICATED':
       return 401;
+    case 'ACCOUNT_BANNED':
     case 'GUEST_NOT_ALLOWED':
       return 403;
     case 'ITEM_NOT_FOUND':

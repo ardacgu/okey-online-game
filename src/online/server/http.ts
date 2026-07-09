@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { shouldUseSupabaseRepository } from '@/lib/supabase/config';
+import { assertUserIsNotBanned, UserBannedError } from '@/admin/server/admin-ban-service';
 import { logSafeSupabaseError } from '@/lib/supabase/safe-error';
 import { createCookieSupabaseServerClient } from '@/lib/supabase/server';
 import { isOnlineGameError, OnlineGameError } from '../domain/errors';
@@ -27,6 +28,8 @@ export async function getIdentityFromRequest(request: Request): Promise<OnlinePl
       throw new OnlineGameError('UNAUTHORIZED', 'Bitte melde dich anonym an, bevor du online spielst.');
     }
 
+    await assertSupabaseUserIsAllowed(user.id);
+
     const profileDisplayName = await readProfileDisplayName(supabase, user.id);
 
     return {
@@ -46,6 +49,18 @@ export async function getIdentityFromRequest(request: Request): Promise<OnlinePl
   }
 
   return verifyDevelopmentToken(token);
+}
+
+export async function assertSupabaseUserIsAllowed(userId: string): Promise<void> {
+  try {
+    await assertUserIsNotBanned(userId);
+  } catch (error) {
+    if (error instanceof UserBannedError) {
+      throw new OnlineGameError('ACCOUNT_BANNED', error.message);
+    }
+
+    throw error;
+  }
 }
 
 async function readProfileDisplayName(
@@ -123,6 +138,7 @@ function statusForError(code: OnlineGameError['code']): number {
     case 'UNAUTHORIZED':
     case 'DEVELOPMENT_AUTH_DISABLED':
       return 401;
+    case 'ACCOUNT_BANNED':
     case 'NOT_ROOM_HOST':
     case 'NOT_ROOM_MEMBER':
       return 403;

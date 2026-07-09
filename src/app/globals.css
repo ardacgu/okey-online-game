@@ -4934,3 +4934,215 @@ body.is-dragging-tile,
   background: linear-gradient(180deg, rgba(255, 250, 240, 0.94), rgba(244, 223, 189, 0.82));
   box-shadow: inset 0 1px rgba(255, 255, 255, 0.85), 0 12px 28px rgba(68, 38, 17, 0.12);
 }
+
+.okey-admin-page {
+  align-items: stretch;
+  min-height: 100dvh;
+  padding: clamp(1rem, 3vw, 2.5rem);
+}
+
+.okey-admin-shell,
+.okey-admin-access-card {
+  width: min(1180px, 100%);
+  margin: 0 auto;
+  border: 1px solid rgba(255, 246, 223, 0.42);
+  border-radius: 2rem;
+  background: linear-gradient(135deg, rgba(71, 39, 18, 0.78), rgba(26, 56, 49, 0.76));
+  box-shadow: 0 28px 70px rgba(24, 13, 6, 0.28), inset 0 1px rgba(255, 255, 255, 0.2);
+  color: #fff7e6;
+}
+
+.okey-admin-shell {
+  padding: clamp(1rem, 2.4vw, 2rem);
+}
+
+.okey-admin-access-card {
+  display: grid;
+  gap: 1rem;
+  max-width: 640px;
+  padding: clamp(1.25rem, 4vw, 2.5rem);
+}
+
+.okey-admin-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.okey-admin-header h1,
+.okey-admin-access-card h1 {
+  margin: 0;
+  font-size: clamp(2rem, 5vw, 4rem);
+  line-height: 0.95;
+}
+
+.okey-admin-header p,
+.okey-admin-access-card p {
+  max-width: 56rem;
+  color: rgba(255, 247, 230, 0.78);
+}
+
+.okey-admin-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.9fr) minmax(320px, 1fr);
+  gap: 1rem;
+}
+
+.okey-admin-card {
+  display: grid;
+  align-content: start;
+  gap: 0.9rem;
+  border: 1px solid rgba(255, 248, 234, 0.32);
+  border-radius: 1.35rem;
+  padding: clamp(1rem, 2vw, 1.35rem);
+  background: rgba(255, 248, 234, 0.13);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.14);
+}
+
+.okey-admin-card h2 {
+  margin: 0;
+  font-size: 1.18rem;
+}
+
+.okey-admin-field {
+  display: grid;
+  gap: 0.4rem;
+  color: rgba(255, 247, 230, 0.82);
+  font-size: 0.88rem;
+}
+
+.okey-admin-field input,
+.okey-admin-field textarea {
+  width: 100%;
+  border: 1px solid rgba(255, 248, 234, 0.34);
+  border-radius: 0.9rem;
+  background: rgba(255, 248, 234, 0.92);
+  color: #302016;
+  padding: 0.72rem 0.85rem;
+  font: inherit;
+}
+
+.okey-admin-field textarea {
+  min-height: 6rem;
+  resize: vertical;
+}
+
+.okey-admin-user-list {
+  display: grid;
+  gap: 0.55rem;
+  max-height: 31rem;
+  overflow: auto;
+  padding-right: 0.2rem;
+}
+
+.okey-admin-user-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8rem;
+  width: 100%;
+  border: 1px solid rgba(255, 248, 234, 0.22);
+  border-radius: 1rem;
+  background: rgba(255, 248, 234, 0.12);
+  color: inherit;
+  padding: 0.85rem;
+  text-align: left;
+}
+
+.okey-admin-user-row[data-selected="true"] {
+  border-color: rgba(246, 198, 107, 0.72);
+  background: rgba(246, 198, 107, 0.18);
+}
+
+.okey-admin-user-row span {
+  display: grid;
+  min-width: 0;
+}
+
+.okey-admin-user-row small {
+  overflow: hidden;
+  color: rgba(255, 247, 230, 0.64);
+  text-overflow: ellipsis;
+}
+
+.okey-admin-selected-user {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  border-radius: 1rem;
+  background: rgba(4, 56, 47, 0.32);
+  padding: 0.85rem;
+}
+
+.okey-admin-form {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.okey-admin-form fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.okey-admin-form legend {
+  width: 100%;
+  color: rgba(255, 247, 230, 0.82);
+  font-size: 0.88rem;
+}
+
+.okey-admin-form label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.okey-admin-status {
+  border-radius: 1rem;
+  background: rgba(255, 248, 234, 0.14);
+  padding: 0.8rem;
+}
+
+.okey-admin-audit-card {
+  grid-column: 1 / -1;
+}
+
+.okey-admin-audit-list {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.okey-admin-audit-list li {
+  display: grid;
+  gap: 0.35rem;
+  border-radius: 1rem;
+  background: rgba(255, 248, 234, 0.11);
+  padding: 0.85rem;
+}
+
+.okey-admin-audit-list div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.okey-admin-audit-list p {
+  margin: 0;
+  color: rgba(255, 247, 230, 0.8);
+}
+
+.okey-admin-audit-list small {
+  color: rgba(255, 247, 230, 0.58);
+}
+
+@media (max-width: 820px) {
+  .okey-admin-grid {
+    grid-template-columns: 1fr;
+  }
+}
