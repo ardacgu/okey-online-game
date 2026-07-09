@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { TileView } from '@/components/game/TileView';
 import { de } from '@/i18n/de';
 import type { Tile, TileColor, TileNumber } from '@/types/game';
@@ -42,8 +43,14 @@ export function HowToPlayModal() {
     }
 
     window.addEventListener('keydown', closeOnEscape);
+    document.documentElement.classList.add('okey-rules-open');
+    document.body.classList.add('okey-rules-open');
 
-    return () => window.removeEventListener('keydown', closeOnEscape);
+    return () => {
+      window.removeEventListener('keydown', closeOnEscape);
+      document.documentElement.classList.remove('okey-rules-open');
+      document.body.classList.remove('okey-rules-open');
+    };
   }, [open]);
 
   function openRules() {
@@ -51,15 +58,20 @@ export function HowToPlayModal() {
     setOpen(true);
   }
 
-  return (
-    <HowToPlayModalView
+  const dialog = open ? (
+    <HowToPlayDialog
       onClose={() => setOpen(false)}
       onNext={() => setSlideIndex((current) => getNextRulesSlideIndex(current))}
-      onOpen={openRules}
       onPrevious={() => setSlideIndex((current) => getPreviousRulesSlideIndex(current))}
-      open={open}
       slideIndex={slideIndex}
     />
+  ) : null;
+
+  return (
+    <>
+      <RulesOpenButton onOpen={openRules} />
+      {dialog && typeof document !== 'undefined' ? createPortal(dialog, document.body) : null}
+    </>
   );
 }
 
@@ -79,59 +91,84 @@ export function HowToPlayModalView({
   onPrevious: () => void;
 }>) {
   const titleId = useId();
+
+  return (
+    <>
+      <RulesOpenButton onOpen={onOpen} />
+      {open ? <HowToPlayDialog onClose={onClose} onNext={onNext} onPrevious={onPrevious} slideIndex={slideIndex} titleId={titleId} /> : null}
+    </>
+  );
+}
+
+function RulesOpenButton({ onOpen }: Readonly<{ onOpen: () => void }>) {
+  return (
+    <button className="okey-home-button okey-home-button-rules" type="button" onClick={onOpen}>
+      {de.home.rulesButton}
+    </button>
+  );
+}
+
+function HowToPlayDialog({
+  slideIndex,
+  titleId,
+  onClose,
+  onNext,
+  onPrevious,
+}: Readonly<{
+  slideIndex: number;
+  titleId?: string;
+  onClose: () => void;
+  onNext: () => void;
+  onPrevious: () => void;
+}>) {
+  const generatedTitleId = useId();
+  const resolvedTitleId = titleId ?? generatedTitleId;
   const slide = rulesSlides[slideIndex] ?? rulesSlides[0];
   const isFirstSlide = slideIndex === 0;
   const isLastSlide = slideIndex === rulesSlides.length - 1;
 
   return (
-    <>
-      <button className="okey-home-button okey-home-button-rules" type="button" onClick={onOpen}>
-        {de.home.rulesButton}
-      </button>
-      {open ? (
-        <div
-          className="okey-rules-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              onClose();
-            }
-          }}
-        >
-          <section className="okey-rules-modal" role="dialog" aria-modal="true" aria-labelledby={titleId}>
-            <header className="okey-rules-header">
-              <div>
-                <p className="okey-eyebrow">{de.home.rulesModalTitle}</p>
-                <h2 id={titleId}>{slide.title}</h2>
-              </div>
-              <button className="okey-rules-close" type="button" aria-label={de.home.rulesClose} onClick={onClose}>
-                ×
-              </button>
-            </header>
+    <div
+      className="okey-rules-backdrop"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+    >
+      <section className="okey-rules-modal" role="dialog" aria-modal="true" aria-labelledby={resolvedTitleId}>
+        <header className="okey-rules-header">
+          <div>
+            <p className="okey-eyebrow">{de.home.rulesModalTitle}</p>
+            <h2 id={resolvedTitleId}>{slide.title}</h2>
+          </div>
+          <button className="okey-rules-close" type="button" aria-label={de.home.rulesClose} onClick={onClose}>
+            ×
+          </button>
+        </header>
 
-            <div className="okey-rules-slide" data-slide-kind={slide.kind}>
-              <RulesVisual kind={slide.kind} />
-              <p>{slide.text}</p>
-            </div>
-
-            <footer className="okey-rules-footer">
-              <span aria-label="Regel-Fortschritt">{de.home.rulesProgress(slideIndex + 1, rulesSlides.length)}</span>
-              <div className="okey-rules-actions">
-                <button className="okey-rules-nav-button" type="button" disabled={isFirstSlide} onClick={onPrevious}>
-                  {de.home.rulesPrevious}
-                </button>
-                <button className="okey-rules-nav-button okey-rules-nav-button-primary" type="button" disabled={isLastSlide} onClick={onNext}>
-                  {de.home.rulesNext}
-                </button>
-                <button className="okey-rules-nav-button" type="button" onClick={onClose}>
-                  {de.home.rulesClose}
-                </button>
-              </div>
-            </footer>
-          </section>
+        <div className="okey-rules-slide" data-slide-kind={slide.kind}>
+          <RulesVisual kind={slide.kind} />
+          <p>{slide.text}</p>
         </div>
-      ) : null}
-    </>
+
+        <footer className="okey-rules-footer">
+          <span aria-label="Regel-Fortschritt">{de.home.rulesProgress(slideIndex + 1, rulesSlides.length)}</span>
+          <div className="okey-rules-actions">
+            <button className="okey-rules-nav-button" type="button" disabled={isFirstSlide} onClick={onPrevious}>
+              {de.home.rulesPrevious}
+            </button>
+            <button className="okey-rules-nav-button okey-rules-nav-button-primary" type="button" disabled={isLastSlide} onClick={onNext}>
+              {de.home.rulesNext}
+            </button>
+            <button className="okey-rules-nav-button" type="button" onClick={onClose}>
+              {de.home.rulesClose}
+            </button>
+          </div>
+        </footer>
+      </section>
+    </div>
   );
 }
 

@@ -346,7 +346,7 @@ input {
 
 .okey-rules-backdrop {
   position: fixed;
-  z-index: 60;
+  z-index: 9990;
   inset: 0;
   display: grid;
   place-items: center;
@@ -356,6 +356,11 @@ input {
     rgba(20, 11, 5, 0.58);
   padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
   backdrop-filter: blur(12px);
+}
+
+html.okey-rules-open,
+body.okey-rules-open {
+  overflow: hidden;
 }
 
 .okey-rules-modal {
@@ -593,11 +598,19 @@ input {
 
 @media (max-width: 560px) {
   .okey-rules-backdrop {
-    align-items: end;
-    padding: max(0.6rem, env(safe-area-inset-top)) 0.6rem max(0.6rem, env(safe-area-inset-bottom));
+    z-index: 9990;
+    align-items: center;
+    background:
+      radial-gradient(circle at 52% 18%, rgba(255, 224, 151, 0.2), transparent 18rem),
+      linear-gradient(180deg, rgba(49, 25, 10, 0.98), rgba(9, 57, 46, 0.98));
+    padding: max(0.6rem, env(safe-area-inset-top)) 0.6rem max(0.9rem, env(safe-area-inset-bottom));
+    backdrop-filter: none;
   }
 
   .okey-rules-modal {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    width: min(100%, 27rem);
     max-height: calc(100dvh - 1.2rem);
     border-radius: 1.25rem;
   }
@@ -614,8 +627,11 @@ input {
 
   .okey-rules-slide {
     min-height: 14rem;
+    max-height: none;
     gap: 0.8rem;
+    overflow-y: auto;
     padding: 0.85rem;
+    -webkit-overflow-scrolling: touch;
   }
 
   .okey-rules-slide > p {
@@ -624,8 +640,11 @@ input {
   }
 
   .okey-rules-footer {
+    position: sticky;
+    bottom: 0;
     flex-direction: column;
     gap: 0.65rem;
+    background: linear-gradient(180deg, rgba(255, 251, 238, 0.9), rgba(237, 213, 176, 0.98));
   }
 
   .okey-rules-actions {
@@ -641,10 +660,17 @@ input {
 
 @media (max-height: 520px) and (orientation: landscape) {
   .okey-rules-backdrop {
+    z-index: 9990;
+    background:
+      radial-gradient(circle at 52% 18%, rgba(255, 224, 151, 0.18), transparent 18rem),
+      linear-gradient(180deg, rgba(49, 25, 10, 0.98), rgba(9, 57, 46, 0.98));
     padding: 0.45rem max(0.6rem, env(safe-area-inset-right)) 0.45rem max(0.6rem, env(safe-area-inset-left));
+    backdrop-filter: none;
   }
 
   .okey-rules-modal {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
     width: min(50rem, 100%);
     max-height: calc(100dvh - 0.9rem);
     border-radius: 1rem;
@@ -661,10 +687,12 @@ input {
 
   .okey-rules-slide {
     min-height: 9.5rem;
+    overflow-y: auto;
     grid-template-columns: minmax(12rem, 0.95fr) minmax(14rem, 1fr);
     align-items: center;
     gap: 0.75rem;
     padding: 0.65rem 0.8rem;
+    -webkit-overflow-scrolling: touch;
   }
 
   .okey-rules-slide > p {
@@ -4735,6 +4763,165 @@ body.is-dragging-tile,
   }
 
   .okey-mobile-table-rack .okey-rack-slot .okey-tile span:first-child { font-size: 0.84rem; }
+
+  .okey-mobile-game-table {
+    gap: 0.16rem;
+    padding: 0.18rem;
+    grid-template-columns: minmax(3.55rem, 0.58fr) minmax(0, 3.15fr) minmax(3.55rem, 0.58fr);
+    grid-template-rows: 2.25rem minmax(0, 1.08fr) minmax(2.7rem, 0.34fr) minmax(7.25rem, 0.6fr);
+  }
+
+  .okey-mobile-felt {
+    padding: 0.2rem;
+  }
+
+  .okey-mobile-felt::before {
+    inset: 0.18rem;
+    border-width: 0.2rem;
+  }
+
+  .okey-mobile-center-layout {
+    gap: 0.16rem;
+    grid-template-columns: minmax(2.8rem, 0.72fr) minmax(4.9rem, 1.24fr) minmax(2.8rem, 0.72fr);
+  }
+
+  .okey-mobile-draw-station,
+  .okey-mobile-indicator-station,
+  .okey-mobile-win-drop {
+    padding: 0.16rem;
+  }
+
+  .okey-mobile-indicator-station {
+    gap: 0.16rem;
+  }
+
+  .okey-mobile-indicator-station .okey-tile {
+    width: clamp(1.55rem, 7vh, 2rem);
+    height: clamp(2.25rem, 10vh, 2.9rem);
+    border-radius: 0.36rem;
+  }
+
+  .okey-mobile-indicator-station .okey-tile span:first-child {
+    font-size: clamp(1rem, 4.8vh, 1.28rem);
+  }
+
+  .okey-mobile-indicator-station > strong {
+    font-size: 0.58rem;
+  }
+
+  .okey-mobile-table-left-seat,
+  .okey-mobile-table-right-seat {
+    min-width: 0;
+  }
+
+  .okey-mobile-seat-left,
+  .okey-mobile-seat-right {
+    padding-inline: 0.12rem;
+  }
+
+  .okey-mobile-seat-left .okey-mobile-discard > span,
+  .okey-mobile-seat-right .okey-mobile-discard > span {
+    display: none;
+  }
+
+  .okey-mobile-seat-self {
+    align-items: center;
+    min-height: 2.55rem;
+    padding: 0.24rem 0.3rem 0.34rem;
+  }
+
+  .okey-mobile-seat-self .okey-mobile-seat-label {
+    gap: 0.22rem;
+  }
+
+  .okey-mobile-seat-self .okey-mobile-seat-label strong {
+    max-width: 8rem;
+    font-size: 0.6rem;
+  }
+
+  .okey-mobile-seat-self .okey-mobile-seat-label span,
+  .okey-mobile-seat-self .okey-mobile-seat-label em {
+    font-size: 0.45rem;
+  }
+
+  .okey-mobile-seat-self .okey-mobile-discard .okey-tile,
+  .okey-mobile-seat-self .okey-mobile-discard > i {
+    width: 1.48rem;
+    height: 2.02rem;
+  }
+
+  .okey-mobile-seat-thinking,
+  .okey-mobile-seat-timer {
+    right: 0.18rem;
+    bottom: 0.12rem;
+    left: 0.18rem;
+    height: 0.18rem;
+    background: rgba(255, 248, 234, 0.26);
+  }
+
+  .okey-mobile-seat-self .okey-mobile-seat-timer {
+    height: 0.22rem;
+    background: rgba(255, 248, 234, 0.34);
+    box-shadow: 0 0 0 1px rgba(4, 56, 47, 0.26), 0 0 10px rgba(246, 198, 107, 0.16);
+  }
+
+  .okey-mobile-table-top-seat .okey-mobile-seat-badge {
+    min-height: 2.05rem;
+    padding: 0.2rem 0.28rem 0.32rem;
+  }
+
+  .okey-mobile-table-top-seat .okey-mobile-seat-thinking,
+  .okey-mobile-table-top-seat .okey-mobile-seat-timer {
+    bottom: 0.12rem;
+    height: 0.2rem;
+    background: rgba(255, 248, 234, 0.3);
+    box-shadow: 0 0 0 1px rgba(4, 56, 47, 0.2);
+  }
+
+  .okey-mobile-table-top-seat .okey-mobile-seat-label strong {
+    max-width: 8.5rem;
+    font-size: 0.6rem;
+  }
+
+  .okey-mobile-table-rack .okey-player-rack {
+    padding: 0.16rem;
+  }
+
+  .okey-mobile-table-rack .okey-rack-bed {
+    padding: 0.12rem;
+  }
+
+  .okey-mobile-table-rack .okey-rack-row {
+    gap: 0.05rem;
+    padding: 0.06rem;
+  }
+
+  .okey-mobile-table-rack .okey-rack-slot .okey-tile {
+    width: min(100%, 1.7rem);
+    height: min(100%, 2.5rem);
+  }
+}
+
+@media (display-mode: standalone) and (max-width: 900px) and (max-height: 500px) and (pointer: coarse) and (orientation: landscape) {
+  .okey-game-screen.is-mobile-game-mode {
+    padding: max(0.18rem, env(safe-area-inset-top)) max(0.24rem, env(safe-area-inset-right)) max(0.2rem, env(safe-area-inset-bottom)) max(0.24rem, env(safe-area-inset-left));
+    gap: 0.18rem;
+  }
+
+  .okey-game-screen.is-mobile-game-mode .okey-game-topbar {
+    height: 1.85rem;
+    min-height: 1.85rem;
+  }
+
+  .okey-mobile-game-table {
+    grid-template-columns: minmax(3.35rem, 0.54fr) minmax(0, 3.35fr) minmax(3.35rem, 0.54fr);
+    grid-template-rows: 2.05rem minmax(0, 1.14fr) minmax(2.55rem, 0.31fr) minmax(7rem, 0.56fr);
+  }
+
+  .okey-mobile-indicator-station .okey-tile {
+    width: clamp(1.65rem, 7.4vh, 2.08rem);
+    height: clamp(2.38rem, 10.5vh, 3rem);
+  }
 }
 
 .okey-brand-logo {

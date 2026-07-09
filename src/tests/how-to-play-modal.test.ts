@@ -11,10 +11,17 @@ import {
 } from '@/components/home/HowToPlayModal';
 
 const homeSource = readFileSync(join(process.cwd(), 'src/app/page.tsx'), 'utf8');
+const modalSource = readFileSync(join(process.cwd(), 'src/components/home/HowToPlayModal.tsx'), 'utf8');
 
 describe('how to play modal', () => {
   it('mounts the rules button from the start page', () => {
     expect(homeSource).toContain('HowToPlayModal');
+  });
+
+  it('renders the opened dialog through a body portal in the real client component', () => {
+    expect(modalSource).toContain("import { createPortal } from 'react-dom'");
+    expect(modalSource).toContain('createPortal(dialog, document.body)');
+    expect(modalSource).toContain('okey-rules-open');
   });
 
   it('renders the Spielregeln button on the start page action surface', () => {
