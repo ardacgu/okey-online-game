@@ -255,11 +255,12 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
   async deleteCleanupData(input: OnlineCleanupDeleteInput): Promise<OnlineCleanupDeleteResult> {
     const gameIds = [...new Set(input.gameIds)];
     const roomIds = [...new Set(input.roomIds)];
+    let deletedTechnicalRowCount = 0;
 
     if (gameIds.length > 0) {
-      await this.deleteByGameIds('online_game_events', gameIds);
-      await this.deleteByGameIds('online_game_commands', gameIds);
-      await this.deleteByGameIds('online_game_private_states', gameIds);
+      deletedTechnicalRowCount += await this.deleteByGameIds('online_game_events', gameIds);
+      deletedTechnicalRowCount += await this.deleteByGameIds('online_game_commands', gameIds);
+      deletedTechnicalRowCount += await this.deleteByGameIds('online_game_private_states', gameIds);
       await this.deleteByGameIds('online_games', gameIds);
     }
 
@@ -271,7 +272,7 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
       }
     }
 
-    return { deletedGameIds: gameIds, deletedRoomIds: roomIds };
+    return { deletedGameIds: gameIds, deletedRoomIds: roomIds, deletedTechnicalRowCount };
   }
 
   async clear(): Promise<void> {
@@ -286,12 +287,14 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
   private async deleteByGameIds(
     table: 'online_game_events' | 'online_game_commands' | 'online_game_private_states' | 'online_games',
     gameIds: readonly string[],
-  ): Promise<void> {
-    const { error } = await withSupabaseStorageRetry(() => this.client.from(table).delete().in('game_id', gameIds));
+  ): Promise<number> {
+    const { error, count } = await withSupabaseStorageRetry(() => this.client.from(table).delete({ count: 'exact' }).in('game_id', gameIds));
 
     if (error) {
       throw toOnlineStorageError(error);
     }
+
+    return count ?? 0;
   }
 }
 

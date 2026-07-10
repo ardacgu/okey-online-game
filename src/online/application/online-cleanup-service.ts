@@ -1,12 +1,16 @@
 import type { OnlineGameSession, OnlineRoom } from '../domain/types';
 import type { OnlineCleanupDeleteResult, OnlineGameRepository } from '../repository/online-game-repository';
 
-export const DEFAULT_FINISHED_GAME_RETENTION_MS = 24 * 60 * 60 * 1000;
-export const DEFAULT_INACTIVE_ROOM_RETENTION_MS = 6 * 60 * 60 * 1000;
+export const DEFAULT_EMPTY_ROOM_RETENTION_MS = 6 * 60 * 60 * 1000;
+export const DEFAULT_INACTIVE_ROOM_RETENTION_MS = 24 * 60 * 60 * 1000;
+export const DEFAULT_TECHNICAL_DATA_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+export const DEFAULT_FINISHED_GAME_RETENTION_MS = DEFAULT_TECHNICAL_DATA_RETENTION_MS;
 
 export type OnlineCleanupPolicy = Readonly<{
+  emptyRoomRetentionMs?: number;
   finishedGameRetentionMs?: number;
   inactiveRoomRetentionMs?: number;
+  technicalDataRetentionMs?: number;
 }>;
 
 export type OnlineCleanupPlan = Readonly<{
@@ -22,11 +26,12 @@ export function planOnlineCleanup(
   now: number,
   policy: OnlineCleanupPolicy = {},
 ): OnlineCleanupPlan {
+  const emptyRoomRetentionMs = policy.emptyRoomRetentionMs ?? DEFAULT_EMPTY_ROOM_RETENTION_MS;
   const finishedGameRetentionMs = policy.finishedGameRetentionMs ?? DEFAULT_FINISHED_GAME_RETENTION_MS;
   const inactiveRoomRetentionMs = policy.inactiveRoomRetentionMs ?? DEFAULT_INACTIVE_ROOM_RETENTION_MS;
   const roomsById = new Map(rooms.map((room) => [room.roomId, room]));
   const roomIds = rooms
-    .filter((room) => isCleanupEligibleRoom(room, now, finishedGameRetentionMs, inactiveRoomRetentionMs))
+    .filter((room) => isCleanupEligibleRoom(room, now, emptyRoomRetentionMs, finishedGameRetentionMs, inactiveRoomRetentionMs))
     .map((room) => room.roomId);
   const cleanupRoomIds = new Set(roomIds);
   const gameIds = games
@@ -63,6 +68,7 @@ export class OnlineCleanupService {
 function isCleanupEligibleRoom(
   room: OnlineRoom,
   now: number,
+  emptyRoomRetentionMs: number,
   finishedGameRetentionMs: number,
   inactiveRoomRetentionMs: number,
 ): boolean {
@@ -75,6 +81,10 @@ function isCleanupEligibleRoom(
   }
 
   if (room.status === 'waiting') {
+    if (room.gameId === null && room.members.length === 0) {
+      return isOlderThan(room.updatedAt, now, emptyRoomRetentionMs);
+    }
+
     return room.gameId === null && isOlderThan(room.updatedAt, now, inactiveRoomRetentionMs);
   }
 
