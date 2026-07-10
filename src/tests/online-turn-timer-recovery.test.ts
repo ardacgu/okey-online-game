@@ -3,6 +3,7 @@ import type { PlayerGameViewResponse } from '@/online/domain/types';
 import {
   canViewerSendOnlineTurnTimerCommand,
   classifyOnlineTurnTimerFailure,
+  createOnlineTurnTimerCommandKey,
   getOnlineTurnTimerRetryDelayMs,
   isOnlineTurnTimerCommandCurrent,
   OnlineApiResponseError,
@@ -65,6 +66,11 @@ describe('online turn timer recovery', () => {
     expect(canViewerSendOnlineTurnTimerCommand(hostView, 'botTurn')).toBe(true);
     expect(canViewerSendOnlineTurnTimerCommand(guestView, 'botTurn')).toBe(false);
     expect(canViewerSendOnlineTurnTimerCommand(guestView, 'timeoutTurn')).toBe(true);
+  });
+
+  it('creates a stable key for timer command processing state', () => {
+    expect(createOnlineTurnTimerCommandKey(command)).toBe('botTurn:player-2:4:7:player-2');
+    expect(createOnlineTurnTimerCommandKey({ ...command, expectedVersion: 8 })).not.toBe(createOnlineTurnTimerCommandKey(command));
   });
 });
 

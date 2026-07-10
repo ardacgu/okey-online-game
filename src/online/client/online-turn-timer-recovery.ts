@@ -78,6 +78,10 @@ export function isOnlineTurnTimerCommandCurrent(
   );
 }
 
+export function createOnlineTurnTimerCommandKey(command: OnlineTurnTimerCommandSnapshot): string {
+  return [command.type, command.turnKey, command.expectedVersion, command.activePlayerId].join(':');
+}
+
 export function canViewerSendOnlineTurnTimerCommand(
   game: PlayerGameViewResponse,
   type: OnlineTurnTimerCommandSnapshot['type'],

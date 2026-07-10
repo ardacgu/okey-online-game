@@ -3658,6 +3658,11 @@ body.okey-rules-open {
   animation: okey-bot-thinking-progress var(--okey-bot-thinking-duration, 1000ms) linear forwards;
 }
 
+.okey-bot-thinking-processing span[aria-hidden="true"] {
+  animation: okey-bot-thinking-processing 0.85s ease-in-out infinite;
+  transform-origin: center;
+}
+
 .okey-human-turn-timer {
   position: absolute;
   right: 0;
@@ -3698,6 +3703,20 @@ body.okey-rules-open {
 
   to {
     transform: scaleX(1);
+  }
+}
+
+@keyframes okey-bot-thinking-processing {
+  0% {
+    transform: translateX(-58%) scaleX(0.34);
+  }
+
+  50% {
+    transform: translateX(0%) scaleX(0.58);
+  }
+
+  100% {
+    transform: translateX(58%) scaleX(0.34);
   }
 }
 
@@ -4717,6 +4736,10 @@ body.is-dragging-tile,
   }
 
   .okey-mobile-seat-thinking::after { animation: okey-bot-thinking-progress var(--okey-bot-thinking-duration, 1000ms) linear forwards; }
+  .okey-mobile-seat-thinking-processing::after {
+    animation: okey-bot-thinking-processing 0.85s ease-in-out infinite;
+    transform-origin: center;
+  }
   .okey-mobile-seat-timer::after { transform: scaleX(var(--okey-mobile-timer-progress, 1)); }
 
   .okey-mobile-table-rack .okey-player-rack,

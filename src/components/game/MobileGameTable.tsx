@@ -16,6 +16,7 @@ export function MobileGameTable({
   humanRack,
   botThinkingPlayerId = null,
   botThinkingDurationMs = 1000,
+  botThinkingProcessing = false,
   humanTimerPlayerId = null,
   humanTimerDurationMs = 15000,
   humanTimerRemainingMs = 15000,
@@ -42,6 +43,7 @@ export function MobileGameTable({
           active={state.activePlayerId === topPlayer.id}
           thinking={botThinkingPlayerId === topPlayer.id}
           thinkingDurationMs={botThinkingDurationMs}
+          thinkingProcessing={botThinkingProcessing && botThinkingPlayerId === topPlayer.id}
           humanTimer={humanTimerPlayerId === topPlayer.id}
           humanTimerDurationMs={humanTimerDurationMs}
           humanTimerRemainingMs={humanTimerRemainingMs}
@@ -60,6 +62,7 @@ export function MobileGameTable({
           active={state.activePlayerId === leftPlayer.id}
           thinking={botThinkingPlayerId === leftPlayer.id}
           thinkingDurationMs={botThinkingDurationMs}
+          thinkingProcessing={botThinkingProcessing && botThinkingPlayerId === leftPlayer.id}
           humanTimer={humanTimerPlayerId === leftPlayer.id}
           humanTimerDurationMs={humanTimerDurationMs}
           humanTimerRemainingMs={humanTimerRemainingMs}
@@ -101,6 +104,7 @@ export function MobileGameTable({
           active={state.activePlayerId === rightPlayer.id}
           thinking={botThinkingPlayerId === rightPlayer.id}
           thinkingDurationMs={botThinkingDurationMs}
+          thinkingProcessing={botThinkingProcessing && botThinkingPlayerId === rightPlayer.id}
           humanTimer={humanTimerPlayerId === rightPlayer.id}
           humanTimerDurationMs={humanTimerDurationMs}
           humanTimerRemainingMs={humanTimerRemainingMs}
@@ -142,6 +146,7 @@ type MobileSeatBadgeProps = Readonly<{
   active: boolean;
   thinking?: boolean;
   thinkingDurationMs?: number;
+  thinkingProcessing?: boolean;
   humanTimer?: boolean;
   humanTimerDurationMs?: number;
   humanTimerRemainingMs?: number;
@@ -161,6 +166,7 @@ function MobileSeatBadge({
   active,
   thinking = false,
   thinkingDurationMs = 1000,
+  thinkingProcessing = false,
   humanTimer = false,
   humanTimerDurationMs = 15000,
   humanTimerRemainingMs = 15000,
@@ -213,8 +219,9 @@ function MobileSeatBadge({
       />
       {thinking ? (
         <span
-          className="okey-mobile-seat-thinking"
+          className={['okey-mobile-seat-thinking', thinkingProcessing ? 'okey-mobile-seat-thinking-processing' : ''].join(' ')}
           data-testid="bot-thinking-indicator"
+          data-bot-processing={thinkingProcessing ? 'true' : undefined}
           style={{ '--okey-bot-thinking-duration': String(thinkingDurationMs) + 'ms' } as CSSProperties}
         />
       ) : null}

@@ -17,6 +17,7 @@ export type GameTableProps = Readonly<{
   humanRack: React.ReactNode;
   botThinkingPlayerId?: string | null;
   botThinkingDurationMs?: number;
+  botThinkingProcessing?: boolean;
   humanTimerPlayerId?: string | null;
   humanTimerDurationMs?: number;
   humanTimerRemainingMs?: number;
@@ -43,6 +44,7 @@ export function GameTable({
   humanRack,
   botThinkingPlayerId = null,
   botThinkingDurationMs = 1000,
+  botThinkingProcessing = false,
   humanTimerPlayerId = null,
   humanTimerDurationMs = 15000,
   humanTimerRemainingMs = 15000,
@@ -70,6 +72,7 @@ export function GameTable({
         humanRack={humanRack}
         botThinkingPlayerId={botThinkingPlayerId}
         botThinkingDurationMs={botThinkingDurationMs}
+        botThinkingProcessing={botThinkingProcessing}
         humanTimerPlayerId={humanTimerPlayerId}
         humanTimerDurationMs={humanTimerDurationMs}
         humanTimerRemainingMs={humanTimerRemainingMs}
@@ -106,6 +109,7 @@ export function GameTable({
             active={state.activePlayerId === topPlayer.id}
             thinking={botThinkingPlayerId === topPlayer.id}
             thinkingDurationMs={botThinkingDurationMs}
+            thinkingProcessing={botThinkingProcessing && botThinkingPlayerId === topPlayer.id}
             humanTimer={humanTimerPlayerId === topPlayer.id}
             humanTimerDurationMs={humanTimerDurationMs}
             humanTimerRemainingMs={humanTimerRemainingMs}
@@ -126,6 +130,7 @@ export function GameTable({
             active={state.activePlayerId === leftPlayer.id}
             thinking={botThinkingPlayerId === leftPlayer.id}
             thinkingDurationMs={botThinkingDurationMs}
+            thinkingProcessing={botThinkingProcessing && botThinkingPlayerId === leftPlayer.id}
             humanTimer={humanTimerPlayerId === leftPlayer.id}
             humanTimerDurationMs={humanTimerDurationMs}
             humanTimerRemainingMs={humanTimerRemainingMs}
@@ -180,6 +185,7 @@ export function GameTable({
             active={state.activePlayerId === rightPlayer.id}
             thinking={botThinkingPlayerId === rightPlayer.id}
             thinkingDurationMs={botThinkingDurationMs}
+            thinkingProcessing={botThinkingProcessing && botThinkingPlayerId === rightPlayer.id}
             humanTimer={humanTimerPlayerId === rightPlayer.id}
             humanTimerDurationMs={humanTimerDurationMs}
             humanTimerRemainingMs={humanTimerRemainingMs}

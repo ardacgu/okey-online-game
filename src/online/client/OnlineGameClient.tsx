@@ -31,6 +31,7 @@ import { OnlineGameRewardNotice } from './OnlineGameRewardNotice';
 import {
   canViewerSendOnlineTurnTimerCommand,
   classifyOnlineTurnTimerFailure,
+  createOnlineTurnTimerCommandKey,
   getOnlineTurnTimerRetryDelayMs,
   isOnlineTurnTimerCommandCurrent,
   OnlineApiResponseError,
@@ -80,6 +81,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   const [invalidTileIds, setInvalidTileIds] = useState<readonly string[]>([]);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [processingTurnTimerCommandKey, setProcessingTurnTimerCommandKey] = useState<string | null>(null);
   const [dismissedWinGameId, setDismissedWinGameId] = useState<string | null>(null);
   const [dragTarget, setDragTarget] = useState<TableDropTarget>({ type: 'none' });
   const [dragPreview, setDragPreview] = useState<DragPreviewState | null>(null);
@@ -197,6 +199,14 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   const viewerIsHost = Boolean(game?.players.find((player) => player.id === game.selfPlayerId)?.isHost);
   const turnTimerRemainingMs = turnTimer ? Math.max(0, turnTimer.deadlineAt - nowMs) : 0;
   const botThinkingPlayerId = turnTimer?.kind === 'bot' ? turnTimer.activePlayerId : null;
+  const botTurnTimerCommandSnapshot: OnlineTurnTimerCommandSnapshot | null = turnTimer?.kind === 'bot' && game
+    ? { type: 'botTurn', expectedVersion: game.version, activePlayerId: turnTimer.activePlayerId, turnKey: turnTimer.turnKey }
+    : null;
+  const botThinkingProcessing = Boolean(
+    botTurnTimerCommandSnapshot &&
+      processingTurnTimerCommandKey === createOnlineTurnTimerCommandKey(botTurnTimerCommandSnapshot) &&
+      turnTimerRemainingMs <= 0,
+  );
   const humanTimerPlayerId = turnTimer?.kind === 'human' ? turnTimer.activePlayerId : null;
   const isFinished = game?.status === 'finished';
   const showWinDialog = Boolean(game?.status === 'finished' && dismissedWinGameId !== game.gameId);
@@ -262,8 +272,13 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
 
     const commandId = createOnlineCommandId();
     const commandSnapshot: OnlineTurnTimerCommandSnapshot = { type, expectedVersion, activePlayerId, turnKey };
+    const processingCommandKey = type === 'botTurn' ? createOnlineTurnTimerCommandKey(commandSnapshot) : null;
 
     try {
+      if (processingCommandKey) {
+        setProcessingTurnTimerCommandKey(processingCommandKey);
+      }
+
       const shouldLogBotTiming = botTiming !== null && process.env.NODE_ENV === 'development';
       const botTurnCommandSentAt = shouldLogBotTiming ? Date.now() : null;
 
@@ -293,6 +308,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
       const clientReceivedUpdateAt = shouldLogBotTiming ? Date.now() : null;
       deferredGameRef.current = null;
       applyGameView(data.game);
+      setProcessingTurnTimerCommandKey(null);
       setSelectedTileId(null);
       setInvalidTileIds([]);
 
@@ -324,6 +340,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
 
       if (failureAction === 'report' && messageText) {
         setMessage(formatOnlineErrorMessage(error, 'gameAction'));
+        setProcessingTurnTimerCommandKey(null);
       } else if (failureAction !== 'report') {
         setMessage('');
       }
@@ -335,6 +352,9 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
           }
 
           if (failureAction !== 'retry' || !latestGame || !isOnlineTurnTimerCommandCurrent(latestGame, commandSnapshot)) {
+            if (processingCommandKey) {
+              setProcessingTurnTimerCommandKey(null);
+            }
             return;
           }
 
@@ -367,6 +387,23 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
         });
     }
   }
+
+  useEffect(() => {
+    if (!processingTurnTimerCommandKey || !game || !turnTimer) {
+      return;
+    }
+
+    const currentCommandSnapshot: OnlineTurnTimerCommandSnapshot = {
+      type: turnTimer.kind === 'bot' ? 'botTurn' : 'timeoutTurn',
+      expectedVersion: game.version,
+      activePlayerId: turnTimer.activePlayerId,
+      turnKey: turnTimer.turnKey,
+    };
+
+    if (processingTurnTimerCommandKey !== createOnlineTurnTimerCommandKey(currentCommandSnapshot)) {
+      setProcessingTurnTimerCommandKey(null);
+    }
+  }, [game, processingTurnTimerCommandKey, turnTimer]);
 
   async function prepareBotTurn(expectedVersion: number, activePlayerId: string, turnKey: string) {
     if (!identity || !game) {
@@ -878,6 +915,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
               selectedTileId={selectedTileId}
               botThinkingPlayerId={botThinkingPlayerId}
               botThinkingDurationMs={turnTimer?.kind === 'bot' ? turnTimer.durationMs : undefined}
+              botThinkingProcessing={botThinkingProcessing}
               humanTimerPlayerId={humanTimerPlayerId}
               humanTimerDurationMs={turnTimer?.kind === 'human' ? turnTimer.durationMs : undefined}
               humanTimerRemainingMs={turnTimerRemainingMs}
