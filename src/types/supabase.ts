@@ -10,17 +10,32 @@ export type Database = {
         Row: {
           user_id: string;
           display_name: string;
+          display_name_normalized: string | null;
+          display_name_locked: boolean;
+          account_deleted_at: string | null;
+          account_deleted_by: string | null;
+          account_deletion_reason: string | null;
           created_at: string;
           updated_at: string;
         };
         Insert: {
           user_id: string;
           display_name: string;
+          display_name_normalized?: string | null;
+          display_name_locked?: boolean;
+          account_deleted_at?: string | null;
+          account_deleted_by?: string | null;
+          account_deletion_reason?: string | null;
           created_at?: string;
           updated_at?: string;
         };
         Update: {
           display_name?: string;
+          display_name_normalized?: string | null;
+          display_name_locked?: boolean;
+          account_deleted_at?: string | null;
+          account_deleted_by?: string | null;
+          account_deletion_reason?: string | null;
           updated_at?: string;
         };
         Relationships: [];
@@ -224,6 +239,26 @@ export type Database = {
           target_user_id: string;
           action: string;
           banned_until?: string | null;
+          reason: string;
+          created_at?: string;
+        };
+        Update: never;
+        Relationships: [];
+      };
+      account_deletion_audit: {
+        Row: {
+          id: string;
+          admin_user_id: string | null;
+          target_user_id: string;
+          action: string;
+          reason: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          admin_user_id?: string | null;
+          target_user_id: string;
+          action: string;
           reason: string;
           created_at?: string;
         };

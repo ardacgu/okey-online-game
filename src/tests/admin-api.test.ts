@@ -8,6 +8,7 @@ const mockBanAdminUser = vi.hoisted(() => vi.fn());
 const mockUnbanAdminUser = vi.hoisted(() => vi.fn());
 const mockGetUserBanStatus = vi.hoisted(() => vi.fn());
 const mockListAdminUserBanAudit = vi.hoisted(() => vi.fn());
+const mockDeleteUserAccountByAdmin = vi.hoisted(() => vi.fn());
 
 vi.mock('@/admin/server/admin-auth', async () => {
   const actual = await vi.importActual<typeof import('@/admin/server/admin-auth')>(
@@ -47,12 +48,24 @@ vi.mock('@/admin/server/admin-ban-service', async () => {
   };
 });
 
+vi.mock('@/account/server/account-deletion-service', async () => {
+  const actual = await vi.importActual<typeof import('@/account/server/account-deletion-service')>(
+    '@/account/server/account-deletion-service',
+  );
+
+  return {
+    ...actual,
+    deleteUserAccountByAdmin: mockDeleteUserAccountByAdmin,
+  };
+});
+
 const usersRoute = await import('@/app/api/admin/users/route');
 const auditRoute = await import('@/app/api/admin/coin-audit/route');
 const adjustRoute = await import('@/app/api/admin/coins/adjust/route');
 const banRoute = await import('@/app/api/admin/users/ban/route');
 const unbanRoute = await import('@/app/api/admin/users/unban/route');
 const banStatusRoute = await import('@/app/api/admin/users/ban-status/route');
+const deleteRoute = await import('@/app/api/admin/users/delete/route');
 const { AdminAuthError } = await import('@/admin/server/admin-auth');
 
 beforeEach(() => {
@@ -84,6 +97,10 @@ beforeEach(() => {
     ok: true,
     targetUserId: 'target-user',
     status: { state: 'active' },
+  });
+  mockDeleteUserAccountByAdmin.mockResolvedValue({
+    ok: true,
+    targetUserId: 'target-user',
   });
 });
 
@@ -359,6 +376,65 @@ describe('admin APIs', () => {
           createdAt: '2026-07-10T10:00:00.000Z',
         },
       ],
+    });
+  });
+
+  it('returns 403 when a non-admin tries to delete a user', async () => {
+    mockRequireAdminIdentity.mockRejectedValue(
+      new AdminAuthError('FORBIDDEN', 'Du hast keine Admin-Berechtigung.', 403),
+    );
+
+    const response = await deleteRoute.POST(
+      jsonRequest('/api/admin/users/delete', {
+        targetUserId: 'target-user',
+        confirmation: 'LÖSCHEN',
+        reason: 'Nutzerwunsch',
+      }),
+    );
+
+    expect(response.status).toBe(403);
+    expect(mockDeleteUserAccountByAdmin).not.toHaveBeenCalled();
+  });
+
+  it('lets admins delete another account through the server-side deletion path', async () => {
+    const response = await deleteRoute.POST(
+      jsonRequest('/api/admin/users/delete', {
+        targetUserId: 'target-user',
+        confirmation: 'LÖSCHEN',
+        reason: 'Nutzerwunsch',
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      ok: true,
+      targetUserId: 'target-user',
+    });
+    expect(mockDeleteUserAccountByAdmin).toHaveBeenCalledWith('admin-user', {
+      targetUserId: 'target-user',
+      confirmation: 'LÖSCHEN',
+      reason: 'Nutzerwunsch',
+    });
+  });
+
+  it('prevents admins from deleting themselves', async () => {
+    mockDeleteUserAccountByAdmin.mockResolvedValue({ ok: false, error: 'SELF_DELETE_NOT_ALLOWED' });
+
+    const response = await deleteRoute.POST(
+      jsonRequest('/api/admin/users/delete', {
+        targetUserId: 'admin-user',
+        confirmation: 'LÖSCHEN',
+        reason: 'Selbsttest',
+      }),
+    );
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({
+      ok: false,
+      error: {
+        code: 'SELF_DELETE_NOT_ALLOWED',
+        message: 'Admins können sich nicht selbst löschen.',
+      },
     });
   });
 });

@@ -24,6 +24,7 @@ vi.mock('@/admin/server/admin-ban-service', async () => {
 });
 
 const { getIdentityFromRequest } = await import('@/online/server/http');
+const { OnlineGameError } = await import('@/online/domain/errors');
 
 beforeEach(() => {
   vi.restoreAllMocks();
@@ -44,6 +45,31 @@ describe('online request identity', () => {
       isAnonymous: false,
       hasStoredProfileName: true,
     });
+  });
+
+  it('treats unlocked registered profiles as requiring one-time name setup', async () => {
+    mockCreateCookieSupabaseServerClient.mockResolvedValue(
+      createIdentityClient('AlterName', 'Arda', null, false, false),
+    );
+
+    const identity = await getIdentityFromRequest(jsonRequest({}));
+
+    expect(identity).toMatchObject({
+      playerId: 'session-user-id',
+      displayName: 'Arda',
+      isAnonymous: false,
+      hasStoredProfileName: false,
+    });
+  });
+
+  it('blocks deleted accounts before online actions can continue', async () => {
+    mockCreateCookieSupabaseServerClient.mockResolvedValue(
+      createIdentityClient('Testspieler', 'Arda', null, false, true, '2026-07-10T10:00:00.000Z'),
+    );
+
+    await expect(getIdentityFromRequest(jsonRequest({}))).rejects.toEqual(
+      new OnlineGameError('ACCOUNT_DELETED', 'Dieser Account wurde gelöscht.'),
+    );
   });
 
   it('falls back to auth metadata when no profile exists', async () => {
@@ -99,7 +125,14 @@ describe('online request identity', () => {
   });
 });
 
-function createIdentityClient(profileDisplayName: string | null, metadataDisplayName: string, profileError: unknown = null, isAnonymous = false) {
+function createIdentityClient(
+  profileDisplayName: string | null,
+  metadataDisplayName: string,
+  profileError: unknown = null,
+  isAnonymous = false,
+  displayNameLocked = true,
+  accountDeletedAt: string | null = null,
+) {
   return {
     auth: {
       getUser: vi.fn(async () => ({
@@ -120,7 +153,7 @@ function createIdentityClient(profileDisplayName: string | null, metadataDisplay
 
       return {
         select(columns: string) {
-          expect(columns).toBe('display_name');
+          expect(columns).toBe('display_name, display_name_locked, account_deleted_at');
 
           return {
             eq(column: string, userId: string) {
@@ -129,7 +162,13 @@ function createIdentityClient(profileDisplayName: string | null, metadataDisplay
 
               return {
                 maybeSingle: vi.fn(async () => ({
-                  data: profileDisplayName ? { display_name: profileDisplayName } : null,
+                  data: profileDisplayName
+                    ? {
+                      display_name: profileDisplayName,
+                      display_name_locked: displayNameLocked,
+                      account_deleted_at: accountDeletedAt,
+                    }
+                    : null,
                   error: profileError,
                 })),
               };

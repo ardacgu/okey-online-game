@@ -84,7 +84,7 @@ export function AuthForm({ initialMode, nextPath }: Readonly<{ initialMode: Auth
         {mode === 'register' ? (
           <label>
             <span>{de.auth.displayName}</span>
-            <input className="okey-input" name="displayName" autoComplete="nickname" maxLength={24} required value={displayName} onChange={(event) => setDisplayName(event.target.value)} />
+            <input className="okey-input" name="displayName" autoComplete="nickname" maxLength={16} required value={displayName} onChange={(event) => setDisplayName(event.target.value)} />
           </label>
         ) : null}
         <label>

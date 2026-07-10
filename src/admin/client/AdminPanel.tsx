@@ -50,12 +50,15 @@ export function AdminPanel() {
   const [reason, setReason] = useState('');
   const [banReason, setBanReason] = useState('');
   const [unbanReason, setUnbanReason] = useState('');
+  const [deleteReason, setDeleteReason] = useState('');
+  const [deleteConfirmation, setDeleteConfirmation] = useState('');
   const [banDuration, setBanDuration] = useState<BanDuration>('24h');
   const [customBannedUntil, setCustomBannedUntil] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isBanSubmitting, setIsBanSubmitting] = useState(false);
+  const [isDeleteSubmitting, setIsDeleteSubmitting] = useState(false);
 
   const signedAmount = useMemo(() => {
     const parsed = Number.parseInt(amount, 10);
@@ -259,6 +262,47 @@ export function AdminPanel() {
     }
   }
 
+  async function handleDeleteSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!selectedUser || deleteReason.trim().length < 3 || deleteConfirmation.trim() !== 'LÖSCHEN') {
+      setStatusMessage('Bitte Spieler, Löschgrund und Bestätigung prüfen.');
+      return;
+    }
+
+    setIsDeleteSubmitting(true);
+    setStatusMessage('');
+
+    try {
+      const response = await fetch('/api/admin/users/delete', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          targetUserId: selectedUser.userId,
+          reason: deleteReason,
+          confirmation: deleteConfirmation,
+        }),
+      });
+      const data = await response.json();
+
+      if (!response.ok || data.ok !== true) {
+        throw new Error(data.error?.message ?? 'Der Spieler konnte nicht gelöscht werden.');
+      }
+
+      setDeleteReason('');
+      setDeleteConfirmation('');
+      setStatusMessage('Spieler wurde anonymisiert und für Online-Zugriff gelöscht.');
+      setUsers((currentUsers) => currentUsers.filter((user) => user.userId !== selectedUser.userId));
+      setSelectedUser(null);
+      setAudit([]);
+      setBanAudit([]);
+    } catch (error) {
+      setStatusMessage(error instanceof Error ? error.message : 'Der Spieler konnte nicht gelöscht werden.');
+    } finally {
+      setIsDeleteSubmitting(false);
+    }
+  }
+
   return (
     <section className="okey-admin-shell" aria-labelledby="admin-title">
       <header className="okey-admin-header">
@@ -433,6 +477,34 @@ export function AdminPanel() {
             </label>
             <button className="okey-home-button okey-home-button-secondary" type="submit" disabled={!selectedUser || isBanSubmitting}>
               Nutzer entsperren
+            </button>
+          </form>
+        </section>
+
+        <section className="okey-admin-card" aria-labelledby="admin-delete-title">
+          <h2 id="admin-delete-title">Nutzer löschen</h2>
+          <p>Der Account wird anonymisiert und serverseitig für Online-Zugriff deaktiviert. Alte Räume, Spiele und Audit-Logs bleiben erhalten.</p>
+          <form className="okey-admin-form" onSubmit={handleDeleteSubmit}>
+            <label className="okey-admin-field">
+              <span>Löschgrund</span>
+              <textarea
+                required
+                minLength={3}
+                maxLength={240}
+                value={deleteReason}
+                onChange={(event) => setDeleteReason(event.target.value)}
+                placeholder="Warum wird der Nutzer gelöscht?"
+              />
+            </label>
+            <label className="okey-admin-field">
+              <span>Tippe LÖSCHEN zur Bestätigung</span>
+              <input
+                value={deleteConfirmation}
+                onChange={(event) => setDeleteConfirmation(event.target.value)}
+              />
+            </label>
+            <button className="okey-home-button okey-home-button-secondary" type="submit" disabled={!selectedUser || isDeleteSubmitting}>
+              {isDeleteSubmitting ? 'Wird gelöscht …' : 'Nutzer dauerhaft löschen'}
             </button>
           </form>
         </section>

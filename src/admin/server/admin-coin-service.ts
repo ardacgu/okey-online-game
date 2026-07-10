@@ -48,7 +48,7 @@ const maxReasonLength = 240;
 const maxAdjustmentAmount = 1_000_000;
 
 type SupabaseAdminClient = ReturnType<typeof createSupabaseAdminClient>;
-type ProfileRow = Pick<Database['public']['Tables']['profiles']['Row'], 'user_id' | 'display_name'>;
+type ProfileRow = Pick<Database['public']['Tables']['profiles']['Row'], 'user_id' | 'display_name' | 'account_deleted_at'>;
 type WalletRow = Pick<Database['public']['Tables']['shop_wallets']['Row'], 'user_id' | 'coin_balance'>;
 type AuditRow = Database['public']['Tables']['admin_coin_adjustments']['Row'];
 
@@ -79,7 +79,8 @@ export async function searchAdminUsers(query: string, client = createSupabaseAdm
   const trimmedQuery = query.trim();
   let profileQuery = client
     .from('profiles')
-    .select('user_id, display_name')
+    .select('user_id, display_name, account_deleted_at')
+    .is('account_deleted_at', null)
     .order('display_name', { ascending: true })
     .limit(20);
 

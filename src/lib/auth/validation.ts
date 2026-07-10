@@ -34,10 +34,15 @@ export function validateRegistrationCredentials(email: string, password: string,
 }
 
 export function validateDisplayName(displayName: string): string {
-  const normalizedDisplayName = displayName.trim().replaceAll(/\s+/g, ' ').slice(0, 24);
+  const normalizedDisplayName = displayName.trim();
+  const length = Array.from(normalizedDisplayName).length;
 
-  if (normalizedDisplayName.length < 2) {
-    throw new Error('Der Spielername muss mindestens zwei Zeichen lang sein.');
+  if (length < 3 || length > 16) {
+    throw new Error('Der Spielername muss 3 bis 16 Zeichen lang sein.');
+  }
+
+  if (!/^[\p{L}\p{N}]+$/u.test(normalizedDisplayName)) {
+    throw new Error('Nur Buchstaben und Zahlen sind erlaubt.');
   }
 
   return normalizedDisplayName;

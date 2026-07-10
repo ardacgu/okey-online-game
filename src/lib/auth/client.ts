@@ -7,6 +7,7 @@ import { validateDisplayName, validateLoginCredentials, validateRegistrationCred
 export type AuthProfile = Readonly<{
   userId: string;
   displayName: string;
+  displayNameLocked?: boolean;
 }>;
 
 export type RegistrationResult = Readonly<{
@@ -44,21 +45,32 @@ export async function registerWithPassword(email: string, password: string, disp
     }
   }
 
-  const { data, error } = await supabase.auth.signUp({
+  const response = await fetch('/api/auth/register', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(credentials),
+  });
+
+  if (!response.ok) {
+    const data = (await response.json()) as { error?: { message?: string } };
+
+    throw new Error(data.error?.message ?? 'Registrierung fehlgeschlagen.');
+  }
+
+  const { data, error } = await supabase.auth.signInWithPassword({
     email: credentials.email,
     password: credentials.password,
-    options: { data: { display_name: credentials.displayName } },
   });
 
   if (error || !data.user) {
-    throw new Error(toGermanAuthError(error?.message, 'Registrierung fehlgeschlagen.'));
+    if (error?.message.toLowerCase().includes('email not confirmed')) {
+      return { needsEmailConfirmation: true };
+    }
+
+    throw new Error(toGermanAuthError(error?.message, 'Einloggen nach Registrierung fehlgeschlagen.'));
   }
 
-  if (data.session) {
-    await saveCurrentProfile(credentials.displayName);
-  }
-
-  return { needsEmailConfirmation: !data.session };
+  return { needsEmailConfirmation: false };
 }
 
 export async function readCurrentProfile(): Promise<AuthProfile | null> {

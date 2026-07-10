@@ -9,6 +9,7 @@ export type AuthUser = Readonly<{
   id: string;
   email: string;
   displayName: string;
+  displayNameLocked: boolean;
 }>;
 
 type AuthContextValue = Readonly<{
@@ -37,14 +38,19 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     }
 
     const fallbackDisplayName = getMetadataDisplayName(sessionUser);
-    setUser({ id: sessionUser.id, email: sessionUser.email ?? '', displayName: fallbackDisplayName });
+    setUser({ id: sessionUser.id, email: sessionUser.email ?? '', displayName: fallbackDisplayName, displayNameLocked: false });
     setStatus('authenticated');
 
     try {
       const profile = await readCurrentProfile();
 
       if (profile && authRevision === authRevisionRef.current) {
-        setUser({ id: sessionUser.id, email: sessionUser.email ?? '', displayName: profile.displayName });
+        setUser({
+          id: sessionUser.id,
+          email: sessionUser.email ?? '',
+          displayName: profile.displayName,
+          displayNameLocked: profile.displayNameLocked === true,
+        });
       }
     } catch (error) {
       console.warn('Auth profile read failed', error);

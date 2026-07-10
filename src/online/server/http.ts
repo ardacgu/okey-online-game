@@ -32,6 +32,10 @@ export async function getIdentityFromRequest(request: Request): Promise<OnlinePl
 
     const profileDisplayName = await readProfileDisplayName(supabase, user.id);
 
+    if (profileDisplayName.isDeleted) {
+      throw new OnlineGameError('ACCOUNT_DELETED', 'Dieser Account wurde gelöscht.');
+    }
+
     return {
       playerId: user.id,
       displayName: profileDisplayName.displayName ?? readMetadataDisplayName(user.user_metadata),
@@ -66,26 +70,36 @@ export async function assertSupabaseUserIsAllowed(userId: string): Promise<void>
 async function readProfileDisplayName(
   supabase: Awaited<ReturnType<typeof createCookieSupabaseServerClient>>,
   userId: string,
-): Promise<{ displayName: string | null }> {
+): Promise<{ displayName: string | null; isDeleted: boolean }> {
   try {
     const result = await Promise.race([
-      supabase.from('profiles').select('display_name').eq('user_id', userId).maybeSingle(),
+      supabase
+        .from('profiles')
+        .select('display_name, display_name_locked, account_deleted_at')
+        .eq('user_id', userId)
+        .maybeSingle(),
       waitForProfileFallback(),
     ]);
 
     if (!result) {
-      return { displayName: null };
+      return { displayName: null, isDeleted: false };
     }
 
     if (result.error) {
       logSafeSupabaseError('Supabase profile read failed', result.error);
-      return { displayName: null };
+      return { displayName: null, isDeleted: false };
     }
 
-    return { displayName: typeof result.data?.display_name === 'string' ? result.data.display_name : null };
+    return {
+      displayName:
+        result.data?.display_name_locked === true && typeof result.data?.display_name === 'string'
+          ? result.data.display_name
+          : null,
+      isDeleted: typeof result.data?.account_deleted_at === 'string',
+    };
   } catch (error) {
     logSafeSupabaseError('Supabase profile read failed', error);
-    return { displayName: null };
+    return { displayName: null, isDeleted: false };
   }
 }
 
@@ -139,6 +153,8 @@ function statusForError(code: OnlineGameError['code']): number {
     case 'DEVELOPMENT_AUTH_DISABLED':
       return 401;
     case 'ACCOUNT_BANNED':
+    case 'ACCOUNT_DELETED':
+    case 'GUEST_NOT_ALLOWED':
     case 'NOT_ROOM_HOST':
     case 'NOT_ROOM_MEMBER':
       return 403;
