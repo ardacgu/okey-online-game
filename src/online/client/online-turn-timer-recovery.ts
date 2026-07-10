@@ -94,11 +94,23 @@ export function canViewerSendOnlineTurnTimerCommand(
   game: PlayerGameViewResponse,
   type: OnlineTurnTimerCommandSnapshot['type'],
 ): boolean {
-  if (type !== 'botTurn') {
+  const viewer = game.players.find((player) => player.id === game.selfPlayerId);
+
+  if (viewer?.memberType !== 'human') {
+    return false;
+  }
+
+  if (type === 'botTurn') {
     return true;
   }
 
-  const viewer = game.players.find((player) => player.id === game.selfPlayerId);
+  return viewer.isHost;
+}
 
-  return Boolean(viewer?.isHost && viewer.memberType === 'human');
+export function createOnlineBotTurnCommandId(
+  gameId: string,
+  command: OnlineTurnTimerCommandSnapshot,
+  deadlineAt: number,
+): string {
+  return ['bot', gameId, command.expectedVersion, command.turnKey, Math.trunc(deadlineAt)].join(':');
 }

@@ -55,6 +55,19 @@ async function createHostBotGame(difficulty: BotDifficulty = 'medium') {
   return { repository, service, setNow, roomCode: room.roomCode, game: started.game };
 }
 
+async function createMixedBotGame(difficulty: BotDifficulty = 'medium') {
+  const { repository, service, setNow } = createService();
+  const room = await service.createRoom(players[0]);
+
+  await service.addBot(room.roomCode, players[0], difficulty);
+  await service.joinRoom(room.roomCode, players[1]);
+  await service.addBot(room.roomCode, players[0], difficulty);
+
+  const started = await service.startGame(room.roomCode, players[0]);
+
+  return { repository, service, setNow, roomCode: room.roomCode, game: started.game };
+}
+
 async function markGameFinished(repository: InMemoryOnlineGameRepository, game: PlayerGameViewResponse) {
   const session = await repository.loadGame(game.gameId);
   const room = await repository.findRoomByCode(game.roomCode);
@@ -624,6 +637,22 @@ describe('online turn timers', () => {
     expect(botView.turnTimer?.kind).toBe('bot');
   }, 20_000);
 
+  it('allows a non-host room member to trigger a due online bot turn check', async () => {
+    const { service, setNow, game } = await createMixedBotGame();
+    const tile = privateHand(game, 'p1')[0];
+    const afterHuman = await service.submitGameCommand(command(game, 'discardTile', 'cmd-non-host-bot-ready', tile.id), players[0]);
+    const botReady = afterHuman.game as PlayerGameViewResponse;
+
+    expect(botReady.players.find((player) => player.id === botReady.activePlayerId)?.memberType).toBe('bot');
+
+    setNow(botReady.turnTimer?.deadlineAt ?? 0);
+    const botResult = await service.submitTurnTimerCommand(timerCommand(botReady, 'botTurn', 'cmd-non-host-bot-due'), players[1]);
+    const botView = botResult.game as PlayerGameViewResponse;
+
+    expect(botView.version).toBe(botReady.version + 1);
+    expect(botView.activePlayerId).not.toBe(botReady.activePlayerId);
+  }, 20_000);
+
   it('waits for near-deadline online bot timer commands but rejects commands that are too early', async () => {
     const { service, setNow, game } = await createHostBotGame();
     const tile = privateHand(game, 'p1')[0];
@@ -672,6 +701,19 @@ describe('online turn timers', () => {
     expect(second.game?.version).toBe(first.game?.version);
     expect(second.game?.activePlayerId).toBe(first.game?.activePlayerId);
   }, 20_000);
+
+  it('rejects human timeout commands from non-host room members', async () => {
+    const { service, setNow, game } = await createHumanGame();
+    const discarded = privateHand(game, 'p1')[0];
+    const afterDiscard = await service.submitGameCommand(command(game, 'discardTile', 'cmd-non-host-timeout-ready', discarded.id), players[0]);
+    const p2View = afterDiscard.game as PlayerGameViewResponse;
+
+    setNow(p2View.turnTimer?.deadlineAt ?? 0);
+
+    await expect(service.submitTurnTimerCommand(timerCommand(p2View, 'timeoutTurn', 'cmd-non-host-timeout'), players[2])).rejects.toMatchObject({
+      code: 'NOT_ROOM_HOST',
+    });
+  });
 
   it('rejects stale timer commands after a version change', async () => {
     const { service, setNow, game } = await createHostBotGame();

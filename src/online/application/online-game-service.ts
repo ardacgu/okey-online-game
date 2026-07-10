@@ -441,6 +441,11 @@ export class OnlineGameService {
 
     const { room, session } = await this.loadGameWithRoom(command.gameId);
     assertRoomMember(room, identity.playerId);
+
+    if (command.type === 'timeoutTurn') {
+      assertHost(room, identity.playerId);
+    }
+
     logOnlineBotCommand(command, 'received', {
       playerId: identity.playerId,
       currentVersion: session.version,

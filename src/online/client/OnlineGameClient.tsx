@@ -31,6 +31,7 @@ import { OnlineGameRewardNotice } from './OnlineGameRewardNotice';
 import {
   canViewerSendOnlineTurnTimerCommand,
   classifyOnlineTurnTimerFailure,
+  createOnlineBotTurnCommandId,
   getOnlineTurnTimerCommandDelayMs,
   getOnlineTurnTimerRetryDelayMs,
   isOnlineTurnTimerCommandCurrent,
@@ -261,8 +262,10 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
       return;
     }
 
-    const commandId = createOnlineCommandId();
     const commandSnapshot: OnlineTurnTimerCommandSnapshot = { type, expectedVersion, activePlayerId, turnKey };
+    const commandId = type === 'botTurn' && botTiming
+      ? createOnlineBotTurnCommandId(gameId, commandSnapshot, botTiming.deadlineAt)
+      : createOnlineCommandId();
 
     try {
       const shouldLogBotTiming = botTiming !== null && process.env.NODE_ENV === 'development';
