@@ -152,16 +152,40 @@ Die sichere Vorlage `.env.example` dokumentiert die benötigten Variablen ohne e
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
 SUPABASE_SECRET_KEY=
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
+ADMIN_USER_IDS=
 ONLINE_REPOSITORY_MODE=memory
 LOCAL_ONLINE_AUTH_SECRET=replace-with-a-long-random-local-secret
+NEXT_ALLOWED_DEV_ORIGINS=
+ENABLE_DEBUG_ROUTES=
 ```
 
 Hinweise:
 
 - Browser-Code darf nur öffentliche Supabase-Werte verwenden.
 - `SUPABASE_SECRET_KEY` bleibt serverseitig.
+- `NEXT_PUBLIC_SITE_URL` sollte lokal auf `http://localhost:3000` zeigen und in Vercel auf die echte Produktionsdomain gesetzt werden.
+- `ADMIN_USER_IDS` ist eine kommagetrennte Liste der Supabase-User-IDs, die Zugriff auf den Admin-Bereich bekommen.
 - Im Modus `ONLINE_REPOSITORY_MODE=memory` funktioniert die lokale Entwicklungsidentität.
 - In Supabase-Modi wird die Entwicklungsidentität deaktiviert.
+- `NEXT_ALLOWED_DEV_ORIGINS` ist nur für lokale Network-Tests gedacht, zum Beispiel mit der LAN-IP des Entwicklungsrechners. Die getrackte Konfiguration enthält bewusst keine feste LAN-IP.
+- `ENABLE_DEBUG_ROUTES=1` schaltet Debug-Routen in Production bewusst frei. Für normale Deployments leer lassen.
+- `.env.local` bleibt lokal, wird nicht committed und darf keine echten Secrets in Git bringen.
+
+Für lokale Tests über ein Handy im selben Netzwerk kann der Dev-Server so gestartet werden:
+
+```bash
+npm run dev:network
+```
+
+Dann können temporär lokale Werte wie diese in `.env.local` verwendet werden:
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=http://<deine-mac-lan-ip>:54321
+NEXT_ALLOWED_DEV_ORIGINS=<deine-mac-lan-ip>
+```
+
+Für Supabase Cloud müssen vor einem Deployment die Auth-Einstellungen (`site_url` und erlaubte Redirect-URLs) auf die echte Domain zeigen. Die getrackte `supabase/config.toml` bleibt auf lokale Loopback-Defaults ausgerichtet.
 
 ## Erfüllung der Schulanforderungen
 

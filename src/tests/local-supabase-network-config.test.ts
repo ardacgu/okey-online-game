@@ -10,15 +10,16 @@ describe('local Supabase network config', () => {
     expect(config).toContain('enable_anonymous_sign_ins = true');
   });
 
-  it('allows the current network dev origin for local auth redirects', () => {
-    expect(config).toContain('site_url = "http://192.168.178.52:3000"');
-    expect(config).toContain('http://192.168.178.52:3000');
+  it('keeps tracked local auth redirects on loopback defaults', () => {
+    expect(config).toContain('site_url = "http://localhost:3000"');
+    expect(config).toContain('http://127.0.0.1:3000');
     expect(config).toContain('http://localhost:3000');
   });
 
-  it('does not keep the previous phone network IP in local dev config', () => {
-    expect(config).not.toContain('192.168.13.196');
-    expect(nextConfig).not.toContain('192.168.13.196');
-    expect(nextConfig).toContain('192.168.178.52');
+  it('does not keep hard-coded LAN IPs in tracked dev config', () => {
+    expect(config).not.toMatch(/192\.168\.\d+\.\d+/);
+    expect(nextConfig).not.toMatch(/192\.168\.\d+\.\d+/);
+    expect(nextConfig).toContain('NEXT_ALLOWED_DEV_ORIGINS');
+    expect(nextConfig).toContain('LOCAL_DEV_HOST');
   });
 });

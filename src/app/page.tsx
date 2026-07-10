@@ -3,9 +3,10 @@ import Image from 'next/image';
 import { de } from '@/i18n/de';
 import { LocalGameLaunchButton } from '@/components/game/LocalGameLaunchButton';
 import { HowToPlayModal } from '@/components/home/HowToPlayModal';
+import { canUseDebugRoutes } from '@/components/debug/debug-route-access';
 
 export default function Home() {
-  const showDebugLink = process.env.NEXT_PUBLIC_SHOW_DEBUG_LINK === '1' || process.env.SHOW_DEBUG_LINK === '1';
+  const showDebugLink = canUseDebugRoutes() && (process.env.NEXT_PUBLIC_SHOW_DEBUG_LINK === '1' || process.env.SHOW_DEBUG_LINK === '1');
 
   return (
     <main className="okey-page okey-home-page">
