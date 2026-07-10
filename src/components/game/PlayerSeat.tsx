@@ -11,7 +11,6 @@ type PlayerSeatProps = Readonly<{
   active: boolean;
   thinking?: boolean;
   thinkingDurationMs?: number;
-  thinkingProcessing?: boolean;
   humanTimer?: boolean;
   humanTimerDurationMs?: number;
   humanTimerRemainingMs?: number;
@@ -32,7 +31,6 @@ export function PlayerSeat({
   active,
   thinking = false,
   thinkingDurationMs = 1000,
-  thinkingProcessing = false,
   humanTimer = false,
   humanTimerDurationMs = 15000,
   humanTimerRemainingMs = 15000,
@@ -71,12 +69,11 @@ export function PlayerSeat({
       </div>
       {shouldShowThinking ? (
         <div
-          className={['okey-bot-thinking', thinkingProcessing ? 'okey-bot-thinking-processing' : ''].join(' ')}
+          className="okey-bot-thinking"
           data-testid="bot-thinking-indicator"
-          data-bot-processing={thinkingProcessing ? 'true' : undefined}
           style={{ '--okey-bot-thinking-duration': String(thinkingDurationMs) + 'ms' } as React.CSSProperties}
         >
-          <span className="sr-only">{thinkingProcessing ? 'Bot-Zug wird verarbeitet' : de.game.botThinking}</span>
+          <span className="sr-only">{de.game.botThinking}</span>
           <span aria-hidden="true" />
         </div>
       ) : null}

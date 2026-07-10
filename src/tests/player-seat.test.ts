@@ -27,20 +27,4 @@ describe('PlayerSeat opponent layout', () => {
     expect(renderSeat(bot, 'left')).toContain('okey-bot-seat-layout');
     expect(renderSeat(remoteHuman, 'bottom')).not.toContain('okey-bot-seat-layout');
   });
-
-  it('keeps a visible processing state for online bot turns after the timer deadline', () => {
-    const markup = renderToStaticMarkup(
-      createElement(PlayerSeat, {
-        player: bot,
-        discardPile: [],
-        active: true,
-        position: 'top',
-        thinking: true,
-        thinkingProcessing: true,
-      }),
-    );
-
-    expect(markup).toContain('okey-bot-thinking-processing');
-    expect(markup).toContain('data-bot-processing="true"');
-  });
 });

@@ -1,4 +1,5 @@
 import type { PlayerGameViewResponse } from '../domain/types';
+import { ONLINE_BOT_TIMER_COMMAND_LEAD_MS } from '../domain/turn-timer-command-timing';
 
 export type OnlineTurnTimerCommandSnapshot = Readonly<{
   type: 'botTurn' | 'timeoutTurn';
@@ -61,6 +62,17 @@ export function getOnlineTurnTimerRetryDelayMs(
   return fallbackDelayMs;
 }
 
+export function getOnlineTurnTimerCommandDelayMs(
+  type: OnlineTurnTimerCommandSnapshot['type'],
+  deadlineAt: number,
+  now: number,
+  botCommandLeadMs = ONLINE_BOT_TIMER_COMMAND_LEAD_MS,
+): number {
+  const leadMs = type === 'botTurn' ? botCommandLeadMs : 0;
+
+  return Math.max(0, Math.ceil(deadlineAt - now - leadMs));
+}
+
 export function isOnlineTurnTimerCommandCurrent(
   game: PlayerGameViewResponse,
   command: OnlineTurnTimerCommandSnapshot,
@@ -76,10 +88,6 @@ export function isOnlineTurnTimerCommandCurrent(
     timer.turnKey === command.turnKey &&
     timer.kind === expectedKind
   );
-}
-
-export function createOnlineTurnTimerCommandKey(command: OnlineTurnTimerCommandSnapshot): string {
-  return [command.type, command.turnKey, command.expectedVersion, command.activePlayerId].join(':');
 }
 
 export function canViewerSendOnlineTurnTimerCommand(

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { OnlineGameService } from '@/online/application/online-game-service';
+import { ONLINE_BOT_TIMER_EARLY_COMMAND_GRACE_MS } from '@/online/domain/turn-timer-command-timing';
 import { ONLINE_BOT_TURN_MS_BY_DIFFICULTY, ONLINE_HUMAN_TURN_MS } from '@/online/domain/turn-timer';
 import type { OnlineGameCommand, OnlinePlayerIdentity, OnlineTurnTimerCommand, PlayerGameViewResponse } from '@/online/domain/types';
 import { InMemoryOnlineGameRepository } from '@/online/repository/in-memory-online-game-repository';
@@ -623,22 +624,21 @@ describe('online turn timers', () => {
     expect(botView.turnTimer?.kind).toBe('bot');
   }, 20_000);
 
-  it('reports only the remaining server time when an online timer command arrives early', async () => {
+  it('waits for near-deadline online bot timer commands but rejects commands that are too early', async () => {
     const { service, setNow, game } = await createHostBotGame();
     const tile = privateHand(game, 'p1')[0];
     const afterHuman = await service.submitGameCommand(command(game, 'discardTile', 'cmd-bot-early-ready', tile.id), players[0]);
     const botReady = afterHuman.game as PlayerGameViewResponse;
     const deadlineAt = botReady.turnTimer?.deadlineAt ?? 0;
-    const earlyCommand = timerCommand(botReady, 'botTurn', 'cmd-bot-early');
 
-    setNow(deadlineAt - 40);
-    await expect(service.submitTurnTimerCommand(earlyCommand, players[0])).rejects.toMatchObject({
+    setNow(deadlineAt - ONLINE_BOT_TIMER_EARLY_COMMAND_GRACE_MS - 1);
+    await expect(service.submitTurnTimerCommand(timerCommand(botReady, 'botTurn', 'cmd-bot-too-early'), players[0])).rejects.toMatchObject({
       code: 'TIMER_NOT_DUE',
-      retryAfterMs: 40,
+      retryAfterMs: ONLINE_BOT_TIMER_EARLY_COMMAND_GRACE_MS + 1,
     });
 
-    setNow(deadlineAt);
-    const applied = await service.submitTurnTimerCommand({ ...earlyCommand, commandId: 'cmd-bot-after-deadline' }, players[0]);
+    setNow(deadlineAt - 5);
+    const applied = await service.submitTurnTimerCommand(timerCommand(botReady, 'botTurn', 'cmd-bot-near-deadline'), players[0]);
 
     expect(applied.game?.version).toBe(botReady.version + 1);
   }, 20_000);

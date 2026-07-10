@@ -7,7 +7,12 @@ import { createInitialGameState, discardTile, discardTileAndDeclareVisibleWin, d
 import type { BotDifficulty, GameState, Player, Tile } from '@/types/game';
 import { OnlineGameError } from '../domain/errors';
 import { createRoomCode, normalizeRoomCode, type RandomBytes } from '../domain/room-code';
-import { createOnlineTurnTimerState, getActivePlayer, updateOnlineTurnTimerState } from '../domain/turn-timer';
+import { ONLINE_BOT_TIMER_EARLY_COMMAND_GRACE_MS } from '../domain/turn-timer-command-timing';
+import {
+  createOnlineTurnTimerState,
+  getActivePlayer,
+  updateOnlineTurnTimerState,
+} from '../domain/turn-timer';
 import type {
   OnlineCommandResult,
   OnlineGameCommand,
@@ -510,13 +515,17 @@ export class OnlineGameService {
     if (activeTimer.deadlineAt > timerCommandNow) {
       const retryAfterMs = Math.ceil(activeTimer.deadlineAt - timerCommandNow);
 
-      logOnlineBotCommand(command, 'rejected-timer-not-due', {
-        currentVersion: session.version,
-        currentTurnKey: activeTimer.turnKey,
-        deadlineAt: activeTimer.deadlineAt,
-        retryAfterMs,
-      });
-      throw new OnlineGameError('TIMER_NOT_DUE', 'Dieser Timer-Zug ist noch nicht faellig.', retryAfterMs);
+      if (command.type === 'botTurn' && retryAfterMs <= ONLINE_BOT_TIMER_EARLY_COMMAND_GRACE_MS) {
+        await waitForOnlineTimerDeadline(retryAfterMs);
+      } else {
+        logOnlineBotCommand(command, 'rejected-timer-not-due', {
+          currentVersion: session.version,
+          currentTurnKey: activeTimer.turnKey,
+          deadlineAt: activeTimer.deadlineAt,
+          retryAfterMs,
+        });
+        throw new OnlineGameError('TIMER_NOT_DUE', 'Dieser Timer-Zug ist noch nicht faellig.', retryAfterMs);
+      }
     }
 
     const isBotTurn = command.type === 'botTurn';
@@ -843,6 +852,14 @@ function createPreparedBotTurnKey(gameId: string, turnKey: string, expectedVersi
 
 function createAppliedBotTurnKey(command: Pick<OnlineTurnTimerCommand, 'gameId' | 'turnKey' | 'expectedVersion' | 'activePlayerId'>): string {
   return createPreparedBotTurnKey(command.gameId, command.turnKey, command.expectedVersion, command.activePlayerId);
+}
+
+async function waitForOnlineTimerDeadline(delayMs: number): Promise<void> {
+  if (delayMs <= 0) {
+    return;
+  }
+
+  await new Promise<void>((resolve) => setTimeout(resolve, delayMs));
 }
 
 function isOnlineBotTimingProfilingEnabled(): boolean {
