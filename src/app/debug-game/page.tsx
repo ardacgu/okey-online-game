@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import {
   createInitialGameState,
   findGroupAssignments,
@@ -6,12 +7,19 @@ import {
   findWinningArrangement,
   getEffectiveTileIdentity,
 } from '@/game-engine';
+import { canUseDebugRoutes } from '@/components/debug/debug-route-access';
 import { de } from '@/i18n/de';
 import type { OkeyTile, Tile, TileColor, TileNumber } from '@/types/game';
 
 const debugOkeyTile: OkeyTile = { color: 'red', number: 6 };
 
+export const dynamic = 'force-dynamic';
+
 export default function DebugGamePage() {
+  if (!canUseDebugRoutes()) {
+    notFound();
+  }
+
   const state = createInitialGameState({ random: () => 0.37 });
   const examples = createDebugExamples();
 

@@ -1,8 +1,16 @@
+import { notFound } from 'next/navigation';
 import { ClientSmokeProbe } from '@/components/debug/ClientSmokeProbe';
 import { MobileDebugBootstrap } from '@/components/debug/MobileDebugBootstrap';
+import { canUseDebugRoutes } from '@/components/debug/debug-route-access';
 import { isDevelopmentDebugEnabled } from '@/components/debug/mobile-debug';
 
+export const dynamic = 'force-dynamic';
+
 export default function ClientSmokePage() {
+  if (!canUseDebugRoutes()) {
+    notFound();
+  }
+
   return (
     <main className="okey-page flex min-h-dvh items-center justify-center p-6">
       <MobileDebugBootstrap enabled={isDevelopmentDebugEnabled(process.env.NODE_ENV !== 'production')} />

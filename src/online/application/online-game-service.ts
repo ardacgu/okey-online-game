@@ -493,8 +493,7 @@ export class OnlineGameService {
     if (
       !activeTimer ||
       activeTimer.activePlayerId !== command.activePlayerId ||
-      activeTimer.kind !== (command.type === 'botTurn' ? 'bot' : 'human') ||
-      activeTimer.deadlineAt > this.now()
+      activeTimer.kind !== (command.type === 'botTurn' ? 'bot' : 'human')
     ) {
       logOnlineBotCommand(command, 'rejected-invalid-timer', {
         currentVersion: session.version,
@@ -504,6 +503,20 @@ export class OnlineGameService {
         deadlineAt: activeTimer?.deadlineAt ?? null,
       });
       throw new OnlineGameError('INVALID_COMMAND', 'Dieser Timer-Zug ist noch nicht faellig oder nicht mehr aktuell.');
+    }
+
+    const timerCommandNow = this.now();
+
+    if (activeTimer.deadlineAt > timerCommandNow) {
+      const retryAfterMs = Math.ceil(activeTimer.deadlineAt - timerCommandNow);
+
+      logOnlineBotCommand(command, 'rejected-timer-not-due', {
+        currentVersion: session.version,
+        currentTurnKey: activeTimer.turnKey,
+        deadlineAt: activeTimer.deadlineAt,
+        retryAfterMs,
+      });
+      throw new OnlineGameError('TIMER_NOT_DUE', 'Dieser Timer-Zug ist noch nicht faellig.', retryAfterMs);
     }
 
     const isBotTurn = command.type === 'botTurn';

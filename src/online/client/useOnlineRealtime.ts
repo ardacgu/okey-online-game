@@ -22,8 +22,13 @@ export function useOnlineRealtime(options: UseOnlineRealtimeOptions): OnlineReal
   const { roomId, gameId, currentVersion, onRefetch } = options;
   const [status, setStatus] = useState<OnlineRealtimeStatus>('connecting');
   const latestVersionRef = useRef(currentVersion ?? 0);
+  const onRefetchRef = useRef(onRefetch);
   const refetchTimerRef = useRef<number | null>(null);
   const reconnectAttemptRef = useRef(0);
+
+  useEffect(() => {
+    onRefetchRef.current = onRefetch;
+  }, [onRefetch]);
 
   useEffect(() => {
     latestVersionRef.current = Math.max(latestVersionRef.current, currentVersion ?? 0);
@@ -95,8 +100,7 @@ export function useOnlineRealtime(options: UseOnlineRealtimeOptions): OnlineReal
       }
 
       refetchTimerRef.current = window.setTimeout(() => {
-        setStatus('refreshing');
-        void onRefetch().finally(() => {
+        void onRefetchRef.current().finally(() => {
           if (!disposed) {
             setStatus(channel ? 'connected' : 'disconnected');
           }
@@ -129,7 +133,7 @@ export function useOnlineRealtime(options: UseOnlineRealtimeOptions): OnlineReal
         void createBrowserSupabaseClient().removeChannel(channel);
       }
     };
-  }, [roomId, gameId, onRefetch]);
+  }, [roomId, gameId]);
 
   return {
     status,

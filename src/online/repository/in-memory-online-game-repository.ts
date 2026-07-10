@@ -98,6 +98,8 @@ export class InMemoryOnlineGameRepository implements OnlineGameRepository {
 
     const deletedGameIds = [...gameIds].filter((gameId) => this.games.has(gameId));
     const deletedRoomIds = [...roomIds].filter((roomId) => this.rooms.has(roomId));
+    const previousEventCount = this.events.length;
+    const previousCommandCount = this.commandResults.size;
 
     deletedGameIds.forEach((gameId) => this.games.delete(gameId));
     deletedRoomIds.forEach((roomId) => {
@@ -113,8 +115,9 @@ export class InMemoryOnlineGameRepository implements OnlineGameRepository {
     this.commandResults = new Map(
       [...this.commandResults].filter(([, result]) => !gameIds.has(result.game?.gameId ?? '') && !roomIds.has(result.room.roomId)),
     );
+    const deletedTechnicalRowCount = (previousEventCount - this.events.length) + (previousCommandCount - this.commandResults.size);
 
-    return { deletedGameIds, deletedRoomIds };
+    return { deletedGameIds, deletedRoomIds, deletedTechnicalRowCount };
   }
 
   async clear(): Promise<void> {

@@ -1,6 +1,7 @@
 'use client';
 
 import { createBrowserSupabaseClient } from '@/lib/supabase/browser';
+import { generateGuestDisplayName } from '@/online/domain/online-display-name';
 import { authHeaders as developmentAuthHeaders, ensureDevelopmentIdentity, readStoredDevelopmentIdentity, type StoredDevelopmentIdentity } from './dev-identity-client';
 
 export type OnlineClientMode = 'memory' | 'supabase';
@@ -27,13 +28,13 @@ export async function getOnlineClientMode(): Promise<OnlineClientMode> {
   return cachedMode;
 }
 
-export async function ensureOnlineIdentity(displayName: string): Promise<OnlineClientIdentity> {
+export async function ensureOnlineIdentity(displayName?: string): Promise<OnlineClientIdentity> {
   const mode = await getOnlineClientMode();
 
   if (mode === 'memory') {
     return {
       mode,
-      developmentIdentity: await ensureDevelopmentIdentity(displayName),
+      developmentIdentity: await ensureDevelopmentIdentity(displayName ?? generateGuestDisplayName()),
     };
   }
 
@@ -41,17 +42,7 @@ export async function ensureOnlineIdentity(displayName: string): Promise<OnlineC
   const { data: sessionData } = await supabase.auth.getSession();
 
   if (!sessionData.session) {
-    const { error } = await supabase.auth.signInAnonymously({
-      options: {
-        data: {
-          display_name: displayName,
-        },
-      },
-    });
-
-    if (error) {
-      throw new Error(error.message || 'Anonyme Anmeldung fehlgeschlagen.');
-    }
+    await ensureSupabaseFallbackIdentity(displayName);
   }
 
   return {
@@ -87,6 +78,28 @@ export function onlineAuthHeaders(identity: OnlineClientIdentity): HeadersInit {
   return {
     'content-type': 'application/json',
   };
+}
+
+async function ensureSupabaseFallbackIdentity(displayName?: string): Promise<void> {
+  const response = await fetch('/api/online/fallback-identity', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(displayName ? { displayName } : {}),
+  });
+
+  if (!response.ok) {
+    throw new Error(await readOnlineIdentityError(response));
+  }
+}
+
+async function readOnlineIdentityError(response: Response): Promise<string> {
+  try {
+    const data = (await response.json()) as { error?: { message?: string } };
+
+    return data.error?.message ?? 'Anonyme Anmeldung fehlgeschlagen.';
+  } catch {
+    return 'Anonyme Anmeldung fehlgeschlagen.';
+  }
 }
 export async function saveOnlineProfileBestEffort(identity: OnlineClientIdentity, displayName: string): Promise<boolean> {
   if (identity.mode !== 'supabase') {

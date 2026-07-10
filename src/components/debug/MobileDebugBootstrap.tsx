@@ -19,6 +19,8 @@ export function MobileDebugBootstrap({ enabled }: MobileDebugBootstrapProps) {
         <div id="okey-mobile-debug-local-game">LocalGame mounted: no</div>
         <div id="okey-mobile-debug-online-game">OnlineGame mounted: no</div>
         <div id="okey-mobile-debug-url" className="break-all text-amber-200">URL wird geladen ...</div>
+        <div id="okey-mobile-debug-input" className="break-all text-amber-200">Input: waiting</div>
+        <div id="okey-mobile-debug-viewport" className="break-all text-amber-200">Viewport: waiting</div>
         <div id="okey-mobile-debug-scripts">Next scripts: checking ...</div>
         <div id="okey-mobile-debug-native-scripts">Native scripts: pending</div>
         <div id="okey-mobile-debug-chunk-fetch">First chunk fetch: pending</div>
@@ -42,6 +44,8 @@ export function MobileDebugBootstrap({ enabled }: MobileDebugBootstrapProps) {
   var localGame = document.getElementById('okey-mobile-debug-local-game');
   var onlineGame = document.getElementById('okey-mobile-debug-online-game');
   var url = document.getElementById('okey-mobile-debug-url');
+  var input = document.getElementById('okey-mobile-debug-input');
+  var viewport = document.getElementById('okey-mobile-debug-viewport');
   var scripts = document.getElementById('okey-mobile-debug-scripts');
   var nativeScripts = document.getElementById('okey-mobile-debug-native-scripts');
   var chunkFetch = document.getElementById('okey-mobile-debug-chunk-fetch');
@@ -77,6 +81,8 @@ export function MobileDebugBootstrap({ enabled }: MobileDebugBootstrapProps) {
     statusText(localGame, 'LocalGame mounted', 'localGame');
     statusText(onlineGame, 'OnlineGame mounted', 'onlineGame');
     if (url) url.textContent = 'URL: ' + window.location.href;
+    if (input) input.textContent = 'Input: action=' + (state.lastAction || 'none') + ', pointer=' + (state.lastPointerTarget || 'none') + ', click=' + (state.lastClickTarget || 'none') + ', href=' + (state.lastClickedHref || 'none') + ', at=' + (state.lastInputTimestamp || 'none');
+    if (viewport) viewport.textContent = 'Viewport: path=' + window.location.pathname + ', w=' + window.innerWidth + ', h=' + window.innerHeight + ', scroll=' + Math.round(window.scrollX) + ',' + Math.round(window.scrollY);
     renderScripts();
     if (nativeScripts) nativeScripts.textContent = 'Native scripts: inline=' + (state.nativeScripts.inline || 'pending') + ', classic=' + (state.nativeScripts.classic || 'pending') + ', module=' + (state.nativeScripts.module || 'pending');
     if (chunkFetch) chunkFetch.textContent = 'First chunk fetch: ' + state.chunkFetch;
@@ -96,7 +102,12 @@ export function MobileDebugBootstrap({ enabled }: MobileDebugBootstrapProps) {
   state.setScriptStatus = state.setScriptStatus || function (key, value) { state.scripts[key] = value; render(); };
   function targetLabel(target) {
     if (!target || !target.tagName) return 'unknown';
-    return target.tagName.toLowerCase() + (target.id ? '#' + target.id : '') + (target.dataset && target.dataset.testid ? '[' + target.dataset.testid + ']' : '');
+    var label = target.tagName.toLowerCase() + (target.id ? '#' + target.id : '') + (target.dataset && target.dataset.testid ? '[' + target.dataset.testid + ']' : '');
+    var href = target.closest && target.closest('a[href]') ? target.closest('a[href]').getAttribute('href') : '';
+    var text = (target.textContent || '').replace(/\\s+/g, ' ').trim();
+    if (href) label += ' href=' + href;
+    if (text) label += ' text=' + text.slice(0, 48);
+    return label;
   }
   function addError(list, value) {
     list.push(value);
@@ -126,7 +137,19 @@ export function MobileDebugBootstrap({ enabled }: MobileDebugBootstrapProps) {
     if (detail.message) state.record(detail.message);
   });
   ['pointerdown', 'touchstart', 'click', 'focusin'].forEach(function (type) {
-    window.addEventListener(type, function (event) { state.record(type + ': ' + targetLabel(event.target)); }, true);
+    window.addEventListener(type, function (event) {
+      var label = targetLabel(event.target);
+      state.lastAction = type;
+      state.lastInputTimestamp = new Date().toLocaleTimeString();
+      if (type === 'pointerdown' || type === 'touchstart') state.lastPointerTarget = label;
+      if (type === 'click') {
+        state.lastClickTarget = label;
+        var anchor = event.target && event.target.closest ? event.target.closest('a[href]') : null;
+        state.lastClickedHref = anchor ? anchor.getAttribute('href') : 'none';
+      }
+      state.record(type + ': ' + label);
+      render();
+    }, true);
   });
   function watchScript(script) {
     var src = script.getAttribute('src') || 'inline';

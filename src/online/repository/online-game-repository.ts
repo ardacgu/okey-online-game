@@ -25,6 +25,7 @@ export type OnlineCleanupDeleteInput = Readonly<{
 export type OnlineCleanupDeleteResult = Readonly<{
   deletedGameIds: readonly string[];
   deletedRoomIds: readonly string[];
+  deletedTechnicalRowCount?: number;
 }>;
 
 export type OnlineGameRepository = Readonly<{

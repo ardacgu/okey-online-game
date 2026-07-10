@@ -6,6 +6,7 @@ import { getRelativeTablePositions } from '@/game-engine';
 import type { GameTableProps } from './GameTable';
 import { DrawPile } from './DrawPile';
 import { TileView } from './TileView';
+import { OnlineAvatarBadge } from '@/components/auth/OnlineAvatarBadge';
 
 export function MobileGameTable({
   state,
@@ -27,12 +28,13 @@ export function MobileGameTable({
   onStartDrawDrag,
   onStartDiscardDrag,
   activeDropTarget = { type: 'none' },
+  playerShopSelections = {},
 }: GameTableProps) {
   const { left: leftPlayer, top: topPlayer, right: rightPlayer } = getRelativeTablePositions(state.players, humanPlayer.id);
   const selectedTile = selectedTileId ? sortedHumanTiles.find((tile) => tile.id === selectedTileId) : null;
 
   return (
-    <section className="okey-mobile-game-table" aria-label="Mobiler Okey-Spieltisch">
+    <section className="okey-mobile-game-table" aria-label="Mobiler Okey-Spieltisch" data-table-design={playerShopSelections[humanPlayer.id]?.activeTable}>
       <div className="okey-mobile-table-top-seat">
         <MobileSeatBadge
           player={topPlayer}
@@ -47,6 +49,7 @@ export function MobileGameTable({
           discardInteractive={canTakeDiscard && topPlayer.id === previousPlayerId}
           onTakeDiscard={onTakeDiscard}
           onStartDiscardDrag={onStartDiscardDrag}
+          publicShopSelection={playerShopSelections[topPlayer.id]}
         />
       </div>
 
@@ -64,6 +67,7 @@ export function MobileGameTable({
           discardInteractive={canTakeDiscard && leftPlayer.id === previousPlayerId}
           onTakeDiscard={onTakeDiscard}
           onStartDiscardDrag={onStartDiscardDrag}
+          publicShopSelection={playerShopSelections[leftPlayer.id]}
         />
       </div>
 
@@ -104,6 +108,7 @@ export function MobileGameTable({
           discardInteractive={canTakeDiscard && rightPlayer.id === previousPlayerId}
           onTakeDiscard={onTakeDiscard}
           onStartDiscardDrag={onStartDiscardDrag}
+          publicShopSelection={playerShopSelections[rightPlayer.id]}
         />
       </div>
 
@@ -122,6 +127,7 @@ export function MobileGameTable({
           discardDropTarget={activeDropTarget.type === 'discard'}
           onTakeDiscard={onTakeDiscard}
           onStartDiscardDrag={onStartDiscardDrag}
+          publicShopSelection={playerShopSelections[humanPlayer.id]}
         />
       </div>
 
@@ -146,6 +152,7 @@ type MobileSeatBadgeProps = Readonly<{
   discardDropTarget?: boolean;
   onTakeDiscard: () => void;
   onStartDiscardDrag: (event: React.PointerEvent<HTMLButtonElement>, tile: Tile) => void;
+  publicShopSelection?: import('@/online/domain/types').PublicShopSelectionView | null;
 }>;
 
 function MobileSeatBadge({
@@ -164,6 +171,7 @@ function MobileSeatBadge({
   discardDropTarget = false,
   onTakeDiscard,
   onStartDiscardDrag,
+  publicShopSelection = null,
 }: MobileSeatBadgeProps) {
   const humanTimerProgress = Math.max(0, Math.min(1, humanTimerRemainingMs / humanTimerDurationMs));
 
@@ -184,6 +192,14 @@ function MobileSeatBadge({
       data-drop-target={discardDropEnabled ? 'discard' : undefined}
     >
       <div className="okey-mobile-seat-label">
+        {!player.isBot && publicShopSelection ? (
+          <span className="okey-mobile-seat-avatar">
+            <OnlineAvatarBadge
+              avatarId={publicShopSelection.activeAvatar}
+              frameId={publicShopSelection.activeFrame}
+            />
+          </span>
+        ) : null}
         <strong>{self ? 'Du' : player.name}</strong>
         <span>{player.hand.length}</span>
         {active ? <em>{de.game.active}</em> : null}

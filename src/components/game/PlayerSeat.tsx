@@ -2,6 +2,8 @@ import type { Player, Tile } from '@/types/game';
 import { de } from '@/i18n/de';
 import { TileBack } from './TileBack';
 import { DiscardPile } from './DiscardPile';
+import { OnlineAvatarBadge } from '@/components/auth/OnlineAvatarBadge';
+import type { PublicShopSelectionView } from '@/online/domain/types';
 
 type PlayerSeatProps = Readonly<{
   player: Player;
@@ -18,6 +20,7 @@ type PlayerSeatProps = Readonly<{
   discardDropEnabled?: boolean;
   discardDropTarget?: boolean;
   stableDiscardSize?: boolean;
+  publicShopSelection?: PublicShopSelectionView | null;
   onTakeDiscard?: () => void;
   onStartDiscardDrag?: (event: React.PointerEvent<HTMLButtonElement>, tile: Tile) => void;
 }>;
@@ -37,6 +40,7 @@ export function PlayerSeat({
   discardDropEnabled = false,
   discardDropTarget = false,
   stableDiscardSize = false,
+  publicShopSelection = null,
   onTakeDiscard,
   onStartDiscardDrag,
 }: PlayerSeatProps) {
@@ -49,7 +53,13 @@ export function PlayerSeat({
   const humanTimerProgress = Math.max(0, Math.min(1, humanTimerRemainingMs / humanTimerDurationMs));
   const humanTimerSeconds = Math.max(0, Math.ceil(humanTimerRemainingMs / 1000));
   const info = (
-    <div className="okey-seat-info">
+    <div className={`okey-seat-info${isHumanSeat && publicShopSelection ? ' okey-seat-info-with-avatar' : ''}`}>
+      {isHumanSeat && publicShopSelection ? (
+        <OnlineAvatarBadge
+          avatarId={publicShopSelection.activeAvatar}
+          frameId={publicShopSelection.activeFrame}
+        />
+      ) : null}
       <div className="truncate text-sm font-black">{player.name}</div>
       <div className={['mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wide', active ? 'bg-[#20b9a7] text-[#04382f]' : 'bg-[#fff8ea]/12 text-[#fff8ea]/72'].join(' ')}>
         {active ? de.game.active : de.game.waiting}
@@ -124,7 +134,7 @@ export function PlayerSeat({
         >
           <div className="okey-bot-discard">{discard}</div>
           <OpponentRack count={player.hand.length} compact={!isHorizontal} />
-          <div className="okey-bot-info">{info}</div>
+          <div className={`okey-bot-info${isHumanSeat && publicShopSelection ? ' okey-human-opponent-info' : ''}`}>{info}</div>
         </div>
       ) : (
         <div className="flex min-w-0 items-center justify-between gap-3">

@@ -1,8 +1,16 @@
 import type { GameActionSummary, GameState, Player, Tile } from '@/types/game';
 import { getTakeablePreviousDiscard } from '@/game-engine/player-order';
-import type { OnlineGameSession, OnlineRoom, PlayerGameView, PlayerGameViewResponse, PublicGameView, PublicPlayerView, RoomView, VisibleDiscardView } from '../domain/types';
+import type { OnlineGameSession, OnlineRoom, PlayerGameView, PlayerGameViewResponse, PublicGameView, PublicPlayerView, PublicShopSelectionView, RoomMemberView, RoomView, VisibleDiscardView } from '../domain/types';
+
+export const defaultPublicShopSelection: PublicShopSelectionView = {
+  activeAvatar: 'avatar-simit',
+  activeFrame: 'frame-wood',
+  activeTable: 'table-classic',
+};
 
 export function createRoomView(room: OnlineRoom, viewerMemberId: string | null): RoomView {
+  const members = room.members.map(toRoomMemberView);
+
   return {
     roomId: room.roomId,
     roomCode: room.roomCode,
@@ -11,9 +19,9 @@ export function createRoomView(room: OnlineRoom, viewerMemberId: string | null):
     ownMemberId: viewerMemberId,
     seats: room.seats.map((seat) => ({
       ...seat,
-      member: room.members.find((member) => member.memberId === seat.memberId) ?? null,
+      member: members.find((member) => member.memberId === seat.memberId) ?? null,
     })),
-    members: room.members,
+    members,
     gameId: room.gameId,
     updatedAt: room.updatedAt,
   };
@@ -92,6 +100,14 @@ function createPublicPlayerView(room: OnlineRoom, player: Player): PublicPlayerV
     connected: member?.connected ?? false,
     isHost: room.hostMemberId === player.id,
     botDifficulty: member?.type === 'bot' ? member.botDifficulty ?? null : null,
+    publicShopSelection: member?.type === 'bot' || player.isBot ? null : defaultPublicShopSelection,
+  };
+}
+
+function toRoomMemberView(member: OnlineRoom['members'][number]): RoomMemberView {
+  return {
+    ...member,
+    publicShopSelection: member.type === 'human' ? defaultPublicShopSelection : null,
   };
 }
 

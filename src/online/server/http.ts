@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { shouldUseSupabaseRepository } from '@/lib/supabase/config';
+import { assertUserIsNotBanned, UserBannedError } from '@/admin/server/admin-ban-service';
 import { logSafeSupabaseError } from '@/lib/supabase/safe-error';
 import { createCookieSupabaseServerClient } from '@/lib/supabase/server';
 import { isOnlineGameError, OnlineGameError } from '../domain/errors';
@@ -27,11 +28,19 @@ export async function getIdentityFromRequest(request: Request): Promise<OnlinePl
       throw new OnlineGameError('UNAUTHORIZED', 'Bitte melde dich anonym an, bevor du online spielst.');
     }
 
+    await assertSupabaseUserIsAllowed(user.id);
+
     const profileDisplayName = await readProfileDisplayName(supabase, user.id);
+
+    if (profileDisplayName.isDeleted) {
+      throw new OnlineGameError('ACCOUNT_DELETED', 'Dieser Account wurde gelöscht.');
+    }
 
     return {
       playerId: user.id,
-      displayName: profileDisplayName ?? readMetadataDisplayName(user.user_metadata),
+      displayName: profileDisplayName.displayName ?? readMetadataDisplayName(user.user_metadata),
+      isAnonymous: user.is_anonymous === true,
+      hasStoredProfileName: profileDisplayName.displayName !== null,
     };
   }
 
@@ -46,29 +55,51 @@ export async function getIdentityFromRequest(request: Request): Promise<OnlinePl
   return verifyDevelopmentToken(token);
 }
 
+export async function assertSupabaseUserIsAllowed(userId: string): Promise<void> {
+  try {
+    await assertUserIsNotBanned(userId);
+  } catch (error) {
+    if (error instanceof UserBannedError) {
+      throw new OnlineGameError('ACCOUNT_BANNED', error.message);
+    }
+
+    throw error;
+  }
+}
+
 async function readProfileDisplayName(
   supabase: Awaited<ReturnType<typeof createCookieSupabaseServerClient>>,
   userId: string,
-): Promise<string | null> {
+): Promise<{ displayName: string | null; isDeleted: boolean }> {
   try {
     const result = await Promise.race([
-      supabase.from('profiles').select('display_name').eq('user_id', userId).maybeSingle(),
+      supabase
+        .from('profiles')
+        .select('display_name, display_name_locked, account_deleted_at')
+        .eq('user_id', userId)
+        .maybeSingle(),
       waitForProfileFallback(),
     ]);
 
     if (!result) {
-      return null;
+      return { displayName: null, isDeleted: false };
     }
 
     if (result.error) {
       logSafeSupabaseError('Supabase profile read failed', result.error);
-      return null;
+      return { displayName: null, isDeleted: false };
     }
 
-    return typeof result.data?.display_name === 'string' ? result.data.display_name : null;
+    return {
+      displayName:
+        result.data?.display_name_locked === true && typeof result.data?.display_name === 'string'
+          ? result.data.display_name
+          : null,
+      isDeleted: typeof result.data?.account_deleted_at === 'string',
+    };
   } catch (error) {
     logSafeSupabaseError('Supabase profile read failed', error);
-    return null;
+    return { displayName: null, isDeleted: false };
   }
 }
 
@@ -108,6 +139,7 @@ export function errorJson(error: unknown, options: ErrorJsonOptions = {}): NextR
       error: {
         code: onlineError.code,
         message: onlineError.message,
+        ...(onlineError.retryAfterMs !== null ? { retryAfterMs: onlineError.retryAfterMs } : {}),
       },
       ...(includeDevelopmentDetails ? { developmentDetails: options.developmentDetails } : {}),
     },
@@ -120,6 +152,9 @@ function statusForError(code: OnlineGameError['code']): number {
     case 'UNAUTHORIZED':
     case 'DEVELOPMENT_AUTH_DISABLED':
       return 401;
+    case 'ACCOUNT_BANNED':
+    case 'ACCOUNT_DELETED':
+    case 'GUEST_NOT_ALLOWED':
     case 'NOT_ROOM_HOST':
     case 'NOT_ROOM_MEMBER':
       return 403;
@@ -128,6 +163,7 @@ function statusForError(code: OnlineGameError['code']): number {
       return 404;
     case 'VERSION_CONFLICT':
     case 'DUPLICATE_COMMAND':
+    case 'TIMER_NOT_DUE':
       return 409;
     default:
       return 400;

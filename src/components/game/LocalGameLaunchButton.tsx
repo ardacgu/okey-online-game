@@ -30,6 +30,13 @@ export function LocalGameLaunchButton({ variant = 'primary' }: LocalGameLaunchBu
       void requestMobileGameMode(document.documentElement, orientation);
     }
 
+    if (process.env.NODE_ENV === 'development') {
+      console.info('LOCAL_GAME_NAVIGATE', {
+        target: '/play/local',
+        touchMobile: isTouchMobileGameViewport(),
+      });
+    }
+
     router.push('/play/local');
   }, [router]);
 

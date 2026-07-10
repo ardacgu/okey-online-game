@@ -4,6 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "next dev --webpack",
+    "dev:network": "next dev --webpack --hostname 0.0.0.0",
+    "dev:local:supabase": "bash scripts/restart-local-supabase-dev.sh",
+    "diagnose:supabase": "bash scripts/diagnose-local-supabase.sh",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

@@ -27,6 +27,15 @@ import { formatOnlineErrorMessage } from './online-error-message';
 import { createOnlineCommandId } from './online-command-id';
 import { useMobileDebug } from '@/components/debug/use-mobile-debug';
 import { setTileDragging } from '@/lib/mobile-game-mode';
+import { OnlineGameRewardNotice } from './OnlineGameRewardNotice';
+import {
+  canViewerSendOnlineTurnTimerCommand,
+  classifyOnlineTurnTimerFailure,
+  getOnlineTurnTimerRetryDelayMs,
+  isOnlineTurnTimerCommandCurrent,
+  OnlineApiResponseError,
+  type OnlineTurnTimerCommandSnapshot,
+} from './online-turn-timer-recovery';
 
 type CommandType = 'drawFromPile' | 'takePreviousDiscard' | 'discardTile' | 'discardAndDeclareWin';
 
@@ -60,6 +69,7 @@ type OnlineBotTimingContext = Readonly<{
 }>;
 
 const RACK_LAYOUT_STORAGE_PREFIX = 'okey-online-rack-layout:';
+const ONLINE_TURN_TIMER_RETRY_DELAY_MS = 250;
 
 export function OnlineGameClient({ gameId }: { gameId: string }) {
   const router = useRouter();
@@ -80,10 +90,12 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   const gameRootRef = useRef<HTMLElement | null>(null);
   const rackGeometryRef = useRef<RackRowGeometry[] | null>(null);
   const deferredGameRef = useRef<PlayerGameViewResponse | null>(null);
+  const latestGameRef = useRef<PlayerGameViewResponse | null>(null);
   const commandInFlightRef = useRef(false);
   const suppressClickRef = useRef(false);
   const turnTimerCommandRef = useRef<string | null>(null);
   const prepareBotTurnRef = useRef<string | null>(null);
+  const turnTimerRetryTimeoutRef = useRef<number | null>(null);
   const nowMs = useNowMs(250);
   const mobileDebug = useMobileDebug();
   const { markMounted } = mobileDebug;
@@ -101,6 +113,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   }, []);
 
   const applyGameView = useCallback((nextGame: PlayerGameViewResponse) => {
+    latestGameRef.current = nextGame;
     setGame(nextGame);
     const selfPlayer = nextGame.players.find((player) => player.id === nextGame.selfPlayerId);
 
@@ -115,13 +128,13 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
     }
   }, [gameId]);
 
-  const loadGame = useCallback(async () => {
+  const loadGame = useCallback(async (): Promise<PlayerGameViewResponse | null> => {
     const stored = await readOnlineIdentity();
     setIdentity(stored);
 
     if (!stored) {
       setMessage('Bitte erst auf der Online-Seite einen Namen waehlen.');
-      return;
+      return null;
     }
 
     const response = await fetch('/api/online/games/' + gameId, {
@@ -132,15 +145,18 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
 
     if (shouldDeferOnlineRefetchDuringDrag(Boolean(dragSession.current?.isActive))) {
       deferredGameRef.current = data.game;
-      return;
+      return data.game;
     }
 
     applyGameView(data.game);
+    return data.game;
   }, [applyGameView, gameId]);
   const realtime = useOnlineRealtime({
     gameId,
     currentVersion: game?.version ?? null,
-    onRefetch: loadGame,
+    onRefetch: async () => {
+      await loadGame();
+    },
   });
 
   useEffect(() => {
@@ -157,6 +173,12 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
     };
   }, [loadGame, realtime.pollingIntervalMs]);
 
+  useEffect(() => () => {
+    if (turnTimerRetryTimeoutRef.current !== null) {
+      window.clearTimeout(turnTimerRetryTimeoutRef.current);
+    }
+  }, []);
+
   const self = useMemo((): PrivatePlayerView | null => {
     const player = game?.players.find((candidate) => candidate.id === game.selfPlayerId);
 
@@ -172,11 +194,12 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
   const tableHuman = tableState?.players.find((player) => player.id === game?.selfPlayerId) ?? null;
   const turnTimer = game?.turnTimer ?? null;
   const activeTurnPlayer = game?.players.find((player) => player.id === game.activePlayerId) ?? null;
+  const viewerIsHost = Boolean(game?.players.find((player) => player.id === game.selfPlayerId)?.isHost);
   const turnTimerRemainingMs = turnTimer ? Math.max(0, turnTimer.deadlineAt - nowMs) : 0;
   const botThinkingPlayerId = turnTimer?.kind === 'bot' ? turnTimer.activePlayerId : null;
   const humanTimerPlayerId = turnTimer?.kind === 'human' ? turnTimer.activePlayerId : null;
   const isFinished = game?.status === 'finished';
-  const showWinDialog = Boolean(game?.result && dismissedWinGameId !== game.gameId);
+  const showWinDialog = Boolean(game?.status === 'finished' && dismissedWinGameId !== game.gameId);
 
   async function sendCommand(type: CommandType, tileId?: string) {
     if (!identity || !game || commandInFlightRef.current) {
@@ -238,13 +261,14 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
     }
 
     const commandId = createOnlineCommandId();
+    const commandSnapshot: OnlineTurnTimerCommandSnapshot = { type, expectedVersion, activePlayerId, turnKey };
 
     try {
       const shouldLogBotTiming = botTiming !== null && process.env.NODE_ENV === 'development';
       const botTurnCommandSentAt = shouldLogBotTiming ? Date.now() : null;
 
       if (botTiming && botTurnCommandSentAt !== null) {
-        console.info('[online-bot-command] send', {
+        console.info('BOT_COMMAND_SEND', {
           ...botTiming,
           commandId,
           clientPlayerId: game.selfPlayerId,
@@ -273,7 +297,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
       setInvalidTileIds([]);
 
       if (botTiming && botTurnCommandSentAt !== null && clientReceivedUpdateAt !== null) {
-        console.info('[online-bot-command] success', {
+        console.info('BOT_COMMAND_SUCCESS', {
           ...botTiming,
           commandId,
           clientPlayerId: game.selfPlayerId,
@@ -285,9 +309,11 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
       }
     } catch (error) {
       const messageText = error instanceof Error ? error.message : '';
+      const failureAction = classifyOnlineTurnTimerFailure(error);
+      const failureReceivedAt = Date.now();
 
       if (botTiming && process.env.NODE_ENV === 'development') {
-        console.info('[online-bot-command] error', {
+        console.info('BOT_COMMAND_FAILED', {
           ...botTiming,
           commandId,
           clientPlayerId: game?.selfPlayerId ?? null,
@@ -296,15 +322,38 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
         });
       }
 
-      if (messageText && !/Spielstand|aktiven Spieler|bereits/.test(messageText)) {
+      if (failureAction === 'report' && messageText) {
         setMessage(formatOnlineErrorMessage(error, 'gameAction'));
+      } else if (failureAction !== 'report') {
+        setMessage('');
       }
 
       void loadGame()
-        .then(() => {
+        .then((latestGame) => {
           if (botTiming && process.env.NODE_ENV === 'development') {
             console.info('[online-bot-command] refetch-success', { ...botTiming, commandId, clientPlayerId: game?.selfPlayerId ?? null });
           }
+
+          if (failureAction !== 'retry' || !latestGame || !isOnlineTurnTimerCommandCurrent(latestGame, commandSnapshot)) {
+            return;
+          }
+
+          if (turnTimerRetryTimeoutRef.current !== null) {
+            window.clearTimeout(turnTimerRetryTimeoutRef.current);
+          }
+
+          const retryDelayMs = getOnlineTurnTimerRetryDelayMs(error, Date.now() - failureReceivedAt, ONLINE_TURN_TIMER_RETRY_DELAY_MS);
+
+          turnTimerRetryTimeoutRef.current = window.setTimeout(() => {
+            turnTimerRetryTimeoutRef.current = null;
+            const currentGame = latestGameRef.current;
+
+            if (!currentGame || !isOnlineTurnTimerCommandCurrent(currentGame, commandSnapshot)) {
+              return;
+            }
+
+            void sendTurnTimerCommand(type, expectedVersion, activePlayerId, turnKey, botTiming);
+          }, retryDelayMs);
         })
         .catch((refetchError) => {
           if (botTiming && process.env.NODE_ENV === 'development') {
@@ -356,12 +405,12 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
     const expectedVersion = game.version;
     const commandType = turnTimer.kind === 'bot' ? 'botTurn' : 'timeoutTurn';
     const timerKey = commandType + ':' + turnTimer.turnKey + ':' + expectedVersion;
+    const viewerMaySendTimerCommand = canViewerSendOnlineTurnTimerCommand(game, commandType);
 
-    if (turnTimerCommandRef.current === timerKey) {
+    if (viewerMaySendTimerCommand && turnTimerCommandRef.current === timerKey) {
       return;
     }
 
-    turnTimerCommandRef.current = timerKey;
     const botTiming: OnlineBotTimingContext | null =
       turnTimer.kind === 'bot'
         ? {
@@ -376,8 +425,18 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
         : null;
 
     if (botTiming && process.env.NODE_ENV === 'development') {
-      console.info('[online-bot-command] schedule', { ...botTiming, clientPlayerId: game.selfPlayerId });
+      console.info('BOT_TIMER_START', {
+        ...botTiming,
+        clientPlayerId: game.selfPlayerId,
+        viewerMaySendTimerCommand,
+      });
     }
+
+    if (!viewerMaySendTimerCommand) {
+      return;
+    }
+
+    turnTimerCommandRef.current = timerKey;
 
     if (botTiming) {
       const prepareKey = 'prepare:' + timerKey;
@@ -389,6 +448,14 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
     }
 
     const timeoutId = window.setTimeout(() => {
+      if (botTiming && process.env.NODE_ENV === 'development') {
+        console.info('BOT_TIMER_DONE', {
+          ...botTiming,
+          clientPlayerId: game.selfPlayerId,
+          commandAfterDeadlineMs: Date.now() - botTiming.deadlineAt,
+        });
+      }
+
       void sendTurnTimerCommand(commandType, expectedVersion, turnTimer.activePlayerId, turnTimer.turnKey, botTiming);
     }, Math.max(0, turnTimer.deadlineAt - Date.now()));
 
@@ -397,7 +464,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
     };
   // Timer scheduling intentionally keys off server-provided turn metadata and game version.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [game?.gameId, game?.version, turnTimer?.turnKey, turnTimer?.deadlineAt, turnTimer?.kind, activeTurnPlayer?.id, identity?.mode]);
+  }, [game?.gameId, game?.version, turnTimer?.turnKey, turnTimer?.deadlineAt, turnTimer?.kind, activeTurnPlayer?.id, viewerIsHost, identity?.mode]);
 
   function runClickAlternative(action: () => void) {
     if (suppressClickRef.current) {
@@ -791,9 +858,12 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
         </div>
         {isFinished ? (
           <div className="okey-card mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3">
-            <p className="text-sm font-black text-[#23180f]">
-              {game?.result ? 'Spiel beendet. ' + (game.players.find((player) => player.id === game.result?.winnerId)?.name ?? game.result.winnerId) + ' hat gewonnen.' : 'Spiel beendet.'}
-            </p>
+            <div>
+              <p className="text-sm font-black text-[#23180f]">
+                {game?.result ? 'Spiel beendet. ' + (game.players.find((player) => player.id === game.result?.winnerId)?.name ?? game.result.winnerId) + ' hat gewonnen.' : 'Spiel beendet.'}
+              </p>
+              <OnlineGameRewardNotice amount={game?.winRewardCoins} />
+            </div>
             <Link className="okey-button-secondary px-3 py-2 text-sm" href={game?.roomCode ? '/online/room/' + game.roomCode + '?view=lobby' : '/online'}>
               Zum Raum
             </Link>
@@ -821,6 +891,9 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
               onStartDiscardDrag={startPreviousDiscardDrag}
               activeDropTarget={dragTarget}
               mobileLandscapeMode={mobileLandscapeMode}
+              playerShopSelections={Object.fromEntries(
+                (game?.players ?? []).map((player) => [player.id, player.publicShopSelection ?? null]),
+              )}
               humanRack={
                 <TileRack
                   tiles={self.hand}
@@ -893,9 +966,11 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
           </aside>
         ) : null}
         {dragPreview ? <OnlineDragPreview preview={dragPreview} /> : null}
-        {game?.result && showWinDialog ? (
+        {game?.status === 'finished' && showWinDialog ? (
           <WinDialog
             result={game.result}
+            finishReason={game.result ? 'declaredWin' : 'drawPileEmpty'}
+            rewardCoins={game.winRewardCoins}
             players={game.players.map(toTablePlayer)}
             onClose={() => setDismissedWinGameId(game.gameId)}
             onNewGame={() => router.push('/online/room/' + game.roomCode + '?view=lobby')}
@@ -1090,10 +1165,14 @@ function OnlineDragPreview({ preview }: Readonly<{ preview: DragPreviewState }>)
 }
 
 async function readApiResponse<T = unknown>(response: Response): Promise<T> {
-  const data = (await response.json()) as T & { error?: { message: string } };
+  const data = (await response.json()) as T & { error?: { code?: string; message?: string; retryAfterMs?: number } };
 
   if (!response.ok) {
-    throw new Error(data.error?.message ?? 'Die Anfrage ist fehlgeschlagen.');
+    throw new OnlineApiResponseError(
+      data.error?.code ?? null,
+      data.error?.message ?? 'Die Anfrage ist fehlgeschlagen.',
+      typeof data.error?.retryAfterMs === 'number' ? data.error.retryAfterMs : null,
+    );
   }
 
   return data;

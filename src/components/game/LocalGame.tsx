@@ -194,6 +194,15 @@ export function LocalGame({ botDebugEnabled = false }: Readonly<{ botDebugEnable
     markMounted('localGame', 'LocalGame mounted: yes');
   }, [markMounted]);
 
+  useEffect(() => {
+    if (localState.isInitialized) {
+      logLocalGameLifecycle('LOCAL_GAME_STATE_CREATED', {
+        path: window.location.pathname,
+        revision: localState.game.revision,
+      });
+    }
+  }, [localState.game.revision, localState.isInitialized]);
+
   const humanPlayer = localState.game.players.find((player) => !player.isBot) ?? localState.game.players[0];
   const activePlayer = localState.game.players.find((player) => player.id === localState.game.activePlayerId);
   const sortedHumanTiles = useMemo(() => getRackTiles(createRackLayout(humanPlayer.hand, localState.rackLayout), humanPlayer.hand).flat().filter(isTile), [
@@ -222,6 +231,14 @@ export function LocalGame({ botDebugEnabled = false }: Readonly<{ botDebugEnable
       difficulty: measurement?.difficulty,
       ...details,
     });
+  }
+
+  function logLocalGameLifecycle(event: string, details: Record<string, unknown> = {}) {
+    if (process.env.NODE_ENV !== 'development') {
+      return;
+    }
+
+    console.info(event, details);
   }
 
   function startBotComputation(timer: LocalBotThinkingTimer) {
@@ -290,6 +307,27 @@ export function LocalGame({ botDebugEnabled = false }: Readonly<{ botDebugEnable
     }
 
     dispatch(action);
+  }
+
+  function startLocalGameFromPanel() {
+    try {
+      logLocalGameLifecycle('LOCAL_GAME_START_CLICKED', {
+        path: window.location.pathname,
+      });
+      dispatchSafely({ type: 'newGame' });
+    } catch (error) {
+      logLocalGameLifecycle('LOCAL_GAME_START_FAILED', {
+        message: error instanceof Error ? error.message : String(error),
+      });
+      dispatch({ type: 'setMessage', message: de.game.localStartFailed });
+    }
+  }
+
+  function handleLocalHomeNavigation(source: string) {
+    logLocalGameLifecycle('LOCAL_GAME_REDIRECT_HOME', {
+      source,
+      path: window.location.pathname,
+    });
   }
 
   function reportTileTouchStart(event: React.TouchEvent<HTMLDivElement>) {
@@ -588,7 +626,7 @@ export function LocalGame({ botDebugEnabled = false }: Readonly<{ botDebugEnable
       game: result.state,
       rackLayout: createRackLayout(getHumanPlayer(result.state).hand, previousLocalState.rackLayout),
       botDecision: result.decision,
-      showWinDialog: Boolean(result.state.result) || previousLocalState.showWinDialog,
+      showWinDialog: shouldShowRoundResultDialog(result.state) || previousLocalState.showWinDialog,
       message: null,
     });
   }
@@ -919,7 +957,12 @@ export function LocalGame({ botDebugEnabled = false }: Readonly<{ botDebugEnable
           onChange={(difficulty) => dispatchSafely({ type: 'setBotDifficulty', difficulty })}
         />
         <div className="okey-local-header-actions flex min-w-0 items-center gap-2">
-          <Link className="okey-button-ghost inline-flex min-h-9 items-center justify-center px-3 py-1.5 text-xs" href="/">
+          <Link
+            className="okey-button-ghost inline-flex min-h-9 items-center justify-center px-3 py-1.5 text-xs"
+            href="/"
+            prefetch={false}
+            onClick={() => handleLocalHomeNavigation('topbar')}
+          >
             Zurueck
           </Link>
           {localState.isInitialized ? (
@@ -974,10 +1017,15 @@ export function LocalGame({ botDebugEnabled = false }: Readonly<{ botDebugEnable
           <h1 id="local-start-title">{de.game.localStartTitle}</h1>
           <p>{de.game.localStartText}</p>
           <div className="okey-local-start-actions">
-            <button type="button" className="okey-button px-5 py-3 text-sm" onClick={() => dispatchSafely({ type: 'newGame' })}>
+            <button type="button" className="okey-button px-5 py-3 text-sm" onClick={startLocalGameFromPanel}>
               {de.game.localStartConfirm}
             </button>
-            <Link className="okey-button-ghost inline-flex min-h-11 items-center justify-center px-4 py-2 text-sm" href="/">
+            <Link
+              className="okey-button-ghost inline-flex min-h-11 items-center justify-center px-4 py-2 text-sm"
+              href="/"
+              prefetch={false}
+              onClick={() => handleLocalHomeNavigation('start-panel')}
+            >
               {de.game.localStartBack}
             </Link>
           </div>
@@ -1006,12 +1054,16 @@ export function LocalGame({ botDebugEnabled = false }: Readonly<{ botDebugEnable
         </div>
       ) : null}
       <GameMessage message={localState.message} />
-      {localState.game.result && localState.showWinDialog ? (
+      {shouldShowRoundResultDialog(localState.game) && localState.showWinDialog ? (
         <WinDialog
           result={localState.game.result}
+          finishReason={localState.game.finishReason}
           players={localState.game.players}
           onClose={() => dispatchSafely({ type: 'closeWinDialog' })}
           onNewGame={() => dispatchSafely({ type: 'newGame' })}
+          closeHref="/"
+          closeLabel={de.common.backToHome}
+          newGameLabel="Neue Partie starten"
         />
       ) : null}
       {dragPreview ? <DragPreview draggedTile={dragPreview} refCallback={(element) => (previewRef.current = element)} /> : null}
@@ -1038,7 +1090,7 @@ function localGameReducer(state: LocalGameState, action: LocalGameAction): Local
           rackLayout: action.rackLayout,
           botDecision: action.botDecision === undefined ? state.botDecision : action.botDecision,
           selectedTileId: null,
-          showWinDialog: action.showWinDialog ?? state.showWinDialog,
+          showWinDialog: shouldShowRoundResultDialog(action.game) || Boolean(action.showWinDialog) || state.showWinDialog,
           message: action.message ?? null,
           invalidMeldTileIds: [],
         };
@@ -1062,13 +1114,17 @@ function localGameReducer(state: LocalGameState, action: LocalGameAction): Local
           message: null,
           invalidMeldTileIds: [],
         };
-      case 'drawTile':
+      case 'drawTile': {
+        const game = drawTileFromPile(state.game, state.game.activePlayerId);
+
         return {
           ...state,
-          ...withGame(state, drawTileFromPile(state.game, state.game.activePlayerId)),
+          ...withGame(state, game),
           selectedTileId: null,
+          showWinDialog: shouldShowRoundResultDialog(game) || state.showWinDialog,
           message: null,
         };
+      }
       case 'takeDiscard':
         return {
           ...state,
@@ -1133,17 +1189,21 @@ function localGameReducer(state: LocalGameState, action: LocalGameAction): Local
           ...withGame(state, result.state),
           botDecision: result.decision,
           selectedTileId: null,
-          showWinDialog: Boolean(result.state.result) || state.showWinDialog,
+          showWinDialog: shouldShowRoundResultDialog(result.state) || state.showWinDialog,
           message: null,
         };
       }
-      case 'developmentTurn':
+      case 'developmentTurn': {
+        const game = executeDevelopmentTurn(state.game);
+
         return {
           ...state,
-          ...withGame(state, executeDevelopmentTurn(state.game)),
+          ...withGame(state, game),
           selectedTileId: null,
+          showWinDialog: shouldShowRoundResultDialog(game) || state.showWinDialog,
           message: null,
         };
+      }
       case 'closeWinDialog':
         return {
           ...state,
@@ -1289,6 +1349,10 @@ function withGame(state: LocalGameState, game: GameState): Pick<LocalGameState, 
     game,
     rackLayout: createRackLayout(sortTilesForDisplay(human.hand, state.sortMode), state.rackLayout),
   };
+}
+
+function shouldShowRoundResultDialog(game: GameState): boolean {
+  return game.status === 'finished' && (Boolean(game.result) || game.finishReason === 'drawPileEmpty');
 }
 
 function getHumanPlayer(game: GameState): Player {

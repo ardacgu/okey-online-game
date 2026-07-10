@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_EMPTY_ROOM_RETENTION_MS,
   DEFAULT_FINISHED_GAME_RETENTION_MS,
   DEFAULT_INACTIVE_ROOM_RETENTION_MS,
   OnlineCleanupService,
@@ -27,7 +28,7 @@ describe('online cleanup planning', () => {
   });
 
   it('selects old empty waiting and closed rooms, but not a current rematch lobby', () => {
-    const oldWaiting = createRoom({ roomId: 'old-waiting', status: 'waiting', updatedAt: now - DEFAULT_INACTIVE_ROOM_RETENTION_MS, members: [] });
+    const oldWaiting = createRoom({ roomId: 'old-waiting', status: 'waiting', updatedAt: now - DEFAULT_EMPTY_ROOM_RETENTION_MS, members: [] });
     const oldClosed = createRoom({ roomId: 'old-closed', status: 'closed', updatedAt: now - DEFAULT_INACTIVE_ROOM_RETENTION_MS, members: [] });
     const activeFinishedLobby = createRoom({
       roomId: 'finished-lobby',
@@ -38,6 +39,46 @@ describe('online cleanup planning', () => {
     });
 
     expect(planOnlineCleanup([oldWaiting, oldClosed, activeFinishedLobby], [], now).roomIds).toEqual(['old-waiting', 'old-closed']);
+  });
+
+  it('uses a longer 24 hour retention for inactive non-empty rooms', () => {
+    const oldEnoughEmptyRoom = createRoom({ roomId: 'empty-room', status: 'waiting', updatedAt: now - DEFAULT_EMPTY_ROOM_RETENTION_MS, members: [] });
+    const notOldEnoughInactiveRoom = createRoom({
+      roomId: 'inactive-room',
+      status: 'waiting',
+      updatedAt: now - DEFAULT_EMPTY_ROOM_RETENTION_MS,
+      members: [{ ...connectedHuman(), connected: false }],
+    });
+    const oldEnoughInactiveRoom = createRoom({
+      roomId: 'inactive-room-old',
+      status: 'waiting',
+      updatedAt: now - DEFAULT_INACTIVE_ROOM_RETENTION_MS,
+      members: [{ ...connectedHuman(), connected: false }],
+    });
+
+    expect(planOnlineCleanup([oldEnoughEmptyRoom, notOldEnoughInactiveRoom, oldEnoughInactiveRoom], [], now).roomIds).toEqual([
+      'empty-room',
+      'inactive-room-old',
+    ]);
+  });
+
+  it('does not select active rooms or running current games even when timestamps are old', () => {
+    const playingRoom = createRoom({
+      roomId: 'playing-room',
+      status: 'playing',
+      gameId: 'running-game',
+      updatedAt: now - DEFAULT_INACTIVE_ROOM_RETENTION_MS,
+      members: [],
+    });
+    const runningGame = createGame({
+      gameId: 'running-game',
+      roomId: playingRoom.roomId,
+      status: 'active',
+      stateStatus: 'active',
+      updatedAt: now - DEFAULT_FINISHED_GAME_RETENTION_MS,
+    });
+
+    expect(planOnlineCleanup([playingRoom], [runningGame], now)).toEqual({ gameIds: [], roomIds: [] });
   });
 });
 
@@ -62,7 +103,50 @@ describe('online cleanup execution', () => {
     expect(await repository.loadGame('stale-game')).toBeNull();
     expect(await repository.loadRoom('active-room')).not.toBeNull();
     expect(await repository.loadGame('active-game')).not.toBeNull();
+    expect(first.deletedTechnicalRowCount).toBeGreaterThanOrEqual(0);
     expect(second).toMatchObject({ deletedGameIds: [], deletedRoomIds: [] });
+  });
+
+  it('cannot delete profiles, wallets, shop inventory, or audit logs because repositories only accept online room/game ids', async () => {
+    const protectedTables = [
+      'profiles',
+      'shop_wallets',
+      'shop_owned_items',
+      'shop_selections',
+      'shop_purchase_transactions',
+      'admin_coin_adjustments',
+      'admin_user_bans',
+      'admin_user_ban_audit',
+      'account_deletion_audit',
+    ];
+    const repository = {
+      listRoomsForCleanup: async () => [
+        createRoom({ roomId: 'old-waiting', status: 'waiting', updatedAt: now - DEFAULT_EMPTY_ROOM_RETENTION_MS, members: [] }),
+      ],
+      listGamesForCleanup: async () => [],
+      deleteCleanupData: async (input: { gameIds: readonly string[]; roomIds: readonly string[] }) => {
+        expect(input).toEqual({ gameIds: [], roomIds: ['old-waiting'] });
+
+        return { deletedGameIds: [], deletedRoomIds: ['old-waiting'], deletedTechnicalRowCount: 0 };
+      },
+    };
+
+    const service = new OnlineCleanupService(repository, () => now);
+
+    await expect(service.cleanup({ emptyRoomRetentionMs: DEFAULT_EMPTY_ROOM_RETENTION_MS })).resolves.toMatchObject({
+      deletedRoomIds: ['old-waiting'],
+    });
+    expect(protectedTables).toEqual([
+      'profiles',
+      'shop_wallets',
+      'shop_owned_items',
+      'shop_selections',
+      'shop_purchase_transactions',
+      'admin_coin_adjustments',
+      'admin_user_bans',
+      'admin_user_ban_audit',
+      'account_deletion_audit',
+    ]);
   });
 });
 

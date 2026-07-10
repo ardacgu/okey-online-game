@@ -40,7 +40,7 @@ describe('route handlers', () => {
     expect(data.error.code).toBe('UNAUTHORIZED');
   });
 
-  it('creates a room with a bearer token', async () => {
+  it('creates a room with the stored identity name and ignores browser-provided names', async () => {
     const token = await createToken('Ada');
     const response = await createRoomRoute(jsonRequest('/api/online/rooms', { displayName: 'Testspieler' }, bearer(token)));
     const data = (await response.json()) as {
@@ -51,7 +51,7 @@ describe('route handlers', () => {
     expect(data.room.roomCode).toHaveLength(6);
     expect(data.room.gameId).toBeNull();
     expect(data.room.hostMemberId).toMatch(/^dev-/);
-    expect(data.room.members[0]?.displayName).toBe('Testspieler');
+    expect(data.room.members[0]?.displayName).toBe('Ada');
   });
 
   it('joins a room through the join route', async () => {
@@ -64,7 +64,7 @@ describe('route handlers', () => {
 
     expect(joinResponse.status).toBe(200);
     expect(joinData.room.members).toHaveLength(2);
-    expect(joinData.room.members[1]?.displayName).toBe('Gastname');
+    expect(joinData.room.members[1]?.displayName).toBe('Ben');
   });
 
   it('does not run the timer endpoint for a game that has not been started', async () => {
