@@ -5,7 +5,7 @@ import { buildShopReadModel } from '@/online/shop/shop-read-model';
 import { getDefaultShopSelection } from '@/online/shop/shop-selection';
 
 describe('online shop read model', () => {
-  it('maps all current items without changing their locked state', () => {
+  it('maps all current items without mutating the production catalog', () => {
     const originalItems = shopItems.map((item) => ({ ...item }));
     const selection = getDefaultShopSelection();
     const readModel = buildShopReadModel({
@@ -16,9 +16,26 @@ describe('online shop read model', () => {
 
     expect(readModel.coinBalance).toBe(1_250);
     expect(readModel.items).toHaveLength(14);
-    expect(readModel.items.every((item) => item.canBuy === false)).toBe(true);
-    expect(readModel.items.every((item) => item.canSelect === false)).toBe(true);
-    expect(readModel.items.every((item) => item.statusLabel === de.shop.unavailable)).toBe(true);
+    expect(readModel.items.every((item) => item.available === true)).toBe(true);
+    expect(readModel.items.find((item) => item.id === 'avatar-simit')).toMatchObject({
+      owned: true,
+      selected: true,
+      canBuy: false,
+      canSelect: true,
+      statusLabel: de.shop.active,
+    });
+    expect(readModel.items.find((item) => item.id === 'avatar-cay')).toMatchObject({
+      owned: false,
+      canBuy: false,
+      canSelect: false,
+      statusLabel: de.shop.notPurchased,
+    });
+    expect(readModel.items.find((item) => item.id === 'table-bazaar')).toMatchObject({
+      owned: false,
+      canBuy: true,
+      canSelect: false,
+      statusLabel: de.shop.notPurchased,
+    });
     expect(shopItems).toEqual(originalItems);
   });
 
@@ -37,8 +54,8 @@ describe('online shop read model', () => {
       owned: true,
       selected: true,
       canBuy: false,
-      canSelect: false,
-      statusLabel: de.shop.unavailable,
+      canSelect: true,
+      statusLabel: de.shop.active,
     });
     expect(inventory.ownedItemIds).toEqual(['avatar-simit']);
   });

@@ -25,7 +25,7 @@ describe('online shop items', () => {
     ]);
   });
 
-  it('keeps every item unavailable during the placeholder phase', () => {
-    expect(shopItems.every((item) => item.available === false)).toBe(true);
+  it('keeps every production catalog item available for purchase', () => {
+    expect(shopItems.every((item) => item.available === true)).toBe(true);
   });
 });
