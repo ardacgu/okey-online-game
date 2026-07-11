@@ -1,7 +1,14 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { OnlineGameError } from '../domain/errors';
 import type { OnlineGameEvent, OnlineGameSession, OnlineRoom, OnlineCommandResult, RoomMember, RoomSeat } from '../domain/types';
-import type { OnlineCleanupDeleteInput, OnlineCleanupDeleteResult, OnlineGameRepository, PersistCommandInput } from './online-game-repository';
+import type {
+  OnlineCleanupDeleteInput,
+  OnlineCleanupDeleteResult,
+  OnlineGameRepository,
+  PersistCommandInput,
+  PreparedBotTurnKey,
+  PreparedBotTurnRecord,
+} from './online-game-repository';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { logSafeSupabaseError } from '@/lib/supabase/safe-error';
 import { getSafeTimingErrorCode, logOnlineBotTiming } from '../diagnostics/bot-timing-logs';
@@ -15,6 +22,7 @@ type MemberRow = Database['public']['Tables']['online_room_members']['Row'];
 type GameRow = Database['public']['Tables']['online_games']['Row'];
 type PrivateStateRow = Database['public']['Tables']['online_game_private_states']['Row'];
 type EventRow = Database['public']['Tables']['online_game_events']['Row'];
+type PreparedBotTurnRow = Database['public']['Tables']['online_prepared_bot_turns']['Row'];
 
 export class SupabaseOnlineGameRepository implements OnlineGameRepository {
   private readonly client: Client;
@@ -240,6 +248,51 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
     return data ? (data as unknown as OnlineCommandResult) : input.result;
   }
 
+  async getPreparedBotTurn(key: PreparedBotTurnKey): Promise<PreparedBotTurnRecord | null> {
+    const { data, error } = await withSupabaseStorageRetry(() =>
+      this.client
+        .from('online_prepared_bot_turns')
+        .select('*')
+        .eq('game_id', key.gameId)
+        .eq('expected_version', key.expectedVersion)
+        .eq('turn_key', key.turnKey)
+        .eq('active_player_id', key.activePlayerId)
+        .maybeSingle(),
+    );
+
+    if (error) {
+      throw toOnlineStorageError(error);
+    }
+
+    return data ? fromPreparedBotTurnRow(data) : null;
+  }
+
+  async savePreparedBotTurn(record: PreparedBotTurnRecord): Promise<PreparedBotTurnRecord> {
+    const insert = toPreparedBotTurnInsert(record);
+    const { data, error } = await withSupabaseStorageRetry(() =>
+      this.client
+        .from('online_prepared_bot_turns')
+        .upsert(insert, {
+          onConflict: 'game_id,expected_version,turn_key,active_player_id',
+          ignoreDuplicates: true,
+        })
+        .select('*')
+        .maybeSingle(),
+    );
+
+    if (error) {
+      throw toOnlineStorageError(error);
+    }
+
+    if (data) {
+      return fromPreparedBotTurnRow(data);
+    }
+
+    const existing = await this.getPreparedBotTurn(record);
+
+    return existing ?? record;
+  }
+
   async listRoomsForCleanup(): Promise<readonly OnlineRoom[]> {
     const [{ data: rooms, error: roomsError }, { data: members, error: membersError }] = await Promise.all([
       withSupabaseStorageRetry(() => this.client.from('online_rooms').select('*')),
@@ -374,6 +427,19 @@ function fromEventRow(event: EventRow): OnlineGameEvent {
   };
 }
 
+function fromPreparedBotTurnRow(row: PreparedBotTurnRow): PreparedBotTurnRecord {
+  const persisted = parsePersistedGameState(row.prepared_state);
+
+  return {
+    gameId: row.game_id,
+    expectedVersion: row.expected_version,
+    turnKey: row.turn_key,
+    activePlayerId: row.active_player_id,
+    state: persisted.state,
+    createdAt: fromIso(row.created_at),
+  };
+}
+
 function toRoomInsert(room: OnlineRoom): Database['public']['Tables']['online_rooms']['Insert'] {
   return {
     room_id: room.roomId,
@@ -440,6 +506,18 @@ function toEventInsert(event: OnlineGameEvent): Database['public']['Tables']['on
     event_type: event.type,
     payload: toJson(event.payload),
     created_at: toIso(event.createdAt),
+  };
+}
+
+function toPreparedBotTurnInsert(record: PreparedBotTurnRecord): Database['public']['Tables']['online_prepared_bot_turns']['Insert'] {
+  return {
+    game_id: record.gameId,
+    expected_version: record.expectedVersion,
+    turn_key: record.turnKey,
+    active_player_id: record.activePlayerId,
+    schema_version: GAME_STATE_SCHEMA_VERSION,
+    prepared_state: toJson(createPersistedGameState(record.state, record.expectedVersion, null)),
+    created_at: toIso(record.createdAt ?? Date.now()),
   };
 }
 

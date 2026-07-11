@@ -565,8 +565,8 @@ describe('online turn timers', () => {
     expect((afterDraw.game as PlayerGameViewResponse).turnTimer?.deadlineAt).toBe(p2View.turnTimer?.deadlineAt);
   });
 
-  it('uses the same difficulty-based thinking time for online bots as local bots', async () => {
-    const durations: Readonly<Record<BotDifficulty, number>> = { easy: 3500, medium: 5500, hard: 7500 };
+  it('uses production-safe difficulty-based thinking time for online bots', async () => {
+    const durations: Readonly<Record<BotDifficulty, number>> = { easy: 8500, medium: 9000, hard: 9500 };
 
     for (const difficulty of ['easy', 'medium', 'hard'] as const) {
       const { service, game } = await createHostBotGame(difficulty);
@@ -598,6 +598,72 @@ describe('online turn timers', () => {
     expect(applied.duplicate).toBe(false);
     expect((applied.game as PlayerGameViewResponse).version).toBe(botReady.version + 1);
     expect((applied.game as PlayerGameViewResponse).activePlayerId).not.toBe(botReady.activePlayerId);
+  }, 20_000);
+
+  it('persists a prepared bot turn so another service instance can apply it at the deadline', async () => {
+    const { repository, service, setNow, game } = await createHostBotGame();
+    const tile = privateHand(game, 'p1')[0];
+    const afterHuman = await service.submitGameCommand(command(game, 'discardTile', 'cmd-persistent-prepare-ready', tile.id), players[0]);
+    const botReady = afterHuman.game as PlayerGameViewResponse;
+    const prepare = timerCommand(botReady, 'botTurn', 'cmd-persistent-prepare');
+
+    await service.prepareBotTurn(prepare, players[0]);
+
+    const prepared = await repository.getPreparedBotTurn({
+      gameId: botReady.gameId,
+      expectedVersion: botReady.version,
+      turnKey: botReady.turnTimer?.turnKey ?? '',
+      activePlayerId: botReady.activePlayerId,
+    });
+
+    expect(prepared).toBeTruthy();
+
+    setNow(botReady.turnTimer?.deadlineAt ?? 0);
+
+    const secondService = new OnlineGameService(repository, { now: () => botReady.turnTimer?.deadlineAt ?? 0 });
+    const applied = await secondService.submitTurnTimerCommand(timerCommand(botReady, 'botTurn', 'cmd-apply-persistent-prepare'), players[0]);
+
+    expect(applied.duplicate).toBe(false);
+    expect((applied.game as PlayerGameViewResponse).version).toBe(botReady.version + 1);
+    expect((applied.game as PlayerGameViewResponse).activePlayerId).not.toBe(botReady.activePlayerId);
+  }, 20_000);
+
+  it('allows a non-host room member to precompute a bot turn', async () => {
+    const { repository, service, game } = await createMixedBotGame();
+    const tile = privateHand(game, 'p1')[0];
+    const afterHuman = await service.submitGameCommand(command(game, 'discardTile', 'cmd-non-host-prepare-ready', tile.id), players[0]);
+    const botReady = afterHuman.game as PlayerGameViewResponse;
+
+    await service.prepareBotTurn(timerCommand(botReady, 'botTurn', 'cmd-non-host-prepare'), players[1]);
+
+    await expect(repository.getPreparedBotTurn({
+      gameId: botReady.gameId,
+      expectedVersion: botReady.version,
+      turnKey: botReady.turnTimer?.turnKey ?? '',
+      activePlayerId: botReady.activePlayerId,
+    })).resolves.toBeTruthy();
+  }, 20_000);
+
+  it('keeps simultaneous bot precompute requests idempotent', async () => {
+    const { repository, service, game } = await createMixedBotGame();
+    const tile = privateHand(game, 'p1')[0];
+    const afterHuman = await service.submitGameCommand(command(game, 'discardTile', 'cmd-concurrent-prepare-ready', tile.id), players[0]);
+    const botReady = afterHuman.game as PlayerGameViewResponse;
+    const prepare = timerCommand(botReady, 'botTurn', 'cmd-concurrent-prepare');
+
+    await Promise.all([
+      service.prepareBotTurn(prepare, players[0]),
+      service.prepareBotTurn({ ...prepare, commandId: 'cmd-concurrent-prepare-2' }, players[1]),
+    ]);
+
+    const prepared = await repository.getPreparedBotTurn({
+      gameId: botReady.gameId,
+      expectedVersion: botReady.version,
+      turnKey: botReady.turnTimer?.turnKey ?? '',
+      activePlayerId: botReady.activePlayerId,
+    });
+
+    expect(prepared).toBeTruthy();
   }, 20_000);
 
   it('does not apply a prepared bot result after its expected version becomes stale', async () => {

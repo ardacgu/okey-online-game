@@ -1,3 +1,4 @@
+import type { GameState } from '@/types/game';
 import type { CommandId, OnlineGameEvent, OnlineGameSession, OnlineRoom, OnlineCommandResult } from '../domain/types';
 
 export type CommandRecord = Readonly<{
@@ -15,6 +16,18 @@ export type PersistCommandInput = Readonly<{
   nextGame: OnlineGameSession;
   events: readonly OnlineGameEvent[];
   result: OnlineCommandResult;
+}>;
+
+export type PreparedBotTurnKey = Readonly<{
+  gameId: string;
+  expectedVersion: number;
+  turnKey: string;
+  activePlayerId: string;
+}>;
+
+export type PreparedBotTurnRecord = PreparedBotTurnKey & Readonly<{
+  state: GameState;
+  createdAt?: number;
 }>;
 
 export type OnlineCleanupDeleteInput = Readonly<{
@@ -40,6 +53,8 @@ export type OnlineGameRepository = Readonly<{
   getCommandResult: (commandId: CommandId) => Promise<OnlineCommandResult | null>;
   saveCommandResult: (commandId: CommandId, result: OnlineCommandResult) => Promise<void>;
   persistCommand: (input: PersistCommandInput) => Promise<OnlineCommandResult>;
+  getPreparedBotTurn: (key: PreparedBotTurnKey) => Promise<PreparedBotTurnRecord | null>;
+  savePreparedBotTurn: (record: PreparedBotTurnRecord) => Promise<PreparedBotTurnRecord>;
   listRoomsForCleanup: () => Promise<readonly OnlineRoom[]>;
   listGamesForCleanup: () => Promise<readonly OnlineGameSession[]>;
   deleteCleanupData: (input: OnlineCleanupDeleteInput) => Promise<OnlineCleanupDeleteResult>;

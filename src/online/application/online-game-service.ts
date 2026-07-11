@@ -27,7 +27,7 @@ import type {
   RoomSeat,
   RoomView,
 } from '../domain/types';
-import type { OnlineGameRepository } from '../repository/online-game-repository';
+import type { OnlineGameRepository, PreparedBotTurnRecord } from '../repository/online-game-repository';
 import { createPlayerGameView, createRoomView } from '../views/game-views';
 
 type IdFactory = () => string;
@@ -340,6 +340,24 @@ export class OnlineGameService {
       return;
     }
 
+    const preparedKey = {
+      gameId: command.gameId,
+      turnKey: timer.turnKey,
+      expectedVersion: session.version,
+      activePlayerId: activePlayer.id,
+    };
+    const existingPrepared = await this.repository.getPreparedBotTurn(preparedKey);
+
+    if (existingPrepared) {
+      logOnlineBotTiming('BOT_PREPARE_REUSED', {
+        gameId: command.gameId,
+        difficulty: activePlayer.botDifficulty ?? 'medium',
+        turnKey: timer.turnKey,
+        source: 'repository',
+      });
+      return;
+    }
+
     const key = createPreparedBotTurnKey(command.gameId, timer.turnKey, session.version, activePlayer.id);
     const existing = this.preparedBotTurns.get(key);
 
@@ -359,7 +377,11 @@ export class OnlineGameService {
         prepareMs: finishedAt - startedAt,
       });
 
-      return { gameId: command.gameId, turnKey: timer.turnKey, expectedVersion: session.version, activePlayerId: activePlayer.id, state: result.state };
+      return this.repository.savePreparedBotTurn({
+        ...preparedKey,
+        state: result.state,
+        createdAt: finishedAt,
+      });
     });
 
     this.preparedBotTurns.set(key, prepared);
@@ -701,7 +723,18 @@ export class OnlineGameService {
     session: OnlineGameSession,
     timer: NonNullable<OnlineGameSession['turnTimer']>,
     activePlayerId: string,
-  ): Promise<PreparedOnlineBotTurn | null> {
+  ): Promise<PreparedOnlineBotTurn | PreparedBotTurnRecord | null> {
+    const persistent = await this.repository.getPreparedBotTurn({
+      gameId: session.gameId,
+      turnKey: timer.turnKey,
+      expectedVersion: session.version,
+      activePlayerId,
+    });
+
+    if (persistent) {
+      return persistent;
+    }
+
     const key = createPreparedBotTurnKey(session.gameId, timer.turnKey, session.version, activePlayerId);
     const prepared = this.preparedBotTurns.get(key);
 
