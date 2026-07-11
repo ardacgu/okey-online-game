@@ -1,5 +1,4 @@
 import type { PlayerGameViewResponse } from '../domain/types';
-import { ONLINE_BOT_TIMER_COMMAND_LEAD_MS } from '../domain/turn-timer-command-timing';
 
 export type OnlineTurnTimerCommandSnapshot = Readonly<{
   type: 'botTurn' | 'timeoutTurn';
@@ -62,17 +61,6 @@ export function getOnlineTurnTimerRetryDelayMs(
   return fallbackDelayMs;
 }
 
-export function getOnlineTurnTimerCommandDelayMs(
-  type: OnlineTurnTimerCommandSnapshot['type'],
-  deadlineAt: number,
-  now: number,
-  botCommandLeadMs = ONLINE_BOT_TIMER_COMMAND_LEAD_MS,
-): number {
-  const leadMs = type === 'botTurn' ? botCommandLeadMs : 0;
-
-  return Math.max(0, Math.ceil(deadlineAt - now - leadMs));
-}
-
 export function isOnlineTurnTimerCommandCurrent(
   game: PlayerGameViewResponse,
   command: OnlineTurnTimerCommandSnapshot,
@@ -94,23 +82,11 @@ export function canViewerSendOnlineTurnTimerCommand(
   game: PlayerGameViewResponse,
   type: OnlineTurnTimerCommandSnapshot['type'],
 ): boolean {
-  const viewer = game.players.find((player) => player.id === game.selfPlayerId);
-
-  if (viewer?.memberType !== 'human') {
-    return false;
-  }
-
-  if (type === 'botTurn') {
+  if (type !== 'botTurn') {
     return true;
   }
 
-  return viewer.isHost;
-}
+  const viewer = game.players.find((player) => player.id === game.selfPlayerId);
 
-export function createOnlineBotTurnCommandId(
-  gameId: string,
-  command: OnlineTurnTimerCommandSnapshot,
-  deadlineAt: number,
-): string {
-  return ['bot', gameId, command.expectedVersion, command.turnKey, Math.trunc(deadlineAt)].join(':');
+  return Boolean(viewer?.isHost && viewer.memberType === 'human');
 }
