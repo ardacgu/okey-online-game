@@ -6,7 +6,7 @@ import { InvalidVisibleWinningArrangementError } from '@/game-engine/visible-win
 import { createInitialGameState, discardTile, discardTileAndDeclareVisibleWin, drawTileFromPile, takePreviousDiscard } from '@/game-engine/state';
 import type { BotDifficulty, GameState, Player, Tile } from '@/types/game';
 import { logOnlineBotTiming } from '../diagnostics/bot-timing-logs';
-import { OnlineGameError } from '../domain/errors';
+import { isOnlineGameError, OnlineGameError } from '../domain/errors';
 import { createRoomCode, normalizeRoomCode, type RandomBytes } from '../domain/room-code';
 import { ONLINE_BOT_TIMER_EARLY_COMMAND_GRACE_MS } from '../domain/turn-timer-command-timing';
 import {
@@ -304,6 +304,11 @@ export class OnlineGameService {
   async getPlayerGameView(gameId: string, identity: OnlinePlayerIdentity): Promise<PlayerGameViewResponse> {
     const { room, session } = await this.loadGameWithRoom(gameId);
     assertRoomMember(room, identity.playerId);
+    const dueBotTurn = await this.resolveDueBotTurnForRead(room, session, identity);
+
+    if (dueBotTurn?.game) {
+      return dueBotTurn.game as PlayerGameViewResponse;
+    }
 
     return createPlayerGameView(room, session, identity.playerId);
   }
@@ -685,6 +690,57 @@ export class OnlineGameService {
     return createCurrentTimerCommandResult(room, session, memberId);
   }
 
+  private async resolveDueBotTurnForRead(
+    room: OnlineRoom,
+    session: OnlineGameSession,
+    identity: OnlinePlayerIdentity,
+  ): Promise<OnlineCommandResult | null> {
+    if (session.status === 'finished' || session.state.status === 'finished') {
+      return null;
+    }
+
+    const activePlayer = getActivePlayer(session.state);
+    const activeTimer = session.turnTimer ?? createOnlineTurnTimerState(session.state, this.now());
+
+    if (
+      !activePlayer?.isBot ||
+      !activeTimer ||
+      activeTimer.kind !== 'bot' ||
+      activeTimer.activePlayerId !== activePlayer.id ||
+      activeTimer.deadlineAt > this.now()
+    ) {
+      return null;
+    }
+
+    try {
+      return await this.submitTurnTimerCommand(
+        {
+          commandId: createServerDueBotTurnCommandId(session.gameId, session.version, activeTimer.turnKey, activeTimer.deadlineAt),
+          gameId: session.gameId,
+          expectedVersion: session.version,
+          activePlayerId: activePlayer.id,
+          turnKey: activeTimer.turnKey,
+          type: 'botTurn',
+        },
+        identity,
+      );
+    } catch (error) {
+      if (
+        isOnlineGameError(error) &&
+        (error.code === 'VERSION_CONFLICT' ||
+          error.code === 'NOT_ACTIVE_PLAYER' ||
+          error.code === 'GAME_ALREADY_FINISHED' ||
+          error.code === 'TIMER_NOT_DUE')
+      ) {
+        const { room: currentRoom, session: currentSession } = await this.loadGameWithRoom(session.gameId);
+
+        return createCurrentTimerCommandResult(currentRoom, currentSession, identity.playerId);
+      }
+
+      throw error;
+    }
+  }
+
   private async createUniqueRoomCode(): Promise<string> {
     for (let attempt = 0; attempt < 20; attempt += 1) {
       const roomCode = createRoomCode(this.randomBytes);
@@ -943,6 +999,10 @@ function runOnlineBotTurn(state: GameState, playerId: string): GameState {
 
 function createPreparedBotTurnKey(gameId: string, turnKey: string, expectedVersion: number, activePlayerId: string): string {
   return [gameId, turnKey, expectedVersion, activePlayerId].join(':');
+}
+
+function createServerDueBotTurnCommandId(gameId: string, expectedVersion: number, turnKey: string, deadlineAt: number): string {
+  return ['bot', gameId, expectedVersion, turnKey, Math.trunc(deadlineAt)].join(':');
 }
 
 async function waitForOnlineTimerDeadline(delayMs: number): Promise<void> {

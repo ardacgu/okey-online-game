@@ -70,9 +70,9 @@ describe('online turn timer recovery', () => {
     expect(canViewerSendOnlineTurnTimerCommand(guestView, 'timeoutTurn')).toBe(false);
   });
 
-  it('schedules bot timer commands shortly before the visible deadline', () => {
-    expect(getOnlineTurnTimerCommandDelayMs('botTurn', 10_000, 9_000, 900)).toBe(100);
-    expect(getOnlineTurnTimerCommandDelayMs('botTurn', 10_000, 9_200, 900)).toBe(0);
+  it('starts bot timer commands immediately and keeps human timeouts at the deadline', () => {
+    expect(getOnlineTurnTimerCommandDelayMs('botTurn', 10_000, 1_000, 900)).toBe(0);
+    expect(getOnlineTurnTimerCommandDelayMs('botTurn', 10_000, 9_000, 900)).toBe(0);
     expect(getOnlineTurnTimerCommandDelayMs('timeoutTurn', 10_000, 9_000, 900)).toBe(1_000);
   });
 

@@ -259,7 +259,7 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
     turnKey: string,
     botTiming: OnlineBotTimingContext | null = null,
   ) {
-    if (!identity || !game || commandInFlightRef.current) {
+    if (!identity || !game || (type !== 'botTurn' && commandInFlightRef.current)) {
       return;
     }
 

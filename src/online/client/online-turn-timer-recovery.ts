@@ -66,11 +66,15 @@ export function getOnlineTurnTimerCommandDelayMs(
   type: OnlineTurnTimerCommandSnapshot['type'],
   deadlineAt: number,
   now: number,
-  botCommandLeadMs = ONLINE_BOT_TIMER_COMMAND_LEAD_MS,
+  _botCommandLeadMs = ONLINE_BOT_TIMER_COMMAND_LEAD_MS,
 ): number {
-  const leadMs = type === 'botTurn' ? botCommandLeadMs : 0;
+  void _botCommandLeadMs;
 
-  return Math.max(0, Math.ceil(deadlineAt - now - leadMs));
+  if (type === 'botTurn') {
+    return 0;
+  }
+
+  return Math.max(0, Math.ceil(deadlineAt - now));
 }
 
 export function isOnlineTurnTimerCommandCurrent(
