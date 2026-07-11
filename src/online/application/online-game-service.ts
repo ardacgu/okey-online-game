@@ -53,7 +53,6 @@ export class OnlineGameService {
   private readonly randomBytes?: RandomBytes;
   private readonly random?: RandomSource;
   private readonly preparedBotTurns = new Map<string, Promise<PreparedOnlineBotTurn>>();
-  private readonly appliedBotTurns = new Set<string>();
 
   constructor(
     private readonly repository: OnlineGameRepository,
@@ -329,7 +328,16 @@ export class OnlineGameService {
       timer.kind !== 'bot' ||
       timer.activePlayerId !== command.activePlayerId
     ) {
-      throw new OnlineGameError('INVALID_COMMAND', 'Dieser Bot-Zug kann nicht vorbereitet werden.');
+      logOnlineBotTiming('BOT_PREPARE_SKIPPED', {
+        gameId: command.gameId,
+        expectedVersion: command.expectedVersion,
+        currentVersion: session.version,
+        activePlayerId: session.state.activePlayerId,
+        requestedActivePlayerId: command.activePlayerId,
+        currentTurnKey: timer?.turnKey ?? null,
+        requestedTurnKey: command.turnKey,
+      });
+      return;
     }
 
     const key = createPreparedBotTurnKey(command.gameId, timer.turnKey, session.version, activePlayer.id);
@@ -450,28 +458,14 @@ export class OnlineGameService {
       currentTurnKey: session.turnTimer?.turnKey ?? null,
     });
 
-    const appliedBotTurnKey = createAppliedBotTurnKey(command);
-
-    if (
-      command.type === 'botTurn' &&
-      session.version > command.expectedVersion &&
-      this.appliedBotTurns.has(appliedBotTurnKey) &&
-      session.state.activePlayerId !== command.activePlayerId &&
-      session.turnTimer?.turnKey !== command.turnKey
-    ) {
+    if (isStaleBotTimerCommand(session, command)) {
       logOnlineBotCommand(command, 'duplicate-stale-return-current', {
         currentVersion: session.version,
         currentActivePlayerId: session.state.activePlayerId,
         currentTurnKey: session.turnTimer?.turnKey ?? null,
       });
 
-      return {
-        ok: true,
-        room: createRoomView(room, identity.playerId),
-        game: createPlayerGameView(room, session, identity.playerId),
-        eventIds: [],
-        duplicate: true,
-      };
+      return createCurrentTimerCommandResult(room, session, identity.playerId);
     }
 
     if (session.status === 'finished' || session.state.status === 'finished') {
@@ -639,11 +633,13 @@ export class OnlineGameService {
         persistMs: Date.now() - persistStartedAt,
         success: false,
       });
-      throw error;
-    }
+      const currentRaceResult = isBotTurn ? await this.loadCurrentStaleBotTimerResult(command, identity.playerId) : null;
 
-    if (isBotTurn) {
-      this.appliedBotTurns.add(createAppliedBotTurnKey(command));
+      if (currentRaceResult) {
+        return currentRaceResult;
+      }
+
+      throw error;
     }
 
     logOnlineBotTiming('TURN_TIMER_SERVICE_DONE', {
@@ -667,6 +663,26 @@ export class OnlineGameService {
 
   async clear(): Promise<void> {
     await this.repository.clear();
+  }
+
+  private async loadCurrentStaleBotTimerResult(
+    command: OnlineTurnTimerCommand,
+    memberId: string,
+  ): Promise<OnlineCommandResult | null> {
+    const { room, session } = await this.loadGameWithRoom(command.gameId);
+    assertRoomMember(room, memberId);
+
+    if (!isStaleBotTimerCommand(session, command)) {
+      return null;
+    }
+
+    logOnlineBotCommand(command, 'persist-race-return-current', {
+      currentVersion: session.version,
+      currentActivePlayerId: session.state.activePlayerId,
+      currentTurnKey: session.turnTimer?.turnKey ?? null,
+    });
+
+    return createCurrentTimerCommandResult(room, session, memberId);
   }
 
   private async createUniqueRoomCode(): Promise<string> {
@@ -822,6 +838,36 @@ function assertHost(room: OnlineRoom, memberId: string): void {
   }
 }
 
+function isStaleBotTimerCommand(session: OnlineGameSession, command: OnlineTurnTimerCommand): boolean {
+  if (command.type !== 'botTurn' || session.version <= command.expectedVersion) {
+    return false;
+  }
+
+  if (session.status === 'finished' || session.state.status === 'finished') {
+    return true;
+  }
+
+  return (
+    session.state.activePlayerId !== command.activePlayerId ||
+    session.turnTimer?.turnKey !== command.turnKey ||
+    session.turnTimer.kind !== 'bot'
+  );
+}
+
+function createCurrentTimerCommandResult(
+  room: OnlineRoom,
+  session: OnlineGameSession,
+  playerId: string,
+): OnlineCommandResult {
+  return {
+    ok: true,
+    room: createRoomView(room, playerId),
+    game: createPlayerGameView(room, session, playerId),
+    eventIds: [],
+    duplicate: true,
+  };
+}
+
 function assertRoomAcceptsLobbyChanges(room: OnlineRoom): void {
   if (room.status === 'closed') {
     throw new OnlineGameError('ROOM_CLOSED', 'Dieser Raum ist geschlossen.');
@@ -897,10 +943,6 @@ function runOnlineBotTurn(state: GameState, playerId: string): GameState {
 
 function createPreparedBotTurnKey(gameId: string, turnKey: string, expectedVersion: number, activePlayerId: string): string {
   return [gameId, turnKey, expectedVersion, activePlayerId].join(':');
-}
-
-function createAppliedBotTurnKey(command: Pick<OnlineTurnTimerCommand, 'gameId' | 'turnKey' | 'expectedVersion' | 'activePlayerId'>): string {
-  return createPreparedBotTurnKey(command.gameId, command.turnKey, command.expectedVersion, command.activePlayerId);
 }
 
 async function waitForOnlineTimerDeadline(delayMs: number): Promise<void> {

@@ -702,6 +702,35 @@ describe('online turn timers', () => {
     expect(second.game?.activePlayerId).toBe(first.game?.activePlayerId);
   }, 20_000);
 
+  it('returns the current game view for stale bot timer races across service instances', async () => {
+    const { repository, service, setNow, game } = await createHostBotGame();
+    const tile = privateHand(game, 'p1')[0];
+    const afterHuman = await service.submitGameCommand(command(game, 'discardTile', 'cmd-bot-instance-ready', tile.id), players[0]);
+    const botReady = afterHuman.game as PlayerGameViewResponse;
+    const deadlineAt = botReady.turnTimer?.deadlineAt ?? 0;
+
+    setNow(deadlineAt);
+    const first = await service.submitTurnTimerCommand(timerCommand(botReady, 'botTurn', 'cmd-bot-instance-one'), players[0]);
+    const secondService = new OnlineGameService(repository, { now: () => deadlineAt });
+    const second = await secondService.submitTurnTimerCommand(timerCommand(botReady, 'botTurn', 'cmd-bot-instance-two'), players[0]);
+
+    expect(second.duplicate).toBe(true);
+    expect(second.game?.version).toBe(first.game?.version);
+    expect(second.game?.activePlayerId).toBe(first.game?.activePlayerId);
+  }, 20_000);
+
+  it('ignores stale prepare-bot-turn requests because production execution does not depend on preparation', async () => {
+    const { service, setNow, game } = await createHostBotGame();
+    const tile = privateHand(game, 'p1')[0];
+    const afterHuman = await service.submitGameCommand(command(game, 'discardTile', 'cmd-bot-stale-prepare-ready', tile.id), players[0]);
+    const botReady = afterHuman.game as PlayerGameViewResponse;
+
+    setNow(botReady.turnTimer?.deadlineAt ?? 0);
+    await service.submitTurnTimerCommand(timerCommand(botReady, 'botTurn', 'cmd-bot-before-stale-prepare'), players[0]);
+
+    await expect(service.prepareBotTurn(timerCommand(botReady, 'botTurn', 'cmd-bot-stale-prepare'), players[0])).resolves.toBeUndefined();
+  }, 20_000);
+
   it('rejects human timeout commands from non-host room members', async () => {
     const { service, setNow, game } = await createHumanGame();
     const discarded = privateHand(game, 'p1')[0];

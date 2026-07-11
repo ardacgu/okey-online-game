@@ -91,7 +91,7 @@ beforeEach(() => {
   mockBanAdminUser.mockResolvedValue({
     ok: true,
     targetUserId: 'target-user',
-    status: { state: 'temporary', bannedUntil: '2026-07-11T10:00:00.000Z', reason: 'Regelverstoß' },
+    status: { state: 'temporary', bannedUntil: '2099-07-11T10:00:00.000Z', reason: 'Regelverstoß' },
   });
   mockUnbanAdminUser.mockResolvedValue({
     ok: true,
@@ -251,7 +251,7 @@ describe('admin APIs', () => {
       jsonRequest('/api/admin/users/ban', {
         targetUserId: 'target-user',
         isPermanent: false,
-        bannedUntil: '2026-07-11T10:00:00.000Z',
+        bannedUntil: '2099-07-11T10:00:00.000Z',
         reason: 'Regelverstoß',
       }),
     );
@@ -262,13 +262,13 @@ describe('admin APIs', () => {
       ban: {
         ok: true,
         targetUserId: 'target-user',
-        status: { state: 'temporary', bannedUntil: '2026-07-11T10:00:00.000Z', reason: 'Regelverstoß' },
+        status: { state: 'temporary', bannedUntil: '2099-07-11T10:00:00.000Z', reason: 'Regelverstoß' },
       },
     });
     expect(mockBanAdminUser).toHaveBeenCalledWith('admin-user', {
       targetUserId: 'target-user',
       isPermanent: false,
-      bannedUntil: '2026-07-11T10:00:00.000Z',
+      bannedUntil: '2099-07-11T10:00:00.000Z',
       reason: 'Regelverstoß',
     });
   });
