@@ -5,6 +5,7 @@ import { type RandomSource } from '@/game-engine/shuffle';
 import { InvalidVisibleWinningArrangementError } from '@/game-engine/visible-winning';
 import { createInitialGameState, discardTile, discardTileAndDeclareVisibleWin, drawTileFromPile, takePreviousDiscard } from '@/game-engine/state';
 import type { BotDifficulty, GameState, Player, Tile } from '@/types/game';
+import { logOnlineBotTiming } from '../diagnostics/bot-timing-logs';
 import { OnlineGameError } from '../domain/errors';
 import { createRoomCode, normalizeRoomCode, type RandomBytes } from '../domain/room-code';
 import { ONLINE_BOT_TIMER_EARLY_COMMAND_GRACE_MS } from '../domain/turn-timer-command-timing';
@@ -339,32 +340,27 @@ export class OnlineGameService {
       return;
     }
 
-    const startedAt = isOnlineBotTimingProfilingEnabled() ? Date.now() : null;
+    const startedAt = Date.now();
     const prepared = Promise.resolve().then(() => {
       const result = executeBotTurn(session.state, activePlayer.id);
-      const finishedAt = isOnlineBotTimingProfilingEnabled() ? Date.now() : null;
-
-      if (startedAt !== null && finishedAt !== null) {
-        console.info('[online-bot-timing] prepare-finished', {
-          bot: activePlayer.name,
-          difficulty: activePlayer.botDifficulty ?? 'medium',
-          turnKey: timer.turnKey,
-          prepareMs: finishedAt - startedAt,
-        });
-      }
+      const finishedAt = Date.now();
+      logOnlineBotTiming('BOT_PREPARE_FINISHED', {
+        gameId: command.gameId,
+        difficulty: activePlayer.botDifficulty ?? 'medium',
+        turnKey: timer.turnKey,
+        prepareMs: finishedAt - startedAt,
+      });
 
       return { gameId: command.gameId, turnKey: timer.turnKey, expectedVersion: session.version, activePlayerId: activePlayer.id, state: result.state };
     });
 
     this.preparedBotTurns.set(key, prepared);
 
-    if (startedAt !== null) {
-      console.info('[online-bot-timing] prepare-started', {
-        bot: activePlayer.name,
-        difficulty: activePlayer.botDifficulty ?? 'medium',
-        turnKey: timer.turnKey,
-      });
-    }
+    logOnlineBotTiming('BOT_PREPARE_STARTED', {
+      gameId: command.gameId,
+      difficulty: activePlayer.botDifficulty ?? 'medium',
+      turnKey: timer.turnKey,
+    });
 
     try {
       await prepared;
@@ -432,6 +428,7 @@ export class OnlineGameService {
   }
 
   async submitTurnTimerCommand(command: OnlineTurnTimerCommand, identity: OnlinePlayerIdentity): Promise<OnlineCommandResult> {
+    const serviceStartedAt = Date.now();
     const previousResult = await this.repository.getCommandResult(command.commandId);
 
     if (previousResult) {
@@ -516,12 +513,36 @@ export class OnlineGameService {
     }
 
     const timerCommandNow = this.now();
+    logOnlineBotTiming('TURN_TIMER_SERVICE_START', {
+      gameId: command.gameId,
+      expectedVersion: command.expectedVersion,
+      currentVersion: session.version,
+      activePlayerId: session.state.activePlayerId,
+      activePlayerIsBot: activePlayer.isBot,
+      deadlineAt: activeTimer.deadlineAt,
+      serverNow: timerCommandNow,
+      serverNowMinusDeadlineMs: timerCommandNow - activeTimer.deadlineAt,
+    });
 
     if (activeTimer.deadlineAt > timerCommandNow) {
       const retryAfterMs = Math.ceil(activeTimer.deadlineAt - timerCommandNow);
 
       if (command.type === 'botTurn' && retryAfterMs <= ONLINE_BOT_TIMER_EARLY_COMMAND_GRACE_MS) {
+        const waitStartedAt = Date.now();
+        logOnlineBotTiming('TURN_TIMER_WAIT_START', {
+          gameId: command.gameId,
+          expectedVersion: command.expectedVersion,
+          commandId: command.commandId,
+          waitMsPlanned: retryAfterMs,
+        });
         await waitForOnlineTimerDeadline(retryAfterMs);
+        logOnlineBotTiming('TURN_TIMER_WAIT_END', {
+          gameId: command.gameId,
+          expectedVersion: command.expectedVersion,
+          commandId: command.commandId,
+          waitMsPlanned: retryAfterMs,
+          waitMsActual: Date.now() - waitStartedAt,
+        });
       } else {
         logOnlineBotCommand(command, 'rejected-timer-not-due', {
           currentVersion: session.version,
@@ -534,22 +555,35 @@ export class OnlineGameService {
     }
 
     const isBotTurn = command.type === 'botTurn';
-    const shouldProfileBotTurn =
-      isBotTurn &&
-      (process.env.NODE_ENV === 'development' || (process.env.NODE_ENV === 'test' && process.env.OKEY_ONLINE_BOT_TIMING === '1'));
-    const timingStartedAt = shouldProfileBotTurn ? Date.now() : null;
-    const serviceClockAt = shouldProfileBotTurn ? this.now() : null;
-    const preparedLookupStartedAt = shouldProfileBotTurn ? Date.now() : null;
     const preparedBotTurn = isBotTurn ? await this.takePreparedBotTurn(session, activeTimer, activePlayer.id) : null;
-    const preparedLookupFinishedAt = shouldProfileBotTurn ? Date.now() : null;
     const usedPreparedBotTurn = preparedBotTurn !== null;
-    const executeBotTurnStartedAt = shouldProfileBotTurn && !usedPreparedBotTurn ? Date.now() : null;
-    const nextState = usedPreparedBotTurn
-      ? preparedBotTurn.state
-      : isBotTurn
-        ? runOnlineBotTurn(session.state, activePlayer.id)
-        : runOnlineTimeoutTurn(session.state, activePlayer.id);
-    const executeBotTurnFinishedAt = executeBotTurnStartedAt !== null ? Date.now() : null;
+    logOnlineBotTiming('BOT_TURN_SOURCE', {
+      gameId: command.gameId,
+      expectedVersion: command.expectedVersion,
+      commandId: command.commandId,
+      usedPreparedTurn: usedPreparedBotTurn,
+    });
+    let nextState: GameState;
+
+    if (usedPreparedBotTurn) {
+      nextState = preparedBotTurn.state;
+    } else if (isBotTurn) {
+      const executeStartedAt = Date.now();
+      logOnlineBotTiming('BOT_EXECUTE_START', {
+        gameId: command.gameId,
+        expectedVersion: command.expectedVersion,
+        commandId: command.commandId,
+      });
+      nextState = runOnlineBotTurn(session.state, activePlayer.id);
+      logOnlineBotTiming('BOT_EXECUTE_END', {
+        gameId: command.gameId,
+        expectedVersion: command.expectedVersion,
+        commandId: command.commandId,
+        executeMs: Date.now() - executeStartedAt,
+      });
+    } else {
+      nextState = runOnlineTimeoutTurn(session.state, activePlayer.id);
+    }
     const nextVersion = session.version + 1;
     const events: OnlineGameEvent[] = [this.eventFromState(room, session.gameId, nextVersion, nextState)];
     const nextSession: OnlineGameSession = {
@@ -569,47 +603,57 @@ export class OnlineGameService {
       duplicate: false,
     };
 
-    const persisted = await this.repository.persistCommand({
-      commandId: command.commandId,
-      actorPlayerId: identity.playerId,
-      commandType: toPersistedCommandType(command.type),
+    const persistStartedAt = Date.now();
+    logOnlineBotTiming('BOT_PERSIST_START', {
+      gameId: command.gameId,
       expectedVersion: command.expectedVersion,
-      previousVersion: session.version,
-      nextRoom,
-      nextGame: nextSession,
-      events,
-      result,
+      commandId: command.commandId,
+      commandType: command.type,
     });
+    let persisted: OnlineCommandResult;
+
+    try {
+      persisted = await this.repository.persistCommand({
+        commandId: command.commandId,
+        actorPlayerId: identity.playerId,
+        commandType: toPersistedCommandType(command.type),
+        expectedVersion: command.expectedVersion,
+        previousVersion: session.version,
+        nextRoom,
+        nextGame: nextSession,
+        events,
+        result,
+      });
+      logOnlineBotTiming('BOT_PERSIST_END', {
+        gameId: command.gameId,
+        expectedVersion: command.expectedVersion,
+        commandId: command.commandId,
+        persistMs: Date.now() - persistStartedAt,
+        success: true,
+      });
+    } catch (error) {
+      logOnlineBotTiming('BOT_PERSIST_END', {
+        gameId: command.gameId,
+        expectedVersion: command.expectedVersion,
+        commandId: command.commandId,
+        persistMs: Date.now() - persistStartedAt,
+        success: false,
+      });
+      throw error;
+    }
 
     if (isBotTurn) {
       this.appliedBotTurns.add(createAppliedBotTurnKey(command));
     }
 
-    if (isBotTurn && timingStartedAt !== null && serviceClockAt !== null) {
-      const gameStateUpdatedAt = Date.now();
-      const commandReceivedAfterDeadlineMs = serviceClockAt - activeTimer.deadlineAt;
-
-      console.info('[online-bot-timing] service-complete', {
-        bot: activePlayer.name,
-        difficulty: activePlayer.botDifficulty ?? 'medium',
-        turnKey: activeTimer.turnKey,
-        timerStartedAt: activeTimer.startedAt,
-        timerDurationMs: activeTimer.durationMs,
-        deadlineAt: activeTimer.deadlineAt,
-        onlineServiceStartedAt: timingStartedAt,
-        commandReceivedAfterDeadlineMs,
-        executeBotTurnStartedAt,
-        executeBotTurnFinishedAt,
-        executeBotTurnMs: executeBotTurnStartedAt !== null && executeBotTurnFinishedAt !== null ? executeBotTurnFinishedAt - executeBotTurnStartedAt : 0,
-        computeStartedAfterDeadline: commandReceivedAfterDeadlineMs >= 0,
-        gameStateUpdatedAt,
-        preparedWaitMs: preparedLookupStartedAt !== null && preparedLookupFinishedAt !== null ? preparedLookupFinishedAt - preparedLookupStartedAt : 0,
-        persistAfterExecuteMs: executeBotTurnFinishedAt !== null ? gameStateUpdatedAt - executeBotTurnFinishedAt : 0,
-        totalAfterDeadlineMs: commandReceivedAfterDeadlineMs + (gameStateUpdatedAt - timingStartedAt),
-        applyUsedPrepared: usedPreparedBotTurn,
-        fallbackCompute: isBotTurn && !usedPreparedBotTurn,
-      });
-    }
+    logOnlineBotTiming('TURN_TIMER_SERVICE_DONE', {
+      gameId: command.gameId,
+      expectedVersion: command.expectedVersion,
+      commandId: command.commandId,
+      totalServiceMs: Date.now() - serviceStartedAt,
+      responseReadyMinusDeadlineMs: Date.now() - activeTimer.deadlineAt,
+      newVersion: nextVersion,
+    });
 
     logOnlineBotCommand(command, 'applied', {
       usedPrepared: usedPreparedBotTurn,
@@ -867,20 +911,17 @@ async function waitForOnlineTimerDeadline(delayMs: number): Promise<void> {
   await new Promise<void>((resolve) => setTimeout(resolve, delayMs));
 }
 
-function isOnlineBotTimingProfilingEnabled(): boolean {
-  return process.env.NODE_ENV === 'development' || (process.env.NODE_ENV === 'test' && process.env.OKEY_ONLINE_BOT_TIMING === '1');
-}
-
 function logOnlineBotCommand(command: OnlineTurnTimerCommand, event: string, details: Record<string, unknown>): void {
-  if (command.type === 'botTurn' && process.env.NODE_ENV === 'development') {
-    console.info('[online-bot-command-service] ' + event, {
-      gameId: command.gameId,
-      commandId: command.commandId,
-      expectedVersion: command.expectedVersion,
-      activePlayerId: command.activePlayerId,
-      ...details,
-    });
-  }
+  logOnlineBotTiming('BOT_COMMAND_STATE', {
+    event,
+    commandType: command.type,
+    gameId: command.gameId,
+    commandId: command.commandId,
+    expectedVersion: command.expectedVersion,
+    activePlayerId: command.activePlayerId,
+    turnKey: command.turnKey,
+    ...details,
+  });
 }
 
 function runOnlineTimeoutTurn(state: GameState, playerId: string): GameState {

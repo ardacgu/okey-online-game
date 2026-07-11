@@ -4,6 +4,7 @@ import type { OnlineGameEvent, OnlineGameSession, OnlineRoom, OnlineCommandResul
 import type { OnlineCleanupDeleteInput, OnlineCleanupDeleteResult, OnlineGameRepository, PersistCommandInput } from './online-game-repository';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { logSafeSupabaseError } from '@/lib/supabase/safe-error';
+import { getSafeTimingErrorCode, logOnlineBotTiming } from '../diagnostics/bot-timing-logs';
 import { createPersistedGameState, GAME_STATE_SCHEMA_VERSION, parsePersistedGameState } from '../persistence/persisted-game-state';
 import type { Database } from '@/types/supabase';
 import type { Json } from '@/types/supabase-json';
@@ -196,6 +197,11 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
   }
 
   async persistCommand(input: PersistCommandInput): Promise<OnlineCommandResult> {
+    const persistStartedAt = Date.now();
+    logOnlineBotTiming('SUPABASE_PERSIST_COMMAND_START', {
+      commandType: input.commandType,
+      expectedVersion: input.expectedVersion,
+    });
     const { data, error } = await withSupabaseStorageRetry(() =>
       this.client.rpc('persist_online_game_command', {
         p_game_id: input.nextGame.gameId,
@@ -214,8 +220,22 @@ export class SupabaseOnlineGameRepository implements OnlineGameRepository {
     );
 
     if (error) {
+      logOnlineBotTiming('SUPABASE_PERSIST_COMMAND_END', {
+        commandType: input.commandType,
+        expectedVersion: input.expectedVersion,
+        persistMs: Date.now() - persistStartedAt,
+        success: false,
+        errorCode: getSafeTimingErrorCode(error),
+      });
       throw toOnlineStorageError(error);
     }
+
+    logOnlineBotTiming('SUPABASE_PERSIST_COMMAND_END', {
+      commandType: input.commandType,
+      expectedVersion: input.expectedVersion,
+      persistMs: Date.now() - persistStartedAt,
+      success: true,
+    });
 
     return data ? (data as unknown as OnlineCommandResult) : input.result;
   }
