@@ -451,6 +451,32 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      online_prepared_bot_turns: {
+        Row: {
+          game_id: string;
+          expected_version: number;
+          turn_key: string;
+          active_player_id: string;
+          schema_version: number;
+          prepared_state: Json;
+          created_at: string;
+        };
+        Insert: {
+          game_id: string;
+          expected_version: number;
+          turn_key: string;
+          active_player_id: string;
+          schema_version: number;
+          prepared_state: Json;
+          created_at?: string;
+        };
+        Update: {
+          schema_version?: number;
+          prepared_state?: Json;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {

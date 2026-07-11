@@ -11,6 +11,10 @@ import { formatOnlineErrorMessage, type OnlineErrorContext } from './online-erro
 import { useOnlineRealtime } from './useOnlineRealtime';
 
 type RoomAction = 'seat' | 'botAdd' | 'botRemove' | 'start' | 'leave';
+type RoomMutationResult = Readonly<{
+  room?: RoomView | null;
+  game?: Readonly<{ gameId: string }> | null;
+}>;
 
 export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
   const router = useRouter();
@@ -61,7 +65,7 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
     };
   }, [loadRoom, realtime.pollingIntervalMs]);
 
-  async function run(actionName: Exclude<RoomAction, 'leave'>, action: () => Promise<void>) {
+  async function run(actionName: Exclude<RoomAction, 'leave'>, action: () => Promise<RoomMutationResult | null | void>) {
     if (!identity) {
       setMessage('Bitte erst eine lokale Identitaet erstellen.');
       return;
@@ -72,8 +76,16 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
     setMessage('');
 
     try {
-      await action();
-      await loadRoom();
+      const result = await action();
+      if (result?.room) {
+        setRoom(result.room);
+
+        if (result.room.gameId && result.room.status === 'playing' && searchParams.get('view') !== 'lobby') {
+          router.push('/online/game/' + result.room.gameId);
+        }
+      } else {
+        await loadRoom();
+      }
     } catch (error) {
       setMessage(formatOnlineErrorMessage(error, getRoomActionContext(actionName)));
     } finally {
@@ -82,9 +94,9 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
     }
   }
 
-  async function post(path: string, body?: unknown) {
+  async function post<T = unknown>(path: string, body?: unknown): Promise<T | null> {
     if (!identity) {
-      return;
+      return null;
     }
 
     const response = await fetch(path, {
@@ -92,7 +104,7 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
       headers: onlineAuthHeaders(identity),
       body: body ? JSON.stringify(body) : undefined,
     });
-    await readApiResponse(response);
+    return await readApiResponse<T>(response);
   }
 
   async function leaveRoom() {
@@ -212,9 +224,9 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
     </main>
   );
 
-  async function deleteBot(seatIndex: number) {
+  async function deleteBot(seatIndex: number): Promise<RoomMutationResult | null> {
     if (!identity) {
-      return;
+      return null;
     }
 
     const response = await fetch('/api/online/rooms/' + roomCode + '/bots', {
@@ -222,7 +234,7 @@ export function OnlineRoomClient({ roomCode }: { roomCode: string }) {
       headers: onlineAuthHeaders(identity),
       body: JSON.stringify({ seatIndex }),
     });
-    await readApiResponse(response);
+    return await readApiResponse<RoomMutationResult>(response);
   }
 }
 

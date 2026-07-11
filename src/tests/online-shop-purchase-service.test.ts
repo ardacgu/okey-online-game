@@ -9,6 +9,7 @@ import {
 
 const availableItem: ShopItem = { ...shopItems[1], available: true };
 const secondAvailableItem: ShopItem = { ...shopItems[2], available: true };
+const unavailableItem: ShopItem = { ...shopItems[1], available: false };
 const user: ShopPurchaseViewer = { kind: 'user', userId: 'user-1' };
 const validRequest = { itemId: availableItem.id, requestId: 'request-1' };
 
@@ -47,7 +48,7 @@ describe('online shop in-memory purchase service', () => {
 
   it('rejects an unavailable item without changing state', () => {
     const state = createState();
-    const output = purchase({ items: [shopItems[1]], state });
+    const output = purchase({ items: [unavailableItem], state });
 
     expect(output.result).toEqual({ ok: false, error: 'ITEM_NOT_AVAILABLE' });
     expect(output.state).toBe(state);

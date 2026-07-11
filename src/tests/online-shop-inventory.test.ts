@@ -11,7 +11,7 @@ import {
 
 describe('online shop inventory foundations', () => {
   const currentItem = shopItems[1];
-  const availableItem = { ...currentItem, available: true };
+  const unavailableItem = { ...currentItem, available: false };
 
   it('starts with no coins and no owned items', () => {
     expect(getDefaultShopInventory()).toEqual({ coinBalance: 0, ownedItemIds: [] });
@@ -30,25 +30,31 @@ describe('online shop inventory foundations', () => {
     expect(canAffordShopItem({ coinBalance: currentItem.price - 1, ownedItemIds: [] }, currentItem)).toBe(false);
   });
 
-  it('keeps every current unavailable item unbuyable', () => {
+  it('allows the production catalog to be bought when the wallet is funded', () => {
     const fundedInventory = { coinBalance: 10_000, ownedItemIds: [] };
 
-    expect(shopItems.every((item) => item.available === false)).toBe(true);
-    expect(shopItems.every((item) => !canBuyShopItem(fundedInventory, item))).toBe(true);
+    expect(shopItems.every((item) => item.available === true)).toBe(true);
+    expect(shopItems.every((item) => canBuyShopItem(fundedInventory, item))).toBe(true);
+  });
+
+  it('keeps explicitly unavailable items unbuyable', () => {
+    const fundedInventory = { coinBalance: 10_000, ownedItemIds: [] };
+
+    expect(canBuyShopItem(fundedInventory, unavailableItem)).toBe(false);
   });
 
   it('does not allow an owned item to be bought again', () => {
-    const inventory = { coinBalance: availableItem.price, ownedItemIds: [availableItem.id] };
+    const inventory = { coinBalance: currentItem.price, ownedItemIds: [currentItem.id] };
 
-    expect(canBuyShopItem(inventory, availableItem)).toBe(false);
+    expect(canBuyShopItem(inventory, currentItem)).toBe(false);
   });
 
   it('only permits selection for available owned items', () => {
     const ownedInventory = { coinBalance: 0, ownedItemIds: [currentItem.id] };
 
-    expect(canSelectOwnedShopItem(ownedInventory, currentItem)).toBe(false);
-    expect(canSelectOwnedShopItem(ownedInventory, availableItem)).toBe(true);
-    expect(canSelectOwnedShopItem(getDefaultShopInventory(), availableItem)).toBe(false);
+    expect(canSelectOwnedShopItem(ownedInventory, unavailableItem)).toBe(false);
+    expect(canSelectOwnedShopItem(ownedInventory, currentItem)).toBe(true);
+    expect(canSelectOwnedShopItem(getDefaultShopInventory(), currentItem)).toBe(false);
   });
 
   it('normalizes negative, fractional and invalid coin balances', () => {

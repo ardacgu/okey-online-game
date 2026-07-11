@@ -1,6 +1,13 @@
 import { OnlineGameError } from '../domain/errors';
 import type { OnlineGameEvent, OnlineGameSession, OnlineRoom, OnlineCommandResult } from '../domain/types';
-import type { OnlineCleanupDeleteInput, OnlineCleanupDeleteResult, OnlineGameRepository, PersistCommandInput } from './online-game-repository';
+import type {
+  OnlineCleanupDeleteInput,
+  OnlineCleanupDeleteResult,
+  OnlineGameRepository,
+  PersistCommandInput,
+  PreparedBotTurnKey,
+  PreparedBotTurnRecord,
+} from './online-game-repository';
 
 export class InMemoryOnlineGameRepository implements OnlineGameRepository {
   private rooms = new Map<string, OnlineRoom>();
@@ -8,6 +15,7 @@ export class InMemoryOnlineGameRepository implements OnlineGameRepository {
   private games = new Map<string, OnlineGameSession>();
   private events: OnlineGameEvent[] = [];
   private commandResults = new Map<string, OnlineCommandResult>();
+  private preparedBotTurns = new Map<string, PreparedBotTurnRecord>();
 
   async createRoom(room: OnlineRoom): Promise<void> {
     if (this.roomIdsByCode.has(room.roomCode)) {
@@ -78,6 +86,23 @@ export class InMemoryOnlineGameRepository implements OnlineGameRepository {
     return input.result;
   }
 
+  async getPreparedBotTurn(key: PreparedBotTurnKey): Promise<PreparedBotTurnRecord | null> {
+    return clone(this.preparedBotTurns.get(createPreparedBotTurnKey(key)) ?? null);
+  }
+
+  async savePreparedBotTurn(record: PreparedBotTurnRecord): Promise<PreparedBotTurnRecord> {
+    const key = createPreparedBotTurnKey(record);
+    const existing = this.preparedBotTurns.get(key);
+
+    if (existing) {
+      return clone(existing);
+    }
+
+    this.preparedBotTurns.set(key, clone(record));
+
+    return clone(record);
+  }
+
   async listRoomsForCleanup(): Promise<readonly OnlineRoom[]> {
     return clone([...this.rooms.values()]);
   }
@@ -115,6 +140,7 @@ export class InMemoryOnlineGameRepository implements OnlineGameRepository {
     this.commandResults = new Map(
       [...this.commandResults].filter(([, result]) => !gameIds.has(result.game?.gameId ?? '') && !roomIds.has(result.room.roomId)),
     );
+    this.preparedBotTurns = new Map([...this.preparedBotTurns].filter(([key]) => !deletedGameIds.some((gameId) => key.startsWith(gameId + ':'))));
     const deletedTechnicalRowCount = (previousEventCount - this.events.length) + (previousCommandCount - this.commandResults.size);
 
     return { deletedGameIds, deletedRoomIds, deletedTechnicalRowCount };
@@ -126,7 +152,12 @@ export class InMemoryOnlineGameRepository implements OnlineGameRepository {
     this.games.clear();
     this.events = [];
     this.commandResults.clear();
+    this.preparedBotTurns.clear();
   }
+}
+
+function createPreparedBotTurnKey(key: PreparedBotTurnKey): string {
+  return [key.gameId, key.expectedVersion, key.turnKey, key.activePlayerId].join(':');
 }
 
 function clone<T>(value: T): T {

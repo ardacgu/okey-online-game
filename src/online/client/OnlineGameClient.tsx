@@ -31,11 +31,14 @@ import { OnlineGameRewardNotice } from './OnlineGameRewardNotice';
 import {
   canViewerSendOnlineTurnTimerCommand,
   classifyOnlineTurnTimerFailure,
+  createOnlineBotTurnCommandId,
+  getOnlineTurnTimerCommandDelayMs,
   getOnlineTurnTimerRetryDelayMs,
   isOnlineTurnTimerCommandCurrent,
   OnlineApiResponseError,
   type OnlineTurnTimerCommandSnapshot,
 } from './online-turn-timer-recovery';
+import { logOnlineBotTiming } from '../diagnostics/bot-timing-logs';
 
 type CommandType = 'drawFromPile' | 'takePreviousDiscard' | 'discardTile' | 'discardAndDeclareWin';
 
@@ -260,23 +263,22 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
       return;
     }
 
-    const commandId = createOnlineCommandId();
     const commandSnapshot: OnlineTurnTimerCommandSnapshot = { type, expectedVersion, activePlayerId, turnKey };
+    const commandId = type === 'botTurn' && botTiming
+      ? createOnlineBotTurnCommandId(gameId, commandSnapshot, botTiming.deadlineAt)
+      : createOnlineCommandId();
 
     try {
-      const shouldLogBotTiming = botTiming !== null && process.env.NODE_ENV === 'development';
-      const botTurnCommandSentAt = shouldLogBotTiming ? Date.now() : null;
+      const botTurnCommandSentAt = Date.now();
+      const deadlineAt = botTiming?.deadlineAt ?? null;
 
-      if (botTiming && botTurnCommandSentAt !== null) {
-        console.info('BOT_COMMAND_SEND', {
-          ...botTiming,
-          commandId,
-          clientPlayerId: game.selfPlayerId,
-          botTurnCommandSentAt,
-          sentAt: botTurnCommandSentAt,
-          commandAfterDeadlineMs: botTurnCommandSentAt - botTiming.deadlineAt,
-        });
-      }
+      logOnlineBotTiming('BOT_TIMER_REQUEST_SEND', {
+        gameId,
+        expectedVersion,
+        commandId,
+        sentAt: botTurnCommandSentAt,
+        sentAtMinusDeadlineMs: deadlineAt === null ? null : botTurnCommandSentAt - deadlineAt,
+      });
 
       const response = await fetch('/api/online/games/' + gameId + '/turn-timer', {
         method: 'POST',
@@ -290,31 +292,38 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
         }),
       });
       const data = await readApiResponse<{ game: PlayerGameViewResponse }>(response);
-      const clientReceivedUpdateAt = shouldLogBotTiming ? Date.now() : null;
+      const clientReceivedUpdateAt = Date.now();
+      logOnlineBotTiming('BOT_TIMER_RESPONSE', {
+        gameId,
+        expectedVersion,
+        status: response.status,
+        roundTripMs: clientReceivedUpdateAt - botTurnCommandSentAt,
+        receivedAtMinusDeadlineMs: deadlineAt === null ? null : clientReceivedUpdateAt - deadlineAt,
+        hasGame: Boolean(data.game),
+      });
+      const oldVersion = latestGameRef.current?.version ?? game.version;
+      const applyStartedAt = Date.now();
       deferredGameRef.current = null;
       applyGameView(data.game);
+      const applyFinishedAt = Date.now();
+      logOnlineBotTiming('BOT_TIMER_APPLY_GAME', {
+        gameId,
+        oldVersion,
+        newVersion: data.game.version,
+        applyDelayMs: applyFinishedAt - applyStartedAt,
+      });
       setSelectedTileId(null);
       setInvalidTileIds([]);
-
-      if (botTiming && botTurnCommandSentAt !== null && clientReceivedUpdateAt !== null) {
-        console.info('BOT_COMMAND_SUCCESS', {
-          ...botTiming,
-          commandId,
-          clientPlayerId: game.selfPlayerId,
-          responseStatus: response.status,
-          clientReceivedUpdateAt,
-          requestRoundTripMs: clientReceivedUpdateAt - botTurnCommandSentAt,
-          totalAfterDeadlineMs: clientReceivedUpdateAt - botTiming.deadlineAt,
-        });
-      }
     } catch (error) {
       const messageText = error instanceof Error ? error.message : '';
       const failureAction = classifyOnlineTurnTimerFailure(error);
       const failureReceivedAt = Date.now();
 
-      if (botTiming && process.env.NODE_ENV === 'development') {
-        console.info('BOT_COMMAND_FAILED', {
-          ...botTiming,
+      if (botTiming) {
+        logOnlineBotTiming('BOT_COMMAND_FAILED', {
+          gameId: botTiming.gameId,
+          turnKey: botTiming.turnKey,
+          difficulty: botTiming.difficulty,
           commandId,
           clientPlayerId: game?.selfPlayerId ?? null,
           responseErrorMessage: messageText || String(error),
@@ -330,8 +339,13 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
 
       void loadGame()
         .then((latestGame) => {
-          if (botTiming && process.env.NODE_ENV === 'development') {
-            console.info('[online-bot-command] refetch-success', { ...botTiming, commandId, clientPlayerId: game?.selfPlayerId ?? null });
+          if (botTiming) {
+            logOnlineBotTiming('BOT_COMMAND_REFETCH_SUCCESS', {
+              gameId: botTiming.gameId,
+              turnKey: botTiming.turnKey,
+              commandId,
+              clientPlayerId: game?.selfPlayerId ?? null,
+            });
           }
 
           if (failureAction !== 'retry' || !latestGame || !isOnlineTurnTimerCommandCurrent(latestGame, commandSnapshot)) {
@@ -356,9 +370,10 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
           }, retryDelayMs);
         })
         .catch((refetchError) => {
-          if (botTiming && process.env.NODE_ENV === 'development') {
-            console.info('[online-bot-command] refetch-error', {
-              ...botTiming,
+          if (botTiming) {
+            logOnlineBotTiming('BOT_COMMAND_REFETCH_ERROR', {
+              gameId: botTiming.gameId,
+              turnKey: botTiming.turnKey,
               commandId,
               clientPlayerId: game?.selfPlayerId ?? null,
               message: refetchError instanceof Error ? refetchError.message : String(refetchError),
@@ -386,9 +401,13 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
         }),
       });
     } catch (error) {
-      if (process.env.NODE_ENV === 'development') {
-        console.info('[online-bot-timing] prepare-request-failed', { message: error instanceof Error ? error.message : String(error) });
-      }
+      logOnlineBotTiming('BOT_PREPARE_REQUEST_FAILED', {
+        gameId,
+        expectedVersion,
+        activePlayerId,
+        turnKey,
+        message: error instanceof Error ? error.message : String(error),
+      });
     }
   }
 
@@ -424,13 +443,20 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
           }
         : null;
 
-    if (botTiming && process.env.NODE_ENV === 'development') {
-      console.info('BOT_TIMER_START', {
-        ...botTiming,
-        clientPlayerId: game.selfPlayerId,
-        viewerMaySendTimerCommand,
-      });
-    }
+    const commandDelayMs = getOnlineTurnTimerCommandDelayMs(commandType, turnTimer.deadlineAt, Date.now());
+    const scheduleNow = Date.now();
+    logOnlineBotTiming('BOT_TIMER_SCHEDULED', {
+      gameId,
+      currentVersion: expectedVersion,
+      activePlayerId: turnTimer.activePlayerId,
+      isBotTurn: commandType === 'botTurn',
+      viewerIsHost,
+      canSendTimerCommand: viewerMaySendTimerCommand,
+      deadlineAt: turnTimer.deadlineAt,
+      now: scheduleNow,
+      msUntilDeadline: turnTimer.deadlineAt - scheduleNow,
+      plannedDelayMs: commandDelayMs,
+    });
 
     if (!viewerMaySendTimerCommand) {
       return;
@@ -448,16 +474,8 @@ export function OnlineGameClient({ gameId }: { gameId: string }) {
     }
 
     const timeoutId = window.setTimeout(() => {
-      if (botTiming && process.env.NODE_ENV === 'development') {
-        console.info('BOT_TIMER_DONE', {
-          ...botTiming,
-          clientPlayerId: game.selfPlayerId,
-          commandAfterDeadlineMs: Date.now() - botTiming.deadlineAt,
-        });
-      }
-
       void sendTurnTimerCommand(commandType, expectedVersion, turnTimer.activePlayerId, turnTimer.turnKey, botTiming);
-    }, Math.max(0, turnTimer.deadlineAt - Date.now()));
+    }, commandDelayMs);
 
     return () => {
       window.clearTimeout(timeoutId);

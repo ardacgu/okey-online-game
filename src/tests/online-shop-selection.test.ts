@@ -18,8 +18,8 @@ describe('online shop selection foundations', () => {
   });
 
   it('does not allow unavailable or unowned items to be selected', () => {
-    const unavailableItem = shopItems[0];
-    const availableItem = { ...unavailableItem, available: true };
+    const availableItem = shopItems[0];
+    const unavailableItem = { ...availableItem, available: false };
 
     expect(isSelectableShopItem(unavailableItem)).toBe(false);
     expect(canSelectShopItem(unavailableItem, new Set([unavailableItem.id]))).toBe(false);
@@ -27,8 +27,10 @@ describe('online shop selection foundations', () => {
     expect(canSelectShopItem(availableItem, new Set([availableItem.id]))).toBe(true);
   });
 
-  it('keeps every current shop item unavailable and unselectable', () => {
-    expect(shopItems.every((item) => item.available === false)).toBe(true);
-    expect(shopItems.every((item) => !canSelectShopItem(item, new Set(shopItems.map(({ id }) => id))))).toBe(true);
+  it('allows every current shop item to be selected once it is owned', () => {
+    const ownedItemIds = new Set(shopItems.map(({ id }) => id));
+
+    expect(shopItems.every((item) => item.available === true)).toBe(true);
+    expect(shopItems.every((item) => canSelectShopItem(item, ownedItemIds))).toBe(true);
   });
 });

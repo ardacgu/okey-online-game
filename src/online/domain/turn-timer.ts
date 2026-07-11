@@ -1,7 +1,10 @@
-import type { GameState, Player } from '@/types/game';
-import { BOT_THINKING_MS, getBotThinkingDelay } from '@/bots/timing';
+import type { BotDifficulty, GameState, Player } from '@/types/game';
 
-export const ONLINE_BOT_TURN_MS_BY_DIFFICULTY = BOT_THINKING_MS;
+export const ONLINE_BOT_TURN_MS_BY_DIFFICULTY: Readonly<Record<BotDifficulty, number>> = {
+  easy: 8500,
+  medium: 9000,
+  hard: 9500,
+};
 export const ONLINE_HUMAN_TURN_MS = 45000;
 
 export type OnlineTurnTimerKind = 'bot' | 'human';
@@ -27,7 +30,7 @@ export function createOnlineTurnTimerState(game: GameState, now: number): Online
     return null;
   }
 
-  const durationMs = activePlayer.isBot ? getBotThinkingDelay(activePlayer.botDifficulty ?? 'medium') : ONLINE_HUMAN_TURN_MS;
+  const durationMs = activePlayer.isBot ? ONLINE_BOT_TURN_MS_BY_DIFFICULTY[activePlayer.botDifficulty ?? 'medium'] : ONLINE_HUMAN_TURN_MS;
 
   return {
     turnKey: createOnlineTurnKey(game),

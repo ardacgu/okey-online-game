@@ -3,6 +3,8 @@ import type { PlayerGameViewResponse } from '@/online/domain/types';
 import {
   canViewerSendOnlineTurnTimerCommand,
   classifyOnlineTurnTimerFailure,
+  createOnlineBotTurnCommandId,
+  getOnlineTurnTimerCommandDelayMs,
   getOnlineTurnTimerRetryDelayMs,
   isOnlineTurnTimerCommandCurrent,
   OnlineApiResponseError,
@@ -58,13 +60,26 @@ describe('online turn timer recovery', () => {
     expect(isOnlineTurnTimerCommandCurrent({ ...current, turnTimer: { ...current.turnTimer!, turnKey: 'player-3:5' } }, command)).toBe(false);
   });
 
-  it('allows only the host client to send online bot timer commands', () => {
+  it('allows room members to trigger due bot checks but keeps human timeouts host-only', () => {
     const hostView = createGameView();
     const guestView = { ...hostView, selfPlayerId: 'player-3' };
 
     expect(canViewerSendOnlineTurnTimerCommand(hostView, 'botTurn')).toBe(true);
-    expect(canViewerSendOnlineTurnTimerCommand(guestView, 'botTurn')).toBe(false);
-    expect(canViewerSendOnlineTurnTimerCommand(guestView, 'timeoutTurn')).toBe(true);
+    expect(canViewerSendOnlineTurnTimerCommand(guestView, 'botTurn')).toBe(true);
+    expect(canViewerSendOnlineTurnTimerCommand(hostView, 'timeoutTurn')).toBe(true);
+    expect(canViewerSendOnlineTurnTimerCommand(guestView, 'timeoutTurn')).toBe(false);
+  });
+
+  it('schedules bot timer commands shortly before the visible deadline', () => {
+    expect(getOnlineTurnTimerCommandDelayMs('botTurn', 10_000, 9_000, 900)).toBe(100);
+    expect(getOnlineTurnTimerCommandDelayMs('botTurn', 10_000, 9_200, 900)).toBe(0);
+    expect(getOnlineTurnTimerCommandDelayMs('timeoutTurn', 10_000, 9_000, 900)).toBe(1_000);
+  });
+
+  it('creates a deterministic command id for the same due bot turn', () => {
+    expect(createOnlineBotTurnCommandId('game-1', command, 12_000)).toBe('bot:game-1:7:player-2:4:12000');
+    expect(createOnlineBotTurnCommandId('game-1', command, 12_000)).toBe(createOnlineBotTurnCommandId('game-1', command, 12_000));
+    expect(createOnlineBotTurnCommandId('game-1', { ...command, expectedVersion: 8 }, 12_000)).not.toBe(createOnlineBotTurnCommandId('game-1', command, 12_000));
   });
 });
 
